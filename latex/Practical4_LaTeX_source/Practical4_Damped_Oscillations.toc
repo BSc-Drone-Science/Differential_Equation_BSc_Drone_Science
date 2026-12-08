@@ -1,0 +1,95 @@
+\contentsline {chapter}{Preface}{ii}{chapter*.1}%
+\contentsline {paragraph}{How to use this manual.}{ii}{paragraph*.2}%
+\contentsline {paragraph}{Conventions.}{ii}{paragraph*.3}%
+\contentsline {paragraph}{About the numbers.}{ii}{paragraph*.4}%
+\contentsline {paragraph}{About the illustrations.}{iii}{paragraph*.5}%
+\contentsline {chapter}{Learning Outcomes}{iv}{chapter*.6}%
+\contentsline {chapter}{\numberline {1}Prerequisites: The Toolkit You Need}{1}{chapter.1}%
+\contentsline {section}{\numberline {1.1}Review of Simple Harmonic Motion}{1}{section.1.1}%
+\contentsline {section}{\numberline {1.2}Quadratic Equations and the Discriminant}{2}{section.1.2}%
+\contentsline {section}{\numberline {1.3}Exponential Decay and the Time Constant}{3}{section.1.3}%
+\contentsline {subsection}{\numberline {1.3.1}A product of an exponential and a cosine}{3}{subsection.1.3.1}%
+\contentsline {section}{\numberline {1.4}Complex Numbers and Euler's Formula}{4}{section.1.4}%
+\contentsline {section}{\numberline {1.5}Rotational Dynamics of a UAV}{4}{section.1.5}%
+\contentsline {subsection}{\numberline {1.5.1}Newton's second law for rotation}{5}{subsection.1.5.1}%
+\contentsline {section}{\numberline {1.6}Self-Check}{6}{section.1.6}%
+\contentsline {chapter}{\numberline {2}Modelling Damping}{7}{chapter.2}%
+\contentsline {section}{\numberline {2.1}Where Does Damping Come From?}{7}{section.2.1}%
+\contentsline {section}{\numberline {2.2}The Spring--Mass--Damper}{7}{section.2.2}%
+\contentsline {section}{\numberline {2.3}The UAV Pitch Axis as a Torsional Spring--Damper}{8}{section.2.3}%
+\contentsline {section}{\numberline {2.4}Canonical Form: $\omega _n$ and $\zeta $}{9}{section.2.4}%
+\contentsline {section}{\numberline {2.5}A First Look at the Effect of $\zeta $}{10}{section.2.5}%
+\contentsline {section}{\numberline {2.6}Assumptions of the Model}{11}{section.2.6}%
+\contentsline {chapter}{\numberline {3}Solving the Damped Equation: The Three Regimes}{12}{chapter.3}%
+\contentsline {section}{\numberline {3.1}The Characteristic Equation}{12}{section.3.1}%
+\contentsline {section}{\numberline {3.2}Case 1: Underdamped, $0 < \zeta < 1$}{13}{section.3.2}%
+\contentsline {subsection}{\numberline {3.2.1}Derivation}{13}{subsection.3.2.1}%
+\contentsline {subsection}{\numberline {3.2.2}Initial value problem}{13}{subsection.3.2.2}%
+\contentsline {subsection}{\numberline {3.2.3}Damped frequency and period}{13}{subsection.3.2.3}%
+\contentsline {subsection}{\numberline {3.2.4}Decay envelope}{13}{subsection.3.2.4}%
+\contentsline {subsection}{\numberline {3.2.5}Logarithmic decrement}{14}{subsection.3.2.5}%
+\contentsline {section}{\numberline {3.3}Case 2: Critically Damped, $\zeta = 1$}{15}{section.3.3}%
+\contentsline {subsection}{\numberline {3.3.1}Derivation: the missing second solution}{15}{subsection.3.3.1}%
+\contentsline {subsection}{\numberline {3.3.2}Initial value problem}{15}{subsection.3.3.2}%
+\contentsline {subsection}{\numberline {3.3.3}Properties}{15}{subsection.3.3.3}%
+\contentsline {section}{\numberline {3.4}Case 3: Overdamped, $\zeta > 1$}{16}{section.3.4}%
+\contentsline {subsection}{\numberline {3.4.1}Derivation}{16}{subsection.3.4.1}%
+\contentsline {subsection}{\numberline {3.4.2}Initial value problem}{16}{subsection.3.4.2}%
+\contentsline {subsection}{\numberline {3.4.3}Properties}{16}{subsection.3.4.3}%
+\contentsline {section}{\numberline {3.5}The Three Regimes Side by Side}{16}{section.3.5}%
+\contentsline {subsection}{\numberline {3.5.1}The effect of initial velocity}{19}{subsection.3.5.1}%
+\contentsline {section}{\numberline {3.6}Solving with SymPy}{19}{section.3.6}%
+\contentsline {chapter}{\numberline {4}Energy, Quality Factor, Performance and the $s$-Plane}{20}{chapter.4}%
+\contentsline {section}{\numberline {4.1}Energy Dissipation}{20}{section.4.1}%
+\contentsline {section}{\numberline {4.2}The Quality Factor $Q$}{21}{section.4.2}%
+\contentsline {section}{\numberline {4.3}Performance Measures of a Damped Response}{22}{section.4.3}%
+\contentsline {section}{\numberline {4.4}Poles in the $s$-Plane}{23}{section.4.4}%
+\contentsline {section}{\numberline {4.5}The Phase Plane: Spirals and Nodes}{24}{section.4.5}%
+\contentsline {chapter}{\numberline {5}Classification Flowchart, Algorithm and Numerical Solution}{26}{chapter.5}%
+\contentsline {section}{\numberline {5.1}Decision Flowchart}{27}{section.5.1}%
+\contentsline {section}{\numberline {5.2}Algorithm}{28}{section.5.2}%
+\contentsline {section}{\numberline {5.3}RK4 for the Damped System}{28}{section.5.3}%
+\contentsline {section}{\numberline {5.4}Verification}{29}{section.5.4}%
+\contentsline {chapter}{\numberline {6}Drone Applications}{30}{chapter.6}%
+\contentsline {section}{\numberline {6.1}Application 1: UAV Attitude Recovery after a Wind Gust}{30}{section.6.1}%
+\contentsline {subsection}{\numberline {6.1.1}The scenario}{30}{subsection.6.1.1}%
+\contentsline {subsection}{\numberline {6.1.2}Reading the results}{31}{subsection.6.1.2}%
+\contentsline {subsection}{\numberline {6.1.3}Roll is not the same as pitch}{32}{subsection.6.1.3}%
+\contentsline {section}{\numberline {6.2}Application 2: Landing-Gear Shock Absorber}{33}{section.6.2}%
+\contentsline {subsection}{\numberline {6.2.1}The model}{33}{subsection.6.2.1}%
+\contentsline {subsection}{\numberline {6.2.2}What matters to the designer}{34}{subsection.6.2.2}%
+\contentsline {section}{\numberline {6.3}Application 3: Camera Gimbal Damping Tuning}{35}{section.6.3}%
+\contentsline {section}{\numberline {6.4}Application 4: Measuring Damping from a Decaying Record}{36}{section.6.4}%
+\contentsline {paragraph}{Procedure.}{36}{paragraph*.33}%
+\contentsline {chapter}{\numberline {7}Worked Examples}{37}{chapter.7}%
+\contentsline {section}{\numberline {7.1}Beginner Level}{37}{section.7.1}%
+\contentsline {section}{\numberline {7.2}Intermediate Level}{38}{section.7.2}%
+\contentsline {section}{\numberline {7.3}Advanced Level: UAV Stability Tuning}{40}{section.7.3}%
+\contentsline {chapter}{\numberline {8}Laboratory Procedure and Python Implementation}{43}{chapter.8}%
+\contentsline {section}{\numberline {8.1}Apparatus and Software}{43}{section.8.1}%
+\contentsline {section}{\numberline {8.2}Procedure}{43}{section.8.2}%
+\contentsline {section}{\numberline {8.3}Python Code Walk-Through}{44}{section.8.3}%
+\contentsline {subsection}{\numberline {8.3.1}Classifying and solving in closed form}{44}{subsection.8.3.1}%
+\contentsline {subsection}{\numberline {8.3.2}The drone pitch simulation}{44}{subsection.8.3.2}%
+\contentsline {subsection}{\numberline {8.3.3}Settling time from data}{44}{subsection.8.3.3}%
+\contentsline {section}{\numberline {8.4}Observation Tables}{45}{section.8.4}%
+\contentsline {section}{\numberline {8.5}Mini-Project: Tune Your Own Drone}{46}{section.8.5}%
+\contentsline {section}{\numberline {8.6}Result}{46}{section.8.6}%
+\contentsline {section}{\numberline {8.7}Precautions and Sources of Error}{46}{section.8.7}%
+\contentsline {section}{\numberline {8.8}Viva-Voce Questions}{46}{section.8.8}%
+\contentsline {chapter}{\numberline {9}Practice Problem Bank}{48}{chapter.9}%
+\contentsline {section}{\numberline {9.1}Beginner}{48}{section.9.1}%
+\contentsline {section}{\numberline {9.2}Intermediate}{48}{section.9.2}%
+\contentsline {section}{\numberline {9.3}Advanced}{49}{section.9.3}%
+\contentsline {section}{\numberline {9.4}Coding Challenges}{49}{section.9.4}%
+\contentsline {chapter}{\numberline {10}Answer Key}{50}{chapter.10}%
+\contentsline {section}{\numberline {10.1}Beginner}{50}{section.10.1}%
+\contentsline {section}{\numberline {10.2}Intermediate}{50}{section.10.2}%
+\contentsline {section}{\numberline {10.3}Advanced}{51}{section.10.3}%
+\contentsline {section}{\numberline {10.4}Coding Challenges: Hints}{51}{section.10.4}%
+\contentsline {chapter}{\numberline {11}Quick Reference}{52}{chapter.11}%
+\contentsline {section}{\numberline {11.1}Formula sheet}{52}{section.11.1}%
+\contentsline {section}{\numberline {11.2}Symbols and units}{52}{section.11.2}%
+\contentsline {chapter}{Bibliography}{53}{chapter*.39}%
+\contentsline {paragraph}{Suggested reading by chapter.}{53}{paragraph*.40}%
+\contentsfinish 

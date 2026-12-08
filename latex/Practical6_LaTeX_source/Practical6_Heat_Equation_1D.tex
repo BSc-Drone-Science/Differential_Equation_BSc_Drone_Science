@@ -1,0 +1,2638 @@
+%% ======================================================================
+%%  Practical 6 -- Numerical Solution of the Heat Equation (1D)
+%%  Basic Finite Difference Approach & Visualization of Temperature
+%%  Distribution
+%%  B.Sc. Drone Science, Semester IV, Minor-6 (Practical)
+%%  BDSFP4P02 : Differential Equations
+%%  Compile with:  latexmk -pdf Practical6_Heat_Equation_1D.tex
+%%  (needs dronemanual.sty v1.5 and the figures/ folder next to this file)
+%% ======================================================================
+\documentclass[11pt,a4paper,openany]{book}
+\usepackage{dronemanual}
+\usepackage{needspace}
+
+\manualsetup{
+  course     = {B.Sc. Drone Science},
+  semester   = {Semester IV \,\textbullet\, Minor-6 : Practical},
+  subject    = {Differential Equations},
+  code       = {BDSFP4P02},
+  practical  = {Practical 6},
+  title      = {Numerical Solution of the\\ Heat Equation (1D)},
+  subtitle   = {Basic Finite Difference Approach \&\\
+                Visualization of Temperature Distribution},
+  instructor = {Amogh Lanjewar},
+  year       = {Academic Year 2026--27},
+  emblem     = {$\partial_t u$},
+  coverart   = {heat},
+}
+
+\graphicspath{{figures/}}
+\allowdisplaybreaks
+\raggedbottom
+\newcommand{\pd}[2]{\frac{\partial #1}{\partial #2}}
+\newcommand{\pdd}[2]{\frac{\partial^2 #1}{\partial #2^2}}
+\newcommand{\dx}{\Delta x}
+\newcommand{\dt}{\Delta t}
+\newcommand{\uin}{u_i^{\,n}}
+\newcommand{\vb}[1]{\mathbf{#1}}
+\newcommand{\T}{^{\mathsf T}}
+\newcommand{\iu}{\mathrm{i}}
+\newcommand{\smat}[1]{\left[\begin{smallmatrix}#1\end{smallmatrix}\right]}
+\newcommand{\mat}[1]{\begin{bmatrix}#1\end{bmatrix}}
+\pretocmd{\section}{\Needspace{8\baselineskip}}{}{}
+\pretocmd{\subsection}{\Needspace{5\baselineskip}}{}{}
+\makeatletter
+\renewcommand\mainmatter{\clearpage\@mainmattertrue\pagenumbering{arabic}}
+\def\theHtcb@cnt@definition{\thechapter.\arabic{tcb@cnt@definition}}
+\def\theHtcb@cnt@droneapp{\thechapter.\arabic{tcb@cnt@droneapp}}
+\makeatother
+\tikzset{
+  blk/.style={draw=dmNavy,fill=dmSky,thick,rounded corners=3pt,minimum height=11mm,minimum width=26mm,
+              align=center,font=\sffamily\small},
+  fstart/.style={draw=dmTeal,fill=dmTeal!12,thick,rounded corners=8pt,minimum width=48mm,minimum height=9mm,
+                 align=center,font=\sffamily\small},
+  fproc/.style={draw=dmNavy,fill=dmSky,thick,minimum width=64mm,minimum height=9mm,align=center,
+                font=\sffamily\small},
+  fdec/.style={draw=dmOrange,fill=orange!8,thick,diamond,aspect=2.4,inner sep=1pt,align=center,
+               font=\sffamily\small},
+  fout/.style={draw=dmGreen,fill=green!6,thick,rounded corners=3pt,minimum height=9mm,align=center,
+               font=\sffamily\footnotesize},
+  farr/.style={-{Stealth[length=2.4mm]},thick,dmGrey},
+  gnode/.style={circle,fill=dmGrey!50,inner sep=0pt,minimum size=4pt},
+  bnode/.style={circle,fill=dmNavy,inner sep=0pt,minimum size=5.5pt},
+  inode/.style={circle,fill=dmOrange,inner sep=0pt,minimum size=5.5pt},
+  snode/.style={circle,draw=dmRed,fill=dmRed!80,inner sep=0pt,minimum size=9pt},
+  hnode/.style={circle,draw=dmTeal,very thick,fill=white,inner sep=0pt,minimum size=9pt},
+  heat/.style={-{Stealth[length=2.6mm]},very thick,dmOrange},
+}
+
+\begin{document}
+\frontmatter
+\makemanualtitle
+
+%% ---------------------------------------------------------------------
+\chapter*{Preface}
+\addcontentsline{toc}{chapter}{Preface}
+\markboth{Preface}{Preface}
+
+Practicals~1 to~5 dealt with \emph{ordinary} differential equations: a battery's
+temperature, a motor's speed or a drone's pitch, each depending on time alone. Even the
+coupled systems of Practical~5 described quantities that have a single value at each
+instant. Temperature inside a drone's structure is different. At the moment a quadcopter
+lands after an aggressive climb, the brushless motor at the tip of an arm may be at
+\SI{85}{\celsius}, the middle of the arm at \SI{50}{\celsius} and the central frame barely
+above ambient. Temperature depends on \emph{where} you are as well as \emph{when} you look:
+it is a function $u(x,t)$ of two variables, and the law that governs it is a
+\textbf{partial differential equation} (PDE).
+
+The simplest and most important example is the \textbf{one-dimensional heat (diffusion)
+equation}
+\[
+  \pd{u}{t} = \alpha\,\pdd{u}{x},
+\]
+which says that the temperature at a point rises when the temperature profile is curved
+upward there, and falls when it is curved downward. The constant $\alpha$, the
+\textbf{thermal diffusivity}, measures how quickly a material spreads heat: aluminium does it
+more than ten times faster than a carbon-fibre laminate. The same equation describes the
+diffusion of a chemical, the spreading of charge on a cable and even the pricing of options,
+so the skills of this practical carry far beyond drones.
+
+Only a few heat-equation problems can be solved with a pencil. In practice engineers
+replace the continuous rod by a row of \textbf{grid nodes}, replace derivatives by
+\textbf{finite differences}, and march the solution forward in time on a computer. This
+manual teaches that process from the beginning. It starts with partial derivatives,
+Fourier's law of conduction, diffusivity, boundary conditions and Taylor series; derives the
+heat equation from conservation of energy; builds the \textbf{Forward-Time Central-Space
+(FTCS)} explicit scheme; and studies its famous stability condition
+$r = \alpha\,\dt/\dx^2 \le \tfrac12$, showing exactly what goes wrong when it is broken. It
+then introduces the \textbf{implicit (BTCS)} and \textbf{Crank--Nicolson} schemes, which are
+stable for every time step, and the tridiagonal (Thomas) algorithm that makes them fast.
+
+The second half applies the methods to two thermal-management problems on a small
+quadcopter: heat conduction along an \textbf{aluminium or carbon-fibre motor arm} that
+carries heat away from an overheating brushless motor and ESC toward the central frame, and
+heat dissipation along an \textbf{aluminium heatsink strip} bonded to a battery pack. The
+results are visualised as temperature profiles, space--time heat maps, 3D surfaces and
+stability demonstrations. A set of hand calculations on a 5-node grid, worked UAV design
+problems, a graded problem bank with complete answers and a Google Colab notebook complete
+the practical.
+
+\paragraph{How to use this manual.}
+\begin{itemize}
+  \item \textbf{Before the lab session:} read Chapters~\ref{ch:prereq}--\ref{ch:stability}
+        and do the hand calculation of Example~W1 (Chapter~\ref{ch:worked}) with a calculator.
+  \item \textbf{During the lab session:} follow the procedure in Chapter~\ref{ch:lab}, run the
+        accompanying Google Colab notebook \texttt{Practical6\_Heat\_Equation\_UAV\_Thermal.ipynb}
+        and fill in the observation tables.
+  \item \textbf{After the lab session:} work through the problem bank
+        (Chapter~\ref{ch:problems}), check your answers in Chapter~\ref{ch:answers}, and
+        prepare the viva-voce questions at the end of Chapter~\ref{ch:lab}.
+\end{itemize}
+
+\paragraph{Conventions.}
+The colour coding of Practicals~1--5 is kept: \textcolor{dmNavy}{\textbf{blue}} boxes
+hold definitions, \textcolor{dmRed}{\textbf{red}} boxes theorems,
+\textcolor{dmTeal}{\textbf{teal}} boxes worked examples, \textcolor{dmOrange}{\textbf{orange}}
+boxes drone applications and \textcolor{dmGreen}{\textbf{green}} boxes tips. The unknown
+temperature is $u(x,t)$ (also written $T$ in the applications); $u_i^n$ is its
+approximation at grid node $x_i = i\,\dx$ and time level $t_n = n\,\dt$. Subscripts $x$ and
+$t$ on $u$ denote partial derivatives, so $u_t = \partial u/\partial t$ and
+$u_{xx} = \partial^2u/\partial x^2$. SI units are used throughout; temperature differences
+in kelvin and degrees Celsius are the same size, so $\si{\kelvin}$ and \si{\celsius} are
+interchangeable in gradients and differences.
+
+\paragraph{About the numbers.}
+The material properties (for example aluminium 6061-T6 with
+$k = \SI{167}{\watt\per\metre\per\kelvin}$, $\rho = \SI{2700}{\kilo\gram\per\metre\cubed}$,
+$c = \SI{896}{\joule\per\kilogram\per\kelvin}$) are typical handbook values, and the drone
+parameters (a \SI{200}{\milli\metre} motor arm with its motor end at \SI{85}{\celsius}, a
+$120\times20\times2$\,mm heatsink strip, convection coefficients of
+\SIrange{25}{40}{\watt\per\metre\squared\per\kelvin}) are \textbf{illustrative example values}
+chosen to be representative of a small quadcopter. They are not measurements of any
+particular aircraft or product. The carbon-fibre value is an axial (in-plane) conductivity of
+a typical laminate; real laminates vary widely with fibre type and lay-up.
+
+\paragraph{About the illustrations.}
+The three explanatory illustrations
+(Figures~\ref{fig:ill-thermal}, \ref{fig:ill-nodes} and~\ref{fig:ill-bc}) were therefore
+drawn programmatically in Python with Matplotlib, directly from the model equations: the
+``thermal camera'' colours of Figure~\ref{fig:ill-thermal}, for instance, are the computed
+temperatures of the arm.
+The grid, stencil, arm schematics and flowchart are drawn in Ti\textit{k}Z, and every graph is
+plotted from the code described in Chapters~\ref{ch:algorithm} and~\ref{ch:lab}. Every hand
+calculation in the worked examples and every number in the answer key has been recomputed
+in Python, with exact rational arithmetic for the grid calculations
+(\texttt{scripts/verify\_answers.py}; the output is in \texttt{answers\_check.txt}).
+
+\bigskip
+\hfill\begin{tabular}{r}
+\textbf{Amogh Lanjewar}\\
+\emph{Course Instructor, BDSFP4P02}
+\end{tabular}
+
+%% ---------------------------------------------------------------------
+\chapter*{Learning Outcomes}
+\addcontentsline{toc}{chapter}{Learning Outcomes}
+\markboth{Learning Outcomes}{Learning Outcomes}
+
+\begin{objectives}[Aim of Practical 6]
+To derive the one-dimensional heat (diffusion) equation $u_t = \alpha u_{xx}$ from Fourier's
+law and conservation of energy; to discretise it on a space--time grid with the explicit
+Forward-Time Central-Space (FTCS) finite-difference scheme; to establish and test the
+stability condition $r = \alpha\dt/\dx^2 \le \frac12$; to compare FTCS with the implicit BTCS
+and Crank--Nicolson schemes; and to compute and visualise the temperature distribution along a
+UAV motor arm and a battery heatsink strip.
+\end{objectives}
+
+\noindent After completing this practical you should be able to:
+\begin{enumerate}[label=\textbf{LO\arabic*.},leftmargin=3.2em]
+  \item \textbf{Compute} partial derivatives and \textbf{explain} Fourier's law, heat flux and
+        thermal diffusivity $\alpha = k/(\rho c)$ for drone materials.
+  \item \textbf{Derive} the 1D heat equation from an energy balance on a small slice of rod,
+        including the extra term for convective loss from the surface.
+  \item \textbf{State} and \textbf{implement} Dirichlet, Neumann and Robin boundary conditions,
+        including the ghost-node treatment of an insulated end.
+  \item \textbf{Approximate} first and second derivatives by forward, backward and central
+        differences using Taylor series, and \textbf{state} their order of accuracy.
+  \item \textbf{Build} the FTCS scheme $u_i^{n+1} = u_i^n + r(u_{i+1}^n - 2u_i^n + u_{i-1}^n)$
+        and \textbf{carry out} the computation by hand on a small grid.
+  \item \textbf{Derive} the stability limit $r \le \frac12$ by von Neumann analysis and by the
+        maximum principle, and \textbf{recognise} the saw-tooth blow-up of an unstable run.
+  \item \textbf{Describe} the BTCS and Crank--Nicolson schemes, \textbf{solve} their tridiagonal
+        systems, and \textbf{choose} a scheme for a given accuracy and cost.
+  \item \textbf{Implement} the solvers in Python/NumPy, \textbf{verify} them against the exact
+        Fourier-series solution, and \textbf{visualise} $u(x,t)$ as profiles, heat maps and
+        surfaces.
+  \item \textbf{Apply} the model to UAV thermal design: arm material choice, time to reach
+        steady state, heat removed by a heatsink strip and the effect of prop-wash cooling.
+\end{enumerate}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{@{}l X c@{}}
+\toprule
+\textbf{Chapter} & \textbf{Content} & \textbf{Level}\\
+\midrule
+\ref{ch:prereq}    & Prerequisites: partial derivatives, Fourier's law, diffusivity, boundary conditions, Taylor series & Beginner\\
+\ref{ch:heateq}    & The 1D heat equation: derivation, properties, steady states, exact solution & Beginner\\
+\ref{ch:fdm}       & Finite difference method: grid, FTCS scheme, boundary nodes, accuracy & Core\\
+\ref{ch:stability} & Stability: von Neumann analysis, $r \le \frac12$, instability, convergence & Core\\
+\ref{ch:implicit}  & Implicit schemes: BTCS, Crank--Nicolson, Thomas algorithm & Advanced\\
+\ref{ch:apps}      & Drone applications: motor arm and battery heatsink strip & Applied\\
+\ref{ch:algorithm} & Algorithm, flowchart, Python implementation and verification & Practical\\
+\ref{ch:worked}    & Worked examples: 5-node hand calculations to UAV design & All levels\\
+\ref{ch:lab}       & Laboratory procedure, observations, viva & Practical\\
+\ref{ch:problems}  & Graded practice problem bank & All levels\\
+\ref{ch:answers}   & Answer key & ---\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\tableofcontents
+
+%% =====================================================================
+\mainmatter
+\chapter{Prerequisites: The Toolkit You Need}\label{ch:prereq}
+
+\begin{objectives}[In this chapter]
+Functions of two variables and partial derivatives; temperature, heat and heat flux;
+Fourier's law of conduction; thermal conductivity, heat capacity and diffusivity; initial and
+boundary conditions (Dirichlet, Neumann, Robin); and Taylor series with the finite-difference
+approximations they produce.
+\end{objectives}
+
+\section{Functions of Two Variables}\label{sec:twovar}
+
+In every earlier practical the unknown depended on time only, $y = y(t)$. Along a drone arm the
+temperature depends on two independent variables, the position $x$ measured from the motor and
+the time $t$:
+\[
+  u = u(x,t),\qquad 0 \le x \le L,\quad t \ge 0.
+\]
+Two complementary pictures help.
+\begin{itemize}
+  \item \textbf{Snapshots.} Freeze $t$ and plot $u$ against $x$: a \emph{temperature profile}
+        $u(\cdot,t)$, the picture a thermal camera would show along the arm at that instant.
+  \item \textbf{Histories.} Freeze $x$ and plot $u$ against $t$: the reading of a thermocouple
+        glued to the arm at that point.
+\end{itemize}
+Plotting $u$ over the whole $(x,t)$ plane gives a \emph{surface} or, viewed from above, a
+coloured \emph{space--time heat map}. All three views appear in this manual.
+
+\section{Partial Derivatives}\label{sec:partial}
+
+\begin{definition}{Partial derivative}{partial}
+The partial derivative of $u(x,t)$ with respect to $x$ is the ordinary derivative obtained by
+holding $t$ fixed:
+\[
+  \pd{u}{x}(x,t) = u_x = \lim_{h\to 0}\frac{u(x+h,t) - u(x,t)}{h}.
+\]
+Similarly $u_t = \partial u/\partial t$ holds $x$ fixed. Second derivatives are
+$u_{xx} = \partial^2u/\partial x^2$, $u_{tt}$ and the mixed derivative $u_{xt}$; for smooth
+functions $u_{xt} = u_{tx}$.
+\end{definition}
+
+Physically, at a fixed instant $u_x$ is the \emph{slope} of the temperature profile (the
+temperature gradient, in \si{\kelvin\per\metre}) and $u_{xx}$ is its \emph{curvature}; at a
+fixed point $u_t$ is the \emph{rate} at which the temperature there is changing (in
+\si{\kelvin\per\second}).
+
+\begin{example}{Computing partial derivatives}{partialex}
+Let $u(x,t) = 25 + 60\,\e^{-4t}\sin(\pi x)$. Find $u_t$, $u_x$, $u_{xx}$ and check that
+$u_t = \alpha u_{xx}$ for a suitable constant $\alpha$.
+\begin{solutionbox}
+Holding $x$ fixed: $u_t = -240\,\e^{-4t}\sin(\pi x)$.
+Holding $t$ fixed: $u_x = 60\pi\,\e^{-4t}\cos(\pi x)$ and
+$u_{xx} = -60\pi^2\,\e^{-4t}\sin(\pi x)$.
+Hence $u_t = (4/\pi^2)\,u_{xx}$: the function satisfies the heat equation with
+$\alpha = 4/\pi^2 \approx 0.405$. Notice that the constant $25$ disappears from every
+derivative: adding a constant temperature never changes a heat-equation solution.
+\end{solutionbox}
+\end{example}
+
+\begin{note}[Reading the heat equation in words]
+$u_t = \alpha u_{xx}$ says ``\emph{the rate of change in time is proportional to the curvature
+in space}''. Where the profile is curved upward (a valley, $u_{xx} > 0$) the temperature
+rises; where it is curved downward (a peak, $u_{xx} < 0$) it falls. Peaks are flattened and
+valleys filled: heat diffuses.
+\end{note}
+
+\section{Heat, Temperature and Heat Flux}\label{sec:heat}
+
+\textbf{Temperature} $u$ (\si{\celsius} or \si{\kelvin}) measures how hot a body is;
+\textbf{heat} $Q$ (\si{\joule}) is energy in transit because of a temperature difference. The
+energy needed to warm a mass $m$ of material by $\Delta u$ is
+\[
+  Q = m\,c\,\Delta u,
+\]
+where $c$ is the \textbf{specific heat capacity} (\si{\joule\per\kilogram\per\kelvin}). The
+\textbf{heat flux} $q$ (\si{\watt\per\metre\squared}) is the rate of heat flow through unit
+cross-sectional area; along a rod of cross-section $A$ the heat current is $qA$ (\si{\watt}).
+
+Heat travels by three mechanisms: \textbf{conduction} through solids (the subject of this
+practical), \textbf{convection} into a moving fluid such as the propeller downwash, and
+\textbf{radiation}. On a drone all three act together, but along the length of a solid arm
+conduction carries most of the heat, and convection appears as a loss from the surface
+(Section~\ref{sec:fin}).
+
+\section{Fourier's Law of Heat Conduction}\label{sec:fourier}
+
+\begin{definition}{Fourier's law}{fourier}
+In one dimension the conductive heat flux is proportional to the temperature gradient and
+flows down it:
+\[
+  q(x,t) = -k\,\pd{u}{x}.
+\]
+The constant $k > 0$ is the \textbf{thermal conductivity} (\si{\watt\per\metre\per\kelvin}). The
+minus sign says that heat flows from hot to cold: if $u$ decreases with $x$ ($u_x < 0$) then
+$q > 0$ and heat flows in the $+x$ direction.
+\end{definition}
+
+Fourier's law is the thermal twin of Ohm's law: the temperature difference plays the role of
+voltage, the heat current that of electric current, and $L/(kA)$ that of resistance. A rod of
+length $L$ with ends held at $u_1$ and $u_2$ carries the steady heat current
+\[
+  \dot Q = kA\,\frac{u_1 - u_2}{L}\qquad\text{(thermal resistance } R_{\mathrm{th}} = L/(kA)\text{).}
+\]
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_fourier_law.pdf}
+\caption{Left: steady conduction along a \SI{200}{\milli\metre} arm with its ends at
+\SI{85}{\celsius} and \SI{25}{\celsius} gives a straight-line profile and a uniform flux
+$q = k\cdot\SI{300}{\kelvin\per\metre}$. Right: the same gradient drives very different fluxes in
+different arm materials; the labels give each material's diffusivity $\alpha$.}
+\label{fig:fourier}
+\end{figure}
+
+\begin{droneapp}{How much heat can an aluminium arm carry?}{armflux}
+A square aluminium tube, \SI{16}{\milli\metre} outside with a \SI{1}{\milli\metre} wall, has
+$A = 16^2 - 14^2 = \SI{60}{\milli\metre\squared} = \SI{6e-5}{\metre\squared}$. With the motor
+end at \SI{85}{\celsius} and the hub at \SI{25}{\celsius} over $L = \SI{0.2}{\metre}$:
+\[
+  \dot Q = 167 \times 6\times10^{-5}\times\frac{60}{0.2} \approx \SI{3.0}{\watt}.
+\]
+A 2212-class motor running hard dissipates some tens of watts, so conduction along the arm is
+only one of several cooling paths; most of the motor's heat goes directly into the propeller
+downwash. The arm still matters: it decides how hot the ESC, the wiring and the frame become.
+\end{droneapp}
+
+\section{Thermal Conductivity, Heat Capacity and Diffusivity}\label{sec:diffusivity}
+
+How fast a temperature change \emph{spreads} depends on two competing properties: $k$ (how
+easily heat moves) and $\rho c$ (how much heat each cubic metre must absorb to warm by
+one kelvin, the volumetric heat capacity). Their ratio is the key parameter of this practical.
+
+\begin{definition}{Thermal diffusivity}{alpha}
+\[
+  \alpha = \frac{k}{\rho\,c}\qquad[\si{\metre\squared\per\second}].
+\]
+A large $\alpha$ means temperature disturbances spread quickly. The time for heat to diffuse a
+distance $\ell$ scales like $\ell^2/\alpha$: doubling the distance quadruples the time.
+\end{definition}
+
+\begin{table}[H]
+\centering
+\caption{Illustrative thermal properties of drone structural materials (typical handbook values
+at room temperature; composites vary with fibre and lay-up).}\label{tab:materials}
+\renewcommand{\arraystretch}{1.25}\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}l S[table-format=3.2] S[table-format=4] S[table-format=4] c c@{}}
+\toprule
+Material & {$k$ [\si{\watt\per\metre\per\kelvin}]} & {$\rho$ [\si{\kilo\gram\per\metre\cubed}]} &
+{$c$ [\si{\joule\per\kilogram\per\kelvin}]} & $\alpha$ [\si{\metre\squared\per\second}] & $\tau_1 = L^2/(\pi^2\alpha)$\\
+\midrule
+Copper                       & 401   & 8933 & 385  & \num{1.17e-4} & \SI{35}{\second}\\
+Aluminium 6061-T6            & 167   & 2700 & 896  & \num{6.90e-5} & \SI{59}{\second}\\
+Carbon-fibre laminate (axial)& 7.0   & 1600 & 800  & \num{5.47e-6} & \SI{741}{\second}\\
+Stainless steel 304          & 14.9  & 7900 & 477  & \num{3.95e-6} & \SI{1025}{\second}\\
+Glass-fibre (G10)            & 0.29  & 1800 & 1000 & \num{1.61e-7} & \SI{25200}{\second}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The last column is the \emph{first-mode time constant} of a \SI{200}{\milli\metre} arm, derived in
+Section~\ref{sec:separation}: roughly the time the arm needs to reach $63\,\%$ of its final
+temperature change. An aluminium arm settles in a few minutes; a carbon-fibre arm in more than
+half an hour, longer than a typical flight.
+
+\begin{warning}[Conductivity is not diffusivity]
+Steel has a lower $k$ than aluminium \emph{and} a higher $\rho c$, so its diffusivity is
+about 17 times smaller. But copper, with $k$ more than twice that of aluminium, has only
+$1.7$ times the diffusivity, because it is also much denser. For \emph{steady} heat flow use
+$k$; for \emph{how fast} temperatures change use $\alpha$.
+\end{warning}
+
+\section{Initial and Boundary Conditions}\label{sec:bcs}
+
+A heat-equation problem on $0 \le x \le L$ needs one \textbf{initial condition} (the whole
+profile at $t = 0$) and one \textbf{boundary condition} at each end, valid for all $t > 0$.
+
+\begin{definition}{Initial and boundary conditions}{bcs}
+\begin{itemize}
+  \item \textbf{Initial condition (IC):} $u(x,0) = f(x)$, $0 \le x \le L$.
+  \item \textbf{Dirichlet} (first kind, fixed temperature): $u(0,t) = g_0(t)$. Example: the
+        motor end held at \SI{85}{\celsius}.
+  \item \textbf{Neumann} (second kind, fixed flux): $u_x(L,t) = h_L(t)$, i.e.\ the heat flux
+        $-k u_x$ is prescribed. The special case $u_x = 0$ is an \textbf{insulated} (adiabatic,
+        zero-flux) end.
+  \item \textbf{Robin} (third kind, convective): $-k\,u_x(L,t) = h_c\,[u(L,t) - u_\infty]$: the
+        flux leaving the end is proportional to its excess temperature over the surroundings.
+\end{itemize}
+\end{definition}
+
+Figure~\ref{fig:ill-bc} contrasts the two conditions used most in this manual. Both rods have
+their motor end fixed at \SI{85}{\celsius}. On the left the hub end is also \emph{fixed}
+(Dirichlet): the frame is a large heat sink held at ambient, heat keeps flowing out, and the
+profile settles to a straight line. On the right the hub end is \emph{insulated} (Neumann):
+heat cannot leave, so it accumulates, the profile always meets the end with zero slope, and
+the whole arm eventually reaches the motor temperature.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{ill_boundary_conditions.png}
+\caption{\textbf{Illustration (c)}: visual schematic contrasting Dirichlet (fixed temperature,
+left) and Neumann (insulated, zero-flux, right) boundary conditions at the hub end of a motor
+arm. Top: the physical meaning (a reservoir held at \SI{25}{\celsius} versus an insulating cap
+that reflects heat). Bottom: computed temperature profiles at four times; the Dirichlet end is
+pinned, the Neumann end is flat. The ghost-node rule $u_{N+1} = u_{N-1}$ is explained in
+Section~\ref{sec:neumann}. \emph{Drawn programmatically with Python/Matplotlib from the model
+equations.}}
+\label{fig:ill-bc}
+\end{figure}
+
+\begin{note}[Which condition models what on a drone?]
+\begin{itemize}
+  \item A massive, well-ventilated frame, or a motor whose temperature is controlled by the
+        flight controller's thermal limiter: \textbf{Dirichlet}.
+  \item The free tip of a heatsink strip, the plastic-capped end of an arm, or a plane of
+        symmetry: \textbf{Neumann, zero flux}.
+  \item A known power input, such as a motor injecting $P$ watts into the arm:
+        \textbf{Neumann, $-kAu_x = P$}.
+  \item An end exposed to air flow: \textbf{Robin}.
+\end{itemize}
+\end{note}
+
+\section{Taylor Series and Finite Differences}\label{sec:taylor}
+
+Finite-difference methods rest on one tool: the Taylor series. For a smooth function $f$ and
+a small step $h$,
+\begin{align}
+  f(x+h) &= f(x) + h f'(x) + \frac{h^2}{2}f''(x) + \frac{h^3}{6}f'''(x) + \frac{h^4}{24}f''''(x) + \cdots\label{eq:tplus}\\
+  f(x-h) &= f(x) - h f'(x) + \frac{h^2}{2}f''(x) - \frac{h^3}{6}f'''(x) + \frac{h^4}{24}f''''(x) - \cdots\label{eq:tminus}
+\end{align}
+
+\subsection{First derivative}
+Rearranging \eqref{eq:tplus} gives the \textbf{forward difference}; \eqref{eq:tminus} gives the
+\textbf{backward difference}; subtracting the two gives the \textbf{central difference}:
+\begin{align*}
+  f'(x) &= \frac{f(x+h) - f(x)}{h} - \frac{h}{2}f''(x) - \cdots &&\text{error } O(h),\\
+  f'(x) &= \frac{f(x) - f(x-h)}{h} + \frac{h}{2}f''(x) - \cdots &&\text{error } O(h),\\
+  f'(x) &= \frac{f(x+h) - f(x-h)}{2h} - \frac{h^2}{6}f'''(x) - \cdots &&\text{error } O(h^2).
+\end{align*}
+
+\subsection{Second derivative}
+\emph{Adding} \eqref{eq:tplus} and \eqref{eq:tminus} cancels all odd powers:
+\[
+  f(x+h) + f(x-h) = 2f(x) + h^2 f''(x) + \frac{h^4}{12}f''''(x) + \cdots,
+\]
+so
+\begin{keypoint}[Central difference for the second derivative]
+\[
+  f''(x) = \frac{f(x+h) - 2f(x) + f(x-h)}{h^2} - \frac{h^2}{12}f''''(x) + O(h^4).
+\]
+It is second-order accurate: halving $h$ divides the error by about four.
+\end{keypoint}
+
+The quotient compares $f(x)$ with the \emph{average of its neighbours}:
+$\frac{f(x+h) + f(x-h)}{2} - f(x) = \frac{h^2}{2} f''(x) + \cdots$. A point that lies below the
+average of its neighbours has positive curvature. This is precisely the mechanism of
+Figure~\ref{fig:ill-nodes} in Chapter~\ref{ch:fdm}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_taylor_fd.pdf}
+\caption{Finite differences for $f(x) = \sin x$ at $x = 1$. Left: forward, backward and central
+secants compared with the true tangent. Right: the error falls like $h$ for one-sided
+differences and like $h^2$ for central differences, until round-off error (rising on the left,
+for $h \lesssim 10^{-5}$) takes over.}
+\label{fig:taylorfd}
+\end{figure}
+
+\begin{example}{Difference quotients by hand}{fdhand}
+Approximate $f'(1)$ and $f''(1)$ for $f(x) = \e^x$ with $h = 0.1$.
+\begin{solutionbox}
+$f(0.9) = 2.459603$, $f(1) = 2.718282$, $f(1.1) = 3.004166$.
+Forward: $(3.004166 - 2.718282)/0.1 = 2.858842$ (error $0.1406$).
+Central: $(3.004166 - 2.459603)/0.2 = 2.722815$ (error $0.0045$).
+Second derivative: $(3.004166 - 2\times2.718282 + 2.459603)/0.01 = 2.720547$ (error $0.0023$,
+close to the predicted $h^2 f''''/12 = 0.01\times2.718/12 = 0.0023$). The exact value of all
+three is $\e = 2.718282$.
+\end{solutionbox}
+\end{example}
+
+\section{Self-Check}
+\begin{enumerate}[label=\textbf{S\arabic*.}]
+  \item For $u = x^2 t + 3t^2$ find $u_t$, $u_x$ and $u_{xx}$. \hfill\emph{($x^2 + 6t$, $2xt$, $2t$)}
+  \item Which has the larger diffusivity: copper or aluminium? Which has the larger
+        conductivity? \hfill\emph{(copper in both cases, but by different factors)}
+  \item A rod end is wrapped in foam. Which boundary condition models it? \hfill\emph{(Neumann, $u_x = 0$)}
+  \item What is the order of accuracy of $[f(x+h) - 2f(x) + f(x-h)]/h^2$? \hfill\emph{(second)}
+  \item Heat flows in the $-x$ direction. What is the sign of $u_x$? \hfill\emph{(positive)}
+\end{enumerate}
+
+%% =====================================================================
+\chapter{The One-Dimensional Heat Equation}\label{ch:heateq}
+
+\begin{objectives}[In this chapter]
+Derivation of $u_t = \alpha u_{xx}$ from conservation of energy and Fourier's law; the
+version with a surface-loss (fin) term; the initial--boundary value problem; physical
+properties of solutions; steady states; and the exact Fourier-series solution used later to
+verify the numerical methods.
+\end{objectives}
+
+\section{Physical Setting: Heat in a Drone Motor Arm}\label{sec:setting}
+
+Consider one arm of a quadcopter: a slender aluminium (or carbon-fibre) boom of length $L$
+running from a brushless motor at $x = 0$ to the central hub at $x = L$. Copper and iron losses
+make the motor stator hot, and the electronic speed controller (ESC), often strapped to the arm
+close to the motor, adds its own switching losses. Heat enters the arm at the motor end and
+conducts along it toward the cooler frame. Because the arm is long compared with its width,
+the temperature is almost uniform over each cross-section and varies mainly along $x$: a
+\emph{one-dimensional} conduction problem.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{ill_thermal_arm.png}
+\caption{\textbf{Illustration (a)}: thermal-camera-style educational illustration of a drone
+motor arm. The brushless motor and the ESC (left) are the heat sources; heat conducts along
+the aluminium boom toward the central hub (right), which stays close to ambient. The false
+colours are the \emph{computed} temperatures of the illustrative model at $t = \SI{120}{\second}$,
+and the spot readings Sp1--Sp3 are read from the exact solution; the lower panel shows the
+temperature along the boom at five instants. \emph{Schematic rendering, not a photograph and not
+to scale. Drawn programmatically with Python/Matplotlib from the model equations}}
+\label{fig:ill-thermal}
+\end{figure}
+
+Three features of Figure~\ref{fig:ill-thermal} will be explained by the mathematics of this
+chapter: (i) the temperature falls monotonically from motor to hub; (ii) early on, the heat has
+penetrated only a short distance, and the penetration depth grows like $\sqrt{\alpha t}$;
+(iii) given enough time, the profile straightens into a line.
+
+\section{Derivation from Conservation of Energy}\label{sec:derivation}
+
+Take a thin slice of the arm between $x$ and $x + \dx$ (Figure~\ref{fig:slice}). Let the
+cross-sectional area be $A$, the density $\rho$ and the specific heat $c$, all constant.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=1.0]
+  % rod
+  \fill[dmSky] (-1,0) rectangle (11,1.4);
+  \draw[thick,dmNavy] (-1,0) -- (11,0) (-1,1.4) -- (11,1.4);
+  % slice
+  \fill[dmOrange!25] (3.5,0) rectangle (6.5,1.4);
+  \draw[very thick,dmOrange] (3.5,-0.3) -- (3.5,1.7) (6.5,-0.3) -- (6.5,1.7);
+  \node[below,font=\small] at (3.5,-0.3) {$x$};
+  \node[below,font=\small] at (6.5,-0.3) {$x+\dx$};
+  \node[font=\small,dmNavy] at (5,0.7) {$\rho\,c\,A\,\dx\;u$};
+  % fluxes
+  \draw[heat] (1.6,0.7) -- (3.4,0.7) node[midway,above,font=\small] {$q(x)\,A$};
+  \draw[heat] (6.6,0.7) -- (8.6,0.7) node[midway,above,font=\small] {$q(x+\dx)\,A$};
+  % lateral loss
+  \foreach \xx in {4.0,5.0,6.0}{\draw[-{Stealth[length=2mm]},thick,dmTeal] (\xx,1.45) -- (\xx,2.2);}
+  \node[dmTeal,font=\small,align=center] at (5,2.65) {surface loss $h\,P\,\dx\,(u - u_\infty)$ (Section~\ref{sec:fin})};
+  % ends
+  \node[draw=dmRed,fill=dmRed!80,text=white,font=\sffamily\small\bfseries,minimum height=17mm,minimum width=13mm,
+        rounded corners=2pt] at (-1.7,0.7) {motor};
+  \node[draw=dmNavy,fill=dmNavy!80,text=white,font=\sffamily\small\bfseries,minimum height=17mm,minimum width=13mm,
+        rounded corners=2pt] at (11.7,0.7) {hub};
+  \draw[-{Stealth},thick] (-1,-1.0) -- (11,-1.0) node[right] {$x$};
+  \node[below,font=\small] at (-1,-1.0) {$0$}; \node[below,font=\small] at (10.9,-1.0) {$L$};
+\end{tikzpicture}
+\caption{Energy balance on a slice of the motor arm. Heat current $qA$ enters at $x$ and leaves at
+$x + \dx$; the difference changes the energy $\rho c A\dx\,u$ stored in the slice. The optional
+surface loss to the air is added in Section~\ref{sec:fin}.}
+\label{fig:slice}
+\end{figure}
+
+\step{Step 1: energy balance.} The rate of change of thermal energy stored in the slice equals
+the heat current in minus the heat current out:
+\[
+  \pd{}{t}\big(\rho c A\,\dx\,u\big) = q(x,t)A - q(x+\dx,t)A.
+\]
+\step{Step 2: divide and take the limit.} Dividing by $\rho c A\,\dx$ and letting $\dx\to0$,
+\[
+  \pd{u}{t} = -\frac{1}{\rho c}\lim_{\dx\to0}\frac{q(x+\dx,t) - q(x,t)}{\dx} = -\frac{1}{\rho c}\pd{q}{x}.
+\]
+\step{Step 3: insert Fourier's law.} With $q = -k u_x$ and constant $k$,
+\[
+  \pd{u}{t} = \frac{1}{\rho c}\pd{}{x}\Big(k\pd{u}{x}\Big) = \frac{k}{\rho c}\pdd{u}{x}.
+\]
+
+\begin{keypoint}[The 1D heat (diffusion) equation]
+\[
+  \pd{u}{t} = \alpha\,\pdd{u}{x},\qquad \alpha = \frac{k}{\rho c},\qquad 0 < x < L,\ t > 0.
+\]
+\end{keypoint}
+
+\begin{note}[Variable properties and sources]
+If $k$ varies with position (a composite arm) the equation is
+$\rho c\,u_t = (k u_x)_x$. If heat is generated inside the material at a rate $s(x,t)$
+(\si{\watt\per\metre\cubed}), for example Joule heating in a wire, the balance gains a term:
+$\rho c\,u_t = k u_{xx} + s$. Both extensions fit the finite-difference framework of
+Chapter~\ref{ch:fdm} with small changes.
+\end{note}
+
+\section{Heat Loss from the Surface: the Fin Equation}\label{sec:fin}
+
+A drone arm sits in the propeller downwash and loses heat from its surface by convection. If
+the perimeter of the cross-section is $P$ and the convection coefficient is $h$
+(\si{\watt\per\metre\squared\per\kelvin}), the slice of Figure~\ref{fig:slice} loses
+$hP\,\dx\,(u - u_\infty)$ watts to air at temperature $u_\infty$. Repeating the derivation,
+\begin{equation}\label{eq:fin}
+  \pd{u}{t} = \alpha\pdd{u}{x} - \beta\,(u - u_\infty),\qquad \beta = \frac{hP}{\rho c A}\ \ [\si{\per\second}].
+\end{equation}
+In steady state ($u_t = 0$) this becomes the classical \textbf{fin equation}
+$u'' = m^2(u - u_\infty)$ with $m^2 = \beta/\alpha = hP/(kA)$. The dimensionless group $mL$
+compares surface loss with conduction along the arm: for $mL \ll 1$ the surface loss is
+negligible; for $mL \gtrsim 3$ the far end hardly feels the hot end at all.
+
+\section{The Initial--Boundary Value Problem}\label{sec:ibvp}
+
+The motor-arm problem used throughout this manual is
+\begin{equation}\label{eq:ibvp}
+\begin{aligned}
+  &u_t = \alpha u_{xx}, && 0 < x < L,\ t > 0,\\
+  &u(0,t) = T_m = \SI{85}{\celsius}, && \text{(motor end, Dirichlet)}\\
+  &u(L,t) = T_h = \SI{25}{\celsius}\ \ \text{or}\ \ u_x(L,t) = 0, && \text{(hub end, Dirichlet or Neumann)}\\
+  &u(x,0) = T_h = \SI{25}{\celsius}, && \text{(the arm starts at ambient)}
+\end{aligned}
+\end{equation}
+with $L = \SI{0.2}{\metre}$ and $\alpha = \SI{6.90e-5}{\metre\squared\per\second}$ for aluminium.
+The idealisation ``motor at a fixed \SI{85}{\celsius} from $t = 0$'' models a motor that has
+reached its operating temperature quickly (motors have a much smaller time constant than the
+arm) or is held there by a thermal limiter.
+
+\begin{note}[Why only one condition in time but two in space?]
+The equation is first order in $t$ and second order in $x$. One initial profile fixes the
+starting point of the time evolution; two boundary conditions are needed for the second
+derivative in $x$, just as a second-order ODE boundary-value problem needs two end conditions.
+Together they make the problem \textbf{well posed}: it has exactly one solution, which depends
+continuously on the data.
+\end{note}
+
+\section{Properties of Solutions}\label{sec:props}
+
+\begin{theorem}{Maximum principle}{maxprinciple}
+If $u_t = \alpha u_{xx}$ on $0 \le x \le L$, $0 \le t \le t_f$, then the maximum (and the
+minimum) of $u$ over this rectangle is attained either at $t = 0$ or on one of the boundaries
+$x = 0$, $x = L$.
+\end{theorem}
+
+For the arm, the temperature can never exceed $\max(\SI{85}{\celsius},$ initial maximum$)$ nor
+fall below $\SI{25}{\celsius}$. A numerical result that violates this is wrong, which gives a
+powerful sanity check (Section~\ref{sec:maxprinc}).
+
+\begin{itemize}
+  \item \textbf{Smoothing.} Even a discontinuous initial profile becomes infinitely smooth for
+        any $t > 0$: sharp features are destroyed first.
+  \item \textbf{Infinite speed, finite reach.} Mathematically a disturbance is felt everywhere
+        instantly, but its effect beyond a distance of a few $\sqrt{\alpha t}$ is negligible.
+        For aluminium after \SI{10}{\second}, $\sqrt{\alpha t} \approx \SI{26}{\milli\metre}$.
+  \item \textbf{Irreversibility.} The equation cannot be run backward in time stably: you cannot
+        recover yesterday's temperature profile from today's.
+  \item \textbf{Energy conservation.} With both ends insulated, $\int_0^L u\,\dd x$ stays
+        constant: heat is redistributed, never lost.
+\end{itemize}
+
+\section{Steady States}\label{sec:steady}
+
+As $t\to\infty$ the solution stops changing: $u_t = 0$, so $u_{xx} = 0$ (or
+$u_{xx} = m^2(u - u_\infty)$ with surface loss). The steady states of the arm are
+\begin{align*}
+  \text{both ends fixed:}\quad & u_{ss}(x) = T_m + (T_h - T_m)\frac{x}{L} = 85 - 300x,\\
+  \text{hub end insulated:}\quad & u_{ss}(x) = T_m = \SI{85}{\celsius},\\
+  \text{fixed ends with surface loss:}\quad & u_{ss}(x) = u_\infty + (T_m - u_\infty)\frac{\sinh m(L-x)}{\sinh mL}\ \ (T_h = u_\infty).
+\end{align*}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\textwidth]{plot_steady_states.pdf}
+\caption{Steady temperature distributions of the \SI{200}{\milli\metre} aluminium arm for three
+boundary/loss models. Convection from the arm surface in the prop-wash
+($h = \SI{40}{\watt\per\metre\squared\per\kelvin}$, illustrative) makes the profile sag well
+below the straight line.}
+\label{fig:steady}
+\end{figure}
+
+\section{The Exact Solution by Separation of Variables}\label{sec:separation}
+
+The exact solution of \eqref{eq:ibvp} (Dirichlet hub) will be our benchmark for every numerical
+scheme. Write $u = u_{ss}(x) + v(x,t)$. Then $v$ satisfies the heat equation with \emph{zero}
+boundary values and the initial condition $v(x,0) = T_h - u_{ss}(x) = -(T_m - T_h)(1 - x/L)$.
+
+\step{Separate.} Try $v = X(x)\,\Theta(t)$. Substituting, $X\Theta' = \alpha X''\Theta$, so
+$\Theta'/(\alpha\Theta) = X''/X = -\lambda$, a constant.
+
+\step{Space problem.} $X'' + \lambda X = 0$, $X(0) = X(L) = 0$ has non-trivial solutions only
+for $\lambda_n = (n\pi/L)^2$, $X_n = \sin(n\pi x/L)$, $n = 1, 2, \ldots$ (the \emph{modes}).
+
+\step{Time problem.} $\Theta_n' = -\alpha\lambda_n\Theta_n$ gives
+$\Theta_n = \e^{-\alpha(n\pi/L)^2 t}$: every mode decays exponentially.
+
+\step{Superpose and fit.} $v = \sum b_n \e^{-\alpha (n\pi/L)^2 t}\sin(n\pi x/L)$ with Fourier sine
+coefficients
+\[
+  b_n = \frac{2}{L}\int_0^L -(T_m - T_h)\Big(1 - \frac{x}{L}\Big)\sin\frac{n\pi x}{L}\,\dd x
+      = -\frac{2(T_m - T_h)}{n\pi}.
+\]
+
+\begin{keypoint}[Exact solution of the motor-arm problem]
+\[
+  u(x,t) = T_m - (T_m - T_h)\frac{x}{L}
+           - \sum_{n=1}^{\infty}\frac{2(T_m - T_h)}{n\pi}\,
+             \e^{-\alpha(n\pi/L)^2 t}\,\sin\frac{n\pi x}{L}.
+\]
+With $T_m - T_h = \SI{60}{\kelvin}$ the coefficients are $120/(n\pi)$. Mode $n$ decays with time
+constant $\tau_n = L^2/(\alpha n^2\pi^2) = \tau_1/n^2$; for aluminium $\tau_1 = \SI{58.7}{\second}$.
+\end{keypoint}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_modes.pdf}
+\caption{Left: the first few spatial modes. Right: their decay factors. Mode $n = 5$ dies $25$
+times faster than mode $n = 1$; after a minute only the first mode is visible, which is why the
+late profiles in Figure~\ref{fig:ill-thermal} are smooth.}
+\label{fig:modes}
+\end{figure}
+
+\begin{droneapp}{When is the arm ``warmed up''?}{warmup}
+At mid-arm $\sin(n\pi/2) = 1, 0, -1, 0, \ldots$, so
+$u(L/2,t) = 55 - \frac{120}{\pi}\big(\e^{-t/\tau_1} - \tfrac13\e^{-9t/\tau_1} + \cdots\big)$.
+Once the higher modes have died, $55 - u \approx 38.2\,\e^{-t/\tau_1}$, which falls below
+\SI{1}{\kelvin} when $t = \tau_1\ln 38.2 \approx \SI{214}{\second}$ for aluminium. The same arm in
+carbon fibre takes about \SI{2700}{\second}, i.e.\ \SI{45}{\minute}, longer than the battery lasts:
+a carbon arm \emph{never} reaches thermal steady state in flight.
+\end{droneapp}
+
+The series is excellent for verification but limited to simple geometry, constant properties
+and simple boundary conditions. Change any of these (a tapered arm, a temperature-dependent
+conductivity, a time-varying motor power) and only a numerical method will do. That is the
+subject of the next chapter.
+
+%% =====================================================================
+\chapter{The Finite Difference Method and the FTCS Scheme}\label{ch:fdm}
+
+\begin{objectives}[In this chapter]
+The space--time computational grid and its notation; discretising $u_t$ and $u_{xx}$; the
+Forward-Time Central-Space (FTCS) explicit scheme and its 4-point stencil; the mesh ratio $r$;
+the physical meaning of the update; implementing Dirichlet and Neumann boundaries; the matrix
+form of the scheme; and local truncation error and consistency.
+\end{objectives}
+
+\section{The Computational Grid}\label{sec:grid}
+
+Divide the arm $0 \le x \le L$ into $N$ equal intervals of width $\dx = L/N$, and divide time
+into steps of length $\dt$. The \textbf{grid nodes} are
+\[
+  x_i = i\,\dx\ \ (i = 0, 1, \ldots, N),\qquad t_n = n\,\dt\ \ (n = 0, 1, 2, \ldots),
+\]
+and the numerical solution is the table of numbers $u_i^n \approx u(x_i, t_n)$: subscript for
+\emph{space}, superscript for \emph{time}. Row $n = 0$ is given by the initial condition, columns
+$i = 0$ and $i = N$ by the boundary conditions, and every interior value must be computed.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=0.9cm,y=0.95cm]
+  \fill[dmSky] (0,0) rectangle (10,6.4);
+  \foreach \i in {0,...,10}{\draw[dmGrey!40] (\i,0) -- (\i,6.4);}
+  \foreach \n in {0,...,6}{\draw[dmGrey!40] (0,\n) -- (10,\n);}
+  \foreach \i in {1,...,9}{\foreach \n in {1,...,6}{\node[gnode] at (\i,\n) {};}}
+  \foreach \i in {0,...,10}{\node[inode] at (\i,0) {};}
+  \foreach \n in {0,...,6}{\node[bnode] at (0,\n) {}; \node[bnode] at (10,\n) {};}
+  % stencil
+  \fill[dmOrange!15,rounded corners=6pt] (4.55,2.55) rectangle (7.45,3.45);
+  \fill[dmTeal!15,rounded corners=6pt] (5.55,3.55) rectangle (6.45,4.45);
+  \draw[very thick,dmRed] (5,3) -- (7,3); \draw[very thick,dmRed] (6,3) -- (6,4);
+  \node[snode] at (5,3) {}; \node[snode] at (6,3) {}; \node[snode] at (7,3) {};
+  \node[hnode] at (6,4) {};
+  \node[font=\footnotesize,below=4pt] at (5,3) {$u_{i-1}^n$};
+  \node[font=\footnotesize,below=4pt] at (6,3) {$u_{i}^n$};
+  \node[font=\footnotesize,below=4pt] at (7,3) {$u_{i+1}^n$};
+  \node[font=\footnotesize,above right=2pt and 4pt,dmTeal,fill=white,inner sep=1pt] at (6,4) {$u_i^{n+1}$};
+  % axes
+  \draw[-{Stealth},thick] (0,-0.9) -- (10.7,-0.9) node[right] {$x$};
+  \draw[-{Stealth},thick] (-0.9,0) -- (-0.9,6.9) node[above] {$t$};
+  \foreach \i/\l in {0/$x_0{=}0$,1/$x_1$,5/$x_{i-1}$,6/$x_i$,7/$x_{i+1}$,10/$x_N{=}L$}{
+    \draw (\i,-0.8) -- (\i,-1.0) node[below,font=\scriptsize] {\l};}
+  \foreach \n/\l in {0/$t_0{=}0$,1/$t_1$,3/$t_n$,4/$t_{n+1}$}{
+    \draw (-0.8,\n) -- (-1.0,\n) node[left,font=\scriptsize] {\l};}
+  \draw[{Stealth}-{Stealth},dmNavy] (2,-0.45) -- (3,-0.45) node[midway,below,font=\scriptsize] {$\dx$};
+  \draw[{Stealth}-{Stealth},dmNavy] (10.35,1) -- (10.35,2) node[midway,right,font=\scriptsize] {$\dt$};
+  % legend
+  \node[inode,label={[font=\scriptsize]right:initial condition $u_i^0 = f(x_i)$}] at (11.2,5.8) {};
+  \node[bnode,label={[font=\scriptsize]right:boundary values}] at (11.2,5.1) {};
+  \node[gnode,label={[font=\scriptsize]right:unknowns to compute}] at (11.2,4.4) {};
+  \node[snode,label={[font=\scriptsize,align=left]right:known level $n$}] at (11.2,3.7) {};
+  \node[hnode,label={[font=\scriptsize]right:new value}] at (11.2,3.0) {};
+  \node[font=\scriptsize\sffamily\bfseries,dmRed,align=left] at (12.4,2.1) {4-point FTCS\\ stencil};
+\end{tikzpicture}
+\caption{The space--time finite-difference grid with nodes $(x_i, t_n)$. The initial row (orange)
+and the boundary columns (navy) are known; the interior nodes (grey) are computed row by row. The
+highlighted \textbf{4-point FTCS stencil} uses three known values on level $n$ to produce one new
+value on level $n+1$.}
+\label{fig:grid}
+\end{figure}
+
+\section{Discretising the Derivatives}\label{sec:discretise}
+
+At the grid node $(x_i,t_n)$ approximate the time derivative by a \textbf{forward} difference in
+time and the second space derivative by a \textbf{central} difference in space
+(Section~\ref{sec:taylor}):
+\[
+  u_t(x_i,t_n) \approx \frac{u_i^{n+1} - u_i^n}{\dt},\qquad
+  u_{xx}(x_i,t_n) \approx \frac{u_{i+1}^n - 2u_i^n + u_{i-1}^n}{\dx^2}.
+\]
+Equating them as the PDE demands:
+\[
+  \frac{u_i^{n+1} - u_i^n}{\dt} = \alpha\,\frac{u_{i+1}^n - 2u_i^n + u_{i-1}^n}{\dx^2}.
+\]
+
+\section{The FTCS Explicit Scheme}\label{sec:ftcs}
+
+Solving for the only unknown, $u_i^{n+1}$:
+
+\begin{keypoint}[FTCS (Forward-Time Central-Space) scheme]
+\[
+  u_i^{n+1} = u_i^n + r\,\big(u_{i+1}^n - 2u_i^n + u_{i-1}^n\big),
+  \qquad r = \frac{\alpha\,\dt}{\dx^2},\qquad i = 1, \ldots, N-1.
+\]
+Equivalently $u_i^{n+1} = r\,u_{i-1}^n + (1 - 2r)\,u_i^n + r\,u_{i+1}^n$.
+\end{keypoint}
+
+The scheme is \textbf{explicit}: each new value is given directly by a formula in old values, with
+no equations to solve. The dimensionless \textbf{mesh ratio} (also called the diffusion number or
+Fourier number of the grid) $r = \alpha\dt/\dx^2$ is the single number that controls both the
+accuracy and, as Chapter~\ref{ch:stability} shows, the stability of the method.
+
+\begin{definition}{Mesh ratio}{meshratio}
+$r = \alpha\,\dt/\dx^2$ compares the time step with the time $\dx^2/\alpha$ that heat needs to
+diffuse across one grid cell. A given $r$ fixes the time step once the grid is chosen:
+$\dt = r\,\dx^2/\alpha$.
+\end{definition}
+
+\section{What the Update Means Physically}\label{sec:meaning}
+
+Rewrite the update as
+\[
+  u_i^{n+1} = u_i^n + \underbrace{r\,(u_{i-1}^n - u_i^n)}_{\text{heat in from the left}}
+                    - \underbrace{r\,(u_i^n - u_{i+1}^n)}_{\text{heat out to the right}}.
+\]
+Each node is a small lump of metal of heat capacity $\rho c A\dx$ connected to its neighbours by
+thermal resistances $\dx/(kA)$. In one step it receives from each neighbour an amount of heat
+proportional to the temperature difference (Fourier's law), and $r$ is the proportionality
+constant. Figure~\ref{fig:ill-nodes} makes this concrete.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{ill_node_analogy.png}
+\caption{\textbf{Illustration (b)}: intuitive visual analogy of heat flowing from hot neighbouring
+nodes to cooler nodes on a discrete 1D rod. Top: node temperatures along the arm; arrow
+thickness is proportional to the temperature difference. Bottom left: one FTCS update at a node
+with $r = 0.25$: it gains $3.75$ from its hotter left neighbour, loses $2.50$ to its cooler right
+neighbour and rises from $45$ to $46.25$. Bottom right: the water-tank analogy (level =
+temperature, water = heat, pipe width $\leftrightarrow\alpha$). \emph{Drawn programmatically with
+Python/Matplotlib from the model equations.}}
+\label{fig:ill-nodes}
+\end{figure}
+
+\begin{note}[A weighted average]
+With $r = \tfrac14$ the update is $u_i^{n+1} = \tfrac14 u_{i-1}^n + \tfrac12 u_i^n + \tfrac14 u_{i+1}^n$;
+with $r = \tfrac12$ it is simply $u_i^{n+1} = \tfrac12(u_{i-1}^n + u_{i+1}^n)$, the average of the
+neighbours. As long as $1 - 2r \ge 0$ every new value is a \emph{weighted average} of old values,
+with non-negative weights summing to one. Keep this observation in mind: it is the key to
+stability.
+\end{note}
+
+\section{Implementing the Boundary Conditions}\label{sec:bcimpl}
+
+\subsection{Dirichlet ends}
+A fixed-temperature end is the easiest: the boundary node is not computed but \emph{set} at every
+step, $u_0^{n} = T_m$, $u_N^{n} = T_h$. The interior formula at $i = 1$ and $i = N-1$ then uses
+these known values.
+
+\subsection{Neumann ends: the ghost node}\label{sec:neumann}
+At an insulated end $u_x(L,t) = 0$ the end value $u_N$ is unknown and must be computed. Applying
+the FTCS formula at $i = N$ requires $u_{N+1}$, a point outside the arm. Introduce a fictitious
+\textbf{ghost node} $x_{N+1} = L + \dx$ and impose the boundary condition with a second-order central
+difference:
+\[
+  \frac{u_{N+1}^n - u_{N-1}^n}{2\dx} = 0\quad\Longrightarrow\quad u_{N+1}^n = u_{N-1}^n.
+\]
+Substituting into the FTCS formula at $i = N$:
+\begin{keypoint}[Insulated end, FTCS]
+\[
+  u_N^{n+1} = u_N^n + 2r\,\big(u_{N-1}^n - u_N^n\big).
+\]
+For a prescribed gradient $u_x(L,t) = g$ the ghost value is $u_{N+1} = u_{N-1} + 2g\dx$, giving
+$u_N^{n+1} = u_N^n + 2r(u_{N-1}^n - u_N^n) + 2rg\dx$. Similarly at $x = 0$,
+$u_{-1} = u_1 - 2g\dx$.
+\end{keypoint}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1.5cm,y=1cm]
+  % rod
+  \fill[dmSky] (0.4,-0.25) rectangle (4,0.25);
+  \fill[pattern=north east lines,pattern color=dmGrey!60] (4,-0.25) rectangle (5.4,0.25);
+  \draw[thick,dmNavy] (0.4,-0.25) -- (4,-0.25) (0.4,0.25) -- (4,0.25);
+  \draw[very thick,dmPurple] (4,-0.4) -- (4,3.0);
+  \node[above,font=\small,dmPurple] at (4,3.0) {insulated end $x = L$};
+  \foreach \i/\l in {1/$u_{N-3}$,2/$u_{N-2}$,3/$u_{N-1}$}{\node[inode] at (\i,0) {}; \node[below=4pt,font=\small] at (\i,-0.25) {\l};}
+  \node[snode] at (4,0) {};
+  \node[circle,draw=dmGrey,dashed,thick,minimum size=9pt,inner sep=0pt] at (5,0) {};
+  \node[below=4pt,font=\small,dmGrey] at (5,-0.25) {$u_{N+1}$ (ghost)};
+  \node[below=4pt,font=\small] at (4,-0.25) {$u_N$};
+  % temperature profile above the rod: symmetric about x = L
+  \draw[thick,dmOrange,domain=0.6:4,samples=40] plot (\x,{1.2+0.16*(\x-4)*(\x-4)});
+  \draw[thick,dmOrange,dashed,domain=4:5.4,samples=20] plot (\x,{1.2+0.16*(\x-4)*(\x-4)});
+  \foreach \i in {1,2,3}{\fill[dmOrange] (\i,{1.2+0.16*(\i-4)*(\i-4)}) circle (2.4pt);
+     \draw[dmGrey,densely dotted] (\i,0.25) -- (\i,{1.2+0.16*(\i-4)*(\i-4)});}
+  \fill[dmRed] (4,1.2) circle (2.8pt);
+  \draw[dmGrey,thick,dashed,fill=white] (5,{1.2+0.16}) circle (3.2pt);
+  \draw[dmGrey,densely dotted] (5,0.25) -- (5,1.25);
+  \draw[dmTeal,thick] (3.4,1.2) -- (4.6,1.2);
+  \node[font=\scriptsize,dmTeal,anchor=north west] at (4.08,1.13) {zero slope};
+  \draw[{Stealth}-{Stealth},dmPurple,thick] (3,1.55) to[bend left=50] node[above,font=\small,fill=white,inner sep=1pt] {mirror: $u_{N+1} = u_{N-1}$} (5,1.55);
+  \node[font=\small,dmOrange,anchor=west,fill=dmSky!0] at (-0.9,2.2) {profile $u(x)$};
+\end{tikzpicture}
+\caption{Ghost-node treatment of an insulated (Neumann) end: the fictitious value beyond the end
+mirrors the last interior value, so the profile has zero slope at $x = L$. Physically the
+insulated end behaves like the centre of a rod twice as long whose two halves are mirror images.}
+\label{fig:ghost}
+\end{figure}
+
+\begin{warning}[First-order shortcut]
+A tempting shortcut is to set $u_N = u_{N-1}$ after each step (a one-sided, first-order
+approximation of $u_x = 0$). It is simpler but only $O(\dx)$ accurate and it effectively moves the
+insulated end half a cell inward. The ghost-node formula is second-order accurate and costs
+nothing extra.
+\end{warning}
+
+\section{Matrix Form of the Scheme}\label{sec:matrix}
+
+Collect the interior unknowns in a vector $\vb u^n = (u_1^n, \ldots, u_{N-1}^n)\T$. FTCS with
+Dirichlet ends reads
+\[
+  \vb u^{n+1} = A\,\vb u^n + \vb b,\qquad
+  A = \mat{1-2r & r & & \\ r & 1-2r & r & \\ & \ddots & \ddots & \ddots \\ & & r & 1-2r},\qquad
+  \vb b = \mat{r\,T_m\\ 0\\ \vdots\\ r\,T_h}.
+\]
+The matrix $A$ is \textbf{tridiagonal}, symmetric, and its eigenvalues are known exactly:
+\[
+  \mu_j = 1 - 4r\sin^2\!\Big(\frac{j\pi}{2N}\Big),\qquad j = 1, \ldots, N-1.
+\]
+The iteration is stable exactly when all $|\mu_j| \le 1$, which links this chapter with the
+eigenvalue ideas of Practical~5 and leads straight to the stability condition of the next chapter.
+
+\section{Truncation Error and Consistency}\label{sec:truncation}
+
+Insert the \emph{exact} solution into the scheme. Using Taylor series in $t$ and $x$ about
+$(x_i,t_n)$,
+\[
+  \frac{u(x_i,t_{n+1}) - u(x_i,t_n)}{\dt} - \alpha\frac{u(x_{i+1},t_n) - 2u(x_i,t_n) + u(x_{i-1},t_n)}{\dx^2}
+  = \underbrace{\frac{\dt}{2}u_{tt} - \frac{\alpha\dx^2}{12}u_{xxxx}}_{\tau_i^n} + \cdots
+\]
+since $u_t - \alpha u_{xx} = 0$. The \textbf{local truncation error} is
+$\tau = O(\dt) + O(\dx^2)$: FTCS is \emph{first order in time and second order in space}. Because
+$\tau \to 0$ as $\dt, \dx \to 0$, the scheme is \textbf{consistent} with the PDE.
+
+\begin{note}[A lucky choice, $r = 1/6$]
+For the exact solution $u_{tt} = \alpha^2 u_{xxxx}$, so
+$\tau = \alpha\dx^2\big(\tfrac{r}{2} - \tfrac{1}{12}\big)u_{xxxx} + \cdots$, which vanishes for
+$r = 1/6$. The scheme then becomes fourth-order accurate in space for smooth solutions. (With
+the discontinuous start of the arm problem the gain is mostly lost; see Figure~\ref{fig:convergence}.)
+\end{note}
+
+Since $\dt = r\dx^2/\alpha$, at fixed $r$ the time error is also $O(\dx^2)$: refining the grid by
+a factor of two reduces the overall error by about four, at the price of $2\times4 = 8$ times more
+work (twice the nodes, four times the steps).
+
+%% =====================================================================
+\chapter{Stability: the Condition \texorpdfstring{$r \le \frac12$}{r <= 1/2}}\label{ch:stability}
+
+\begin{objectives}[In this chapter]
+Why a consistent scheme can still fail; the maximum-principle argument for $r \le \frac12$; von
+Neumann (Fourier) stability analysis and the amplification factor; the
+Courant--Friedrichs--Lewy (CFL) viewpoint; what an unstable computation looks like; and the Lax
+equivalence theorem linking consistency, stability and convergence, confirmed by a
+grid-convergence study.
+\end{objectives}
+
+\section{Consistency Is Not Enough}\label{sec:notenough}
+
+Consistency means that the scheme approximates the PDE at each point. It does not guarantee that
+the small errors made at each of thousands of steps stay small: if every step \emph{amplifies}
+errors, round-off at the level of $10^{-16}$ grows to astronomical values. A scheme is
+\textbf{stable} if errors remain bounded as the computation proceeds. FTCS is stable only when
+the time step is small enough.
+
+\section{The Maximum-Principle Argument}\label{sec:maxprinc}
+
+\begin{theorem}{Discrete maximum principle for FTCS}{dmp}
+If $0 < r \le \frac12$, then
+\[
+  \min\big(u_{i-1}^n, u_i^n, u_{i+1}^n\big) \le u_i^{n+1} \le \max\big(u_{i-1}^n, u_i^n, u_{i+1}^n\big),
+\]
+so the numerical solution can never exceed the largest initial or boundary value nor fall below
+the smallest: it obeys a discrete version of Theorem~\ref{thm:maxprinciple}.
+\end{theorem}
+
+\begin{solutionbox}
+\textbf{Proof.} $u_i^{n+1} = r u_{i-1}^n + (1-2r) u_i^n + r u_{i+1}^n$. If $r \le \frac12$ all three
+weights are non-negative and they sum to $r + (1 - 2r) + r = 1$, so $u_i^{n+1}$ is a weighted average
+(convex combination) of three old values, and an average lies between the smallest and the
+largest of the numbers averaged. $\square$
+\end{solutionbox}
+
+If $r > \frac12$ the middle weight $1 - 2r$ is \emph{negative}. A node that is hotter than its
+neighbours is then pushed below them on the next step, overshoots in the other direction on the
+step after, and so on: the familiar oscillating ``saw-tooth''. Worked Example~W3 shows this by hand
+with $r = 1$: temperatures of $\SI{145}{\celsius}$ and $\SI{-35}{\celsius}$ appear on an arm whose
+hottest point is at \SI{85}{\celsius}.
+
+\section{Von Neumann Stability Analysis}\label{sec:vonneumann}
+
+The maximum principle gives a \emph{sufficient} condition. Von Neumann's method shows that it is
+also \emph{necessary}. Errors $e_i^n$ obey the same linear scheme as the solution. Expand them in
+Fourier modes and follow a single mode
+\[
+  e_i^n = G^n\,\e^{\iu k x_i} = G^n\e^{\iu\theta i},\qquad \theta = k\dx \in [0,\pi],
+\]
+where $G$ is the \textbf{amplification factor} per step. Substituting into FTCS and dividing by
+$G^n\e^{\iu\theta i}$:
+\[
+  G = 1 + r\big(\e^{\iu\theta} - 2 + \e^{-\iu\theta}\big) = 1 + r(2\cos\theta - 2) = 1 - 4r\sin^2\frac{\theta}{2}.
+\]
+
+\begin{theorem}{Von Neumann stability condition for FTCS}{vonneumann}
+The FTCS scheme for $u_t = \alpha u_{xx}$ is stable if and only if $|G(\theta)| \le 1$ for all
+$\theta$, that is
+\[
+  r = \frac{\alpha\,\dt}{\dx^2} \le \frac12
+  \qquad\Longleftrightarrow\qquad
+  \dt \le \frac{\dx^2}{2\alpha}.
+\]
+\end{theorem}
+
+\begin{solutionbox}
+\textbf{Proof.} $G \le 1$ always, because $\sin^2 \ge 0$. The danger is $G < -1$. The most
+negative value is at $\theta = \pi$ (the shortest wave the grid can carry, alternating
+$+,-,+,-$ from node to node), where $G = 1 - 4r$. Requiring $1 - 4r \ge -1$ gives $r \le \frac12$. $\square$
+\end{solutionbox}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_amplification.pdf}
+\caption{Amplification factors. Left: FTCS for several $r$. For $r = 0.6$ the high-frequency
+modes ($\theta$ near $\pi$) have $G < -1$ and grow, alternating in sign each step. Right: at $r = 2$
+the implicit BTCS and Crank--Nicolson schemes (Chapter~\ref{ch:implicit}) remain inside
+$|G| \le 1$ while FTCS does not; the dashed curve is the exact decay factor $\e^{-r\theta^2}$ per step.}
+\label{fig:amplification}
+\end{figure}
+
+\begin{keypoint}[The stability rule of thumb]
+\begin{itemize}
+  \item Stable: $r \le 0.5$. Choose $r \approx 0.4$ in practice for a margin.
+  \item Halving $\dx$ forces $\dt$ to be divided by \emph{four}.
+  \item The worst mode is the grid-scale saw-tooth $(-1)^i$, which grows like $(1-4r)^n$.
+\end{itemize}
+\end{keypoint}
+
+\section{The CFL Viewpoint}\label{sec:cfl}
+
+Courant, Friedrichs and Lewy (1928) observed that a numerical scheme can only converge if its
+\emph{numerical domain of dependence} contains the physical one. For the heat equation the
+physical domain of dependence is the whole rod (infinite speed of propagation), while FTCS lets
+information move only one cell per step, $\dx/\dt$ per unit time. As the grid is refined at
+fixed $r$, $\dx/\dt = \alpha/(r\dx) \to \infty$, so the numerical speed grows without bound and
+the CFL requirement is satisfied in the limit. The quantitative limit $r \le \frac12$ for
+diffusion comes from the von Neumann analysis above; it is often loosely called ``the CFL condition
+for the heat equation'', and you will see both names. For wave and advection equations the true
+CFL condition is the familiar $c\,\dt/\dx \le 1$.
+
+\section{What Instability Looks Like}\label{sec:instability}
+
+Figure~\ref{fig:instability} runs the arm problem on a coarse grid ($N = 20$,
+$\dx = \SI{10}{\milli\metre}$) for about \SI{20}{\second} with three values of $r$. At $r = 0.45$ the
+FTCS nodes follow the exact solution. At the limit $r = 0.5$ the result is still smooth. At $r = 0.6$
+($\dt$ only $20\,\%$ larger than the limit) a saw-tooth appears and explodes within a few dozen
+steps. The bottom-right panel follows the deviation from steady state: for $r \le 0.5$ it decays;
+for $r > 0.5$ it grows geometrically with ratio $|1 - 4r|$ (exactly $1.4$ per step for $r = 0.6$).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_instability.pdf}
+\caption{Stability versus instability of FTCS on the motor arm. The unstable run ($r = 0.6$) shows
+the characteristic node-to-node oscillation. Note the logarithmic scale of the last panel: the run
+with $r = 1$ reaches $10^{12}$ in about 20 steps.}
+\label{fig:instability}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{plot_checkerboard.pdf}
+\caption{Space--time picture of the unstable run $r = 0.6$: the alternating ``checkerboard'' pattern
+in red and blue is the $\theta = \pi$ mode with $G = 1 - 4r = -1.4$.}
+\label{fig:checker}
+\end{figure}
+
+\begin{warning}[Instability is not a bug in your code]
+An unstable FTCS run is mathematically correct arithmetic of an unstable recurrence. Don't go
+hunting for an indexing error: \emph{check $r$ first}. Equally, a run that looks fine for
+50 steps may still be unstable: the saw-tooth starts from round-off and needs time to grow.
+Always print $r$ before the time loop.
+\end{warning}
+
+\begin{note}[Stability with surface loss and Neumann ends]
+With the loss term of \eqref{eq:fin} the update becomes
+$u_i^{n+1} = r u_{i-1}^n + (1 - 2r - \beta\dt)u_i^n + r u_{i+1}^n + \beta\dt\,u_\infty$, and the condition
+is $2r + \beta\dt \le 1$. For drone arms $\beta\dt$ is tiny (about $0.003$ for the arm of
+Chapter~\ref{ch:apps}), so $r \le \frac12$ remains the practical rule. The ghost-node Neumann
+update $u_N^{n+1} = (1 - 2r)u_N^n + 2r u_{N-1}^n$ has the same weights condition.
+\end{note}
+
+\section{Convergence: the Lax Equivalence Theorem}\label{sec:lax}
+
+\begin{theorem}{Lax equivalence theorem}{lax}
+For a well-posed linear initial-value problem and a consistent finite-difference scheme,
+\emph{stability is necessary and sufficient for convergence}: the numerical solution tends to
+the exact solution as $\dx, \dt \to 0$.
+\end{theorem}
+
+``Consistency + stability = convergence'' is the central principle of numerical PDEs. We check
+it for the arm by refining the grid and comparing with the exact series at $t = \SI{30}{\second}$
+(Figure~\ref{fig:convergence}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{plot_convergence.pdf}
+\caption{Grid-convergence study for the motor-arm problem: maximum error against the exact
+series at $t = \SI{30}{\second}$ for $\dx = 20, 10, 5, 2.5, 1.25$\,mm. FTCS at fixed $r$ and
+Crank--Nicolson with $\dt \propto \dx$ both converge with slope 2 (error $\propto\dx^2$);
+BTCS with $\dt \propto \dx$ converges only with slope 1 because its time error is first order.
+The $r = 1/6$ line has a smaller constant but does not reach fourth order, because the
+start-up discontinuity at the motor end spoils the smoothness the analysis assumes.}
+\label{fig:convergence}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Maximum error at $t = \SI{30}{\second}$ against the exact solution (aluminium arm).}
+\label{tab:convergence}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}c c c c c@{}}
+\toprule
+$\dx$ [mm] & FTCS $r = 0.4$ [K] & FTCS $r = 1/6$ [K] & BTCS [K] & Crank--Nicolson [K]\\
+\midrule
+20   & 0.577  & 0.232  & 0.598 & 0.150\\
+10   & 0.147  & 0.0582 & 0.284 & 0.0374\\
+5    & 0.0370 & 0.0146 & 0.141 & 0.00938\\
+2.5  & 0.00928& 0.00365& 0.0696& 0.00235\\
+1.25 & 0.00232& 0.000913& 0.0346& 0.000586\\
+\midrule
+ratio per halving & $\approx 4$ & $\approx 4$ & $\approx 2$ & $\approx 4$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%% =====================================================================
+\chapter{Implicit Schemes: BTCS and Crank--Nicolson}\label{ch:implicit}
+
+\begin{objectives}[In this chapter]
+The cost of the FTCS stability limit; the Backward-Time Central-Space (BTCS) implicit scheme
+and its tridiagonal system; the Thomas algorithm; the Crank--Nicolson scheme; the unified
+$\theta$-method; unconditional stability proofs; and a practical comparison including
+Crank--Nicolson's oscillations for very large steps.
+\end{objectives}
+
+\section{Why Go Implicit?}\label{sec:whyimplicit}
+
+The FTCS limit $\dt \le \dx^2/(2\alpha)$ becomes severe on fine grids. For the aluminium arm
+with $\dx = \SI{1}{\milli\metre}$ it gives $\dt \le \SI{7.2}{\milli\second}$: simulating a
+\SI{10}{\minute} flight takes $83\,000$ steps, even though the temperatures change on a time scale
+of tens of seconds. Implicit schemes remove the limit: the time step is then chosen for
+\emph{accuracy} alone.
+
+\section{The BTCS (Fully Implicit) Scheme}\label{sec:btcs}
+
+Evaluate the space derivative at the \emph{new} time level $n+1$ and use a backward difference in
+time:
+\[
+  \frac{u_i^{n+1} - u_i^n}{\dt} = \alpha\frac{u_{i+1}^{n+1} - 2u_i^{n+1} + u_{i-1}^{n+1}}{\dx^2}.
+\]
+
+\begin{keypoint}[BTCS scheme]
+\[
+  -r\,u_{i-1}^{n+1} + (1 + 2r)\,u_i^{n+1} - r\,u_{i+1}^{n+1} = u_i^n,\qquad i = 1, \ldots, N-1.
+\]
+Every step requires the solution of a tridiagonal linear system $M\vb u^{n+1} = \vb u^n + \vb b$
+with $M = \operatorname{tridiag}(-r,\ 1+2r,\ -r)$.
+\end{keypoint}
+
+\paragraph{Stability.} With $e_i^n = G^n\e^{\iu\theta i}$:
+$G\big(1 + 4r\sin^2\frac\theta2\big) = 1$, so
+\[
+  G_{\mathrm{BTCS}} = \frac{1}{1 + 4r\sin^2(\theta/2)},\qquad 0 < G \le 1\ \text{for every } r > 0.
+\]
+BTCS is \textbf{unconditionally stable} and never oscillates ($G > 0$). It is, however, only first
+order accurate in time: $\tau = O(\dt) + O(\dx^2)$.
+
+\section{The Thomas Algorithm}\label{sec:thomas}
+
+A tridiagonal system $a_i x_{i-1} + b_i x_i + c_i x_{i+1} = d_i$ ($a_1 = c_{M} = 0$) is solved by
+Gaussian elimination without pivoting in only $O(M)$ operations, instead of $O(M^3)$ for a general
+matrix.
+
+\begin{definition}{Thomas algorithm (tridiagonal matrix algorithm)}{thomas}
+\textbf{Forward sweep:} $c_1' = c_1/b_1$, $d_1' = d_1/b_1$, and for $i = 2, \ldots, M$:
+\[
+  m_i = b_i - a_i c_{i-1}',\qquad c_i' = c_i/m_i,\qquad d_i' = (d_i - a_i d_{i-1}')/m_i.
+\]
+\textbf{Back substitution:} $x_M = d_M'$, and $x_i = d_i' - c_i' x_{i+1}$ for $i = M-1, \ldots, 1$.
+\end{definition}
+
+For the heat-equation matrices $|b_i| = 1 + 2r > |a_i| + |c_i| = 2r$: the matrix is strictly
+diagonally dominant, so every $m_i \ne 0$ and the algorithm is stable without pivoting.
+
+\section{The Crank--Nicolson Scheme}\label{sec:cn}
+
+Crank and Nicolson (1947) averaged the FTCS and BTCS right-hand sides, centring the scheme at
+$t_{n+1/2}$:
+\[
+  \frac{u_i^{n+1} - u_i^n}{\dt} = \frac{\alpha}{2}\left[\frac{u_{i+1}^{n+1} - 2u_i^{n+1} + u_{i-1}^{n+1}}{\dx^2}
+   + \frac{u_{i+1}^{n} - 2u_i^{n} + u_{i-1}^{n}}{\dx^2}\right].
+\]
+
+\begin{keypoint}[Crank--Nicolson scheme]
+\[
+  -\tfrac{r}{2}u_{i-1}^{n+1} + (1 + r)u_i^{n+1} - \tfrac{r}{2}u_{i+1}^{n+1}
+  = \tfrac{r}{2}u_{i-1}^{n} + (1 - r)u_i^{n} + \tfrac{r}{2}u_{i+1}^{n}.
+\]
+Second order in both time and space: $\tau = O(\dt^2) + O(\dx^2)$. Amplification factor
+\[
+  G_{\mathrm{CN}} = \frac{1 - 2r\sin^2(\theta/2)}{1 + 2r\sin^2(\theta/2)},\qquad |G_{\mathrm{CN}}| \le 1\ \text{for every } r > 0.
+\]
+\end{keypoint}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1.25cm,y=1.25cm]
+  \foreach \ox/\name/\col in {0/FTCS (explicit)/dmRed,4.3/BTCS (implicit)/dmNavy,8.6/Crank--Nicolson/dmOrange}{
+    \begin{scope}[shift={(\ox,0)}]
+      \foreach \i in {0,1,2}{\draw[dmGrey!40] (\i,-0.3) -- (\i,1.3);}
+      \draw[dmGrey!40] (-0.3,0) -- (2.3,0) (-0.3,1) -- (2.3,1);
+      \node[font=\sffamily\small\bfseries,\col] at (1,1.85) {\name};
+      \node[font=\scriptsize,left] at (-0.3,0) {$n$}; \node[font=\scriptsize,left] at (-0.3,1) {$n{+}1$};
+      \node[font=\scriptsize,below] at (0,-0.3) {$i{-}1$}; \node[font=\scriptsize,below] at (1,-0.3) {$i$};
+      \node[font=\scriptsize,below] at (2,-0.3) {$i{+}1$};
+    \end{scope}}
+  % FTCS
+  \draw[very thick,dmRed] (0,0) -- (2,0) (1,0) -- (1,1);
+  \foreach \i in {0,1,2}{\node[snode] at (\i,0) {};} \node[hnode] at (1,1) {};
+  % BTCS
+  \begin{scope}[shift={(4.3,0)}]
+    \draw[very thick,dmNavy] (0,1) -- (2,1) (1,0) -- (1,1);
+    \foreach \i in {0,1,2}{\node[hnode,draw=dmNavy] at (\i,1) {};} \node[snode] at (1,0) {};
+  \end{scope}
+  % CN
+  \begin{scope}[shift={(8.6,0)}]
+    \draw[very thick,dmOrange] (0,1) -- (2,1) (0,0) -- (2,0) (1,0) -- (1,1);
+    \foreach \i in {0,1,2}{\node[hnode,draw=dmOrange] at (\i,1) {}; \node[snode] at (\i,0) {};}
+    \node[font=\scriptsize,dmOrange] at (2.55,0.5) {$t_{n+\frac12}$};
+    \draw[dmOrange,dashed] (-0.2,0.5) -- (2.2,0.5);
+  \end{scope}
+\end{tikzpicture}
+\caption{Computational stencils. Filled red circles are known values at level $n$; open circles
+are unknowns at level $n+1$. FTCS has one unknown per equation (explicit); BTCS and Crank--Nicolson
+couple three unknowns, so a tridiagonal system must be solved at every step (implicit).}
+\label{fig:stencils}
+\end{figure}
+
+\section{The \texorpdfstring{$\theta$}{theta}-Method}\label{sec:theta}
+
+All three schemes are members of one family with weight $0 \le \vartheta \le 1$ on the new level:
+\[
+  -\vartheta r\,u_{i-1}^{n+1} + (1 + 2\vartheta r)u_i^{n+1} - \vartheta r\,u_{i+1}^{n+1}
+  = u_i^n + (1-\vartheta)\,r\,(u_{i+1}^n - 2u_i^n + u_{i-1}^n),
+\]
+with $\vartheta = 0$ (FTCS), $\vartheta = \frac12$ (Crank--Nicolson) and $\vartheta = 1$ (BTCS). Its
+amplification factor is
+$G = \dfrac{1 - 4(1-\vartheta)r s}{1 + 4\vartheta r s}$, $s = \sin^2(\theta/2)$, and it is
+unconditionally stable for $\vartheta \ge \frac12$ and stable for $r \le 1/\big(2(1 - 2\vartheta)\big)$ when
+$\vartheta < \frac12$. One function, \texttt{theta\_scheme} in Chapter~\ref{ch:algorithm}, implements all three.
+
+\section{Comparison in Practice}\label{sec:compare}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_schemes.pdf}
+\caption{The three schemes on the arm problem at $t = \SI{60}{\second}$ ($N = 40$). Left: with
+$r = 0.4$ all three are indistinguishable from the exact solution. Right: with $r = 5$ (ten times the
+FTCS stability limit) BTCS and Crank--Nicolson are still accurate, Crank--Nicolson
+noticeably more so; FTCS is not shown because it is unstable.}
+\label{fig:schemes}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\textwidth]{plot_cn_oscillation.pdf}
+\caption{A warning about Crank--Nicolson. One huge step ($r = 40$) from the discontinuous start
+leaves a spurious overshoot near the motor end (above \SI{85}{\celsius}, violating the maximum
+principle), because $G_{\mathrm{CN}} \to -1$ for high-frequency modes when $r$ is large. BTCS,
+with $0 < G \le 1$, is smooth but too diffusive. Remedy: take a few small BTCS steps first
+(``Rannacher start-up''), or keep $r$ moderate.}
+\label{fig:cnosc}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Summary of the three schemes for $u_t = \alpha u_{xx}$.}\label{tab:schemes}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{@{}l X X X@{}}
+\toprule
+& \textbf{FTCS} & \textbf{BTCS} & \textbf{Crank--Nicolson}\\
+\midrule
+Type & explicit & implicit & implicit\\
+Accuracy & $O(\dt, \dx^2)$ & $O(\dt, \dx^2)$ & $O(\dt^2, \dx^2)$\\
+Stability & $r \le \frac12$ & unconditional & unconditional\\
+Amplification $G$ & $1 - 4rs$ & $1/(1 + 4rs)$ & $(1 - 2rs)/(1 + 2rs)$\\
+Oscillation-free & if $r \le \frac14$ ($G \ge 0$) & always & if $r \le \frac12$\\
+Work per step & $O(N)$, trivial & $O(N)$ Thomas solve & $O(N)$ Thomas solve\\
+Best for & teaching, short runs, coarse grids & stiff problems, smooth long-time runs & accurate general-purpose work\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{note}[Which scheme should a drone engineer use?]
+For a quick look at an arm or heatsink with tens of nodes, FTCS with $r \approx 0.4$ is perfectly
+adequate and the easiest to code and debug. For long simulations (a whole mission profile), fine
+grids or multi-layer structures, use Crank--Nicolson with a time step chosen for accuracy, plus a
+couple of BTCS start-up steps if the initial data are discontinuous. Commercial thermal-analysis
+tools use implicit schemes for exactly these reasons.
+\end{note}
+
+%% =====================================================================
+\chapter{Drone Applications: Thermal Management of a UAV}\label{ch:apps}
+
+\begin{objectives}[In this chapter]
+Two complete thermal-design studies on a small quadcopter: (1) conduction along a motor arm from
+an overheating brushless motor and ESC to the central frame, in aluminium and in carbon fibre,
+with and without prop-wash cooling; (2) heat dissipation along an aluminium heatsink strip
+bonded to a battery pack. Each is modelled, solved with FTCS, verified, and visualised as
+profiles, space--time heat maps and 3D surfaces.
+\end{objectives}
+
+\section{Why Thermal Management Matters on a Drone}\label{sec:why}
+
+A brushless outrunner motor converts electrical power to shaft power with an efficiency of
+roughly $75$--$90\,\%$; the rest is heat in the copper windings, the stator iron and the bearings.
+The ESC dissipates switching and conduction losses in its MOSFETs, and the lithium-polymer battery
+heats internally as it delivers current. Excessive temperature demagnetises rotor magnets
+(neodymium magnets of common grades begin to lose strength above about
+\SIrange{80}{120}{\celsius}), softens winding insulation and solder joints, accelerates battery
+ageing and, in the worst case, triggers thermal runaway. Designers therefore ask questions that
+the heat equation answers:
+\begin{itemize}
+  \item How hot does the arm get at the point where the ESC or a sensor is mounted?
+  \item How long after take-off before the structure reaches steady temperature?
+  \item Is a carbon-fibre arm a thermal \emph{insulator} that traps heat in the motor?
+  \item How much heat does a strip of aluminium remove from a battery, and how long should it be?
+\end{itemize}
+
+%% ---------------------------------------------------------------------
+\section{Application 1: Heat Conduction Along a UAV Motor Arm}\label{sec:armapp}
+
+\subsection{Model}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=0.51mm,y=0.6mm]
+  % motor
+  \shade[left color=dmRed!90!black,right color=dmOrange] (-34,-20) rectangle (0,20);
+  \draw[thick,dmRed!60!black] (-34,-20) rectangle (0,20);
+  \node[text=white,font=\sffamily\small\bfseries,align=center] at (-17,4) {BLDC\\motor};
+  \node[text=white,font=\scriptsize] at (-17,-11) {$\approx\SI{85}{\celsius}$};
+  % ESC
+  \fill[dmGreen!70!black] (6,8) rectangle (40,15); \node[font=\tiny,text=white] at (23,11.5) {ESC};
+  % arm with temperature gradient
+  \shade[left color=dmOrange!90,right color=dmSky] (0,-7) rectangle (200,7);
+  \draw[thick,dmNavy] (0,-7) rectangle (200,7);
+  % hub
+  \fill[dmNavy!85] (200,-26) rectangle (238,26);
+  \node[text=white,font=\sffamily\small\bfseries,align=center] at (219,6) {hub /\\frame};
+  \node[text=white,font=\scriptsize] at (219,-12) {$\approx\SI{25}{\celsius}$};
+  % nodes
+  \foreach \i in {0,...,8}{\fill[dmNavy] (25*\i,0) circle (1.6);}
+  \node[font=\scriptsize,below=2pt] at (100,-7) {$x_4$};
+  % convection arrows
+  \foreach \xx in {50,80,...,190}{\draw[-{Stealth[length=1.8mm]},dmTeal,thick] (\xx,-8) -- (\xx-6,-21);}
+  \node[font=\scriptsize,dmTeal,align=center] at (125,-28) {prop-wash convection $h(u - u_\infty)$ (optional)};
+  % heat flow
+  \draw[heat] (55,14) -- (165,14) node[midway,above,font=\small] {heat conducts along $x$: $q = -k\,u_x$};
+  % BC labels
+  \node[draw=dmRed,fill=red!5,rounded corners=2pt,font=\scriptsize,align=center,anchor=north] at (-17,-30)
+     {\textbf{Dirichlet}\\ $u(0,t) = T_m = \SI{85}{\celsius}$};
+  \node[draw=dmNavy,fill=dmSky,rounded corners=2pt,font=\scriptsize,align=center,anchor=north] at (219,-30)
+     {\textbf{Dirichlet} $u(L,t) = \SI{25}{\celsius}$\\ or \textbf{Neumann} $u_x(L,t) = 0$};
+  % axis
+  \draw[-{Stealth},thick] (0,-48) -- (210,-48) node[right,font=\small] {$x$};
+  \node[below,font=\scriptsize] at (0,-48) {$0$}; \node[below,font=\scriptsize] at (200,-48) {$L = \SI{200}{\milli\metre}$};
+  \node[font=\scriptsize,align=center] at (100,-56) {square Al tube $16\times16$\,mm, wall 1\,mm: $A = \SI{60}{\milli\metre\squared}$, $P = \SI{64}{\milli\metre}$};
+\end{tikzpicture}
+\caption{Schematic of a UAV motor arm with its thermal boundary conditions: the hot motor end
+(Dirichlet, \SI{85}{\celsius}) and the frame end (Dirichlet at ambient or, if the arm is thermally
+isolated from the frame, Neumann/insulated). Dots mark a coarse 8-interval grid; the computations use
+40 intervals. Schematic, not to scale.}
+\label{fig:armschematic}
+\end{figure}
+
+\begin{droneapp}{Motor-arm model and parameters}{armmodel}
+\begin{center}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}l l@{}}
+PDE & $u_t = \alpha u_{xx}$ \quad (optionally $-\beta(u - u_\infty)$)\\
+Domain & $0 \le x \le L = \SI{0.20}{\metre}$, \ $0 \le t \le \SI{600}{\second}$\\
+Material & Al 6061-T6: $\alpha = \SI{6.90e-5}{\metre\squared\per\second}$; CFRP: $\alpha = \SI{5.47e-6}{\metre\squared\per\second}$\\
+Motor end & $u(0,t) = \SI{85}{\celsius}$\\
+Hub end & $u(L,t) = \SI{25}{\celsius}$ (base case) or $u_x(L,t) = 0$\\
+Initial & $u(x,0) = \SI{25}{\celsius}$\\
+Grid & $N = 40$, $\dx = \SI{5}{\milli\metre}$, $r = 0.4$, $\dt = \SI{0.1449}{\second}$, 4142 steps\\
+\end{tabular}
+\end{center}
+\end{droneapp}
+
+\subsection{Temperature profiles}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{plot_arm_profiles.pdf}
+\caption{Temperature profiles $T(x)$ along the aluminium arm at seven times. Circles: FTCS nodes;
+lines: exact series. The largest difference is \SI{0.11}{\kelvin} at $t = \SI{10}{\second}$, when the profile is
+steepest, and below \SI{0.04}{\kelvin} from \SI{30}{\second} on (Table~\ref{tab:convergence}).
+Heat penetrates gradually, and by \SI{300}{\second} the profile is the straight steady-state line.}
+\label{fig:armprofiles}
+\end{figure}
+
+\subsection{Space--time heat map and 3D surface}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{plot_arm_heatmap.pdf}
+\caption{2D space--time heat map (filled contours) of the arm temperature, with white isotherms.
+Reading across a horizontal line gives a profile; reading up a vertical line gives a history. The
+isotherms bend and become vertical as the solution approaches steady state.}
+\label{fig:armheatmap}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{plot_arm_surface.pdf}
+\caption{3D surface $T(x,t)$ of the aluminium arm. The sharp corner at $(x,t) = (0,0)$, where the
+cold arm meets the hot motor, is smoothed out immediately, as the theory predicts.}
+\label{fig:armsurface}
+\end{figure}
+
+\subsection{Temperature histories}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.88\textwidth]{plot_arm_history.pdf}
+\caption{Simulated thermocouple readings at four points. Points near the motor heat first and
+fastest; points near the hub respond later and less. Dotted lines are the steady values
+$85 - 300x$.}
+\label{fig:armhistory}
+\end{figure}
+
+\begin{droneapp}{Reading the results}{armresults}
+\begin{itemize}
+  \item At $t = \SI{120}{\second}$ the mid-arm temperature is \SI{50.1}{\celsius}; it comes within
+        \SI{1}{\kelvin} of its steady value \SI{55}{\celsius} after \SI{214}{\second}.
+  \item An ESC mounted between $x = 30$ and \SI{75}{\milli\metre} sits, in steady state, at
+        \SIrange{62.5}{76}{\celsius} from conduction alone, \emph{before} its own losses are added.
+        Moving it toward the hub, or isolating it thermally, is an easy design gain.
+  \item With an \emph{insulated} hub end (e.g.\ plastic arm clamps), the whole arm would slowly
+        approach \SI{85}{\celsius} (Figure~\ref{fig:ill-bc}): the frame contact is the heat sink.
+\end{itemize}
+\end{droneapp}
+
+\subsection{Aluminium versus carbon fibre}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_materials.pdf}
+\caption{Effect of arm material. Left: mid-arm temperature over \SI{30}{\minute}. Right: profiles at
+$t = \SI{120}{\second}$. Copper and aluminium spread the heat within minutes; carbon fibre and
+stainless steel barely respond during a typical flight.}
+\label{fig:materials}
+\end{figure}
+
+\begin{droneapp}{Carbon fibre: lighter, stiffer, and thermally isolating}{cfrp}
+At $t = \SI{120}{\second}$ the mid-arm of the CFRP arm is at \SI{25.3}{\celsius} against
+\SI{50.1}{\celsius} for aluminium; after \SI{10}{\minute} it is still only \SI{38.0}{\celsius}. With
+$\alpha$ $12.6$ times smaller, every time scale is $12.6$ times longer. The consequence cuts both
+ways: a carbon arm protects the frame electronics from motor heat, but it removes almost no heat
+from the motor, which must then rely entirely on its own air cooling. Many designs add an aluminium
+motor mount for this reason.
+\end{droneapp}
+
+\subsection{Including prop-wash convection}
+
+The propeller downwash cools the arm surface. With $h = \SI{40}{\watt\per\metre\squared\per\kelvin}$
+(illustrative forced convection), $P = \SI{0.064}{\metre}$ and $A = \SI{6e-5}{\metre\squared}$:
+\[
+  \beta = \frac{hP}{\rho c A} = \SI{0.0176}{\per\second},\qquad
+  m = \sqrt{\frac{hP}{kA}} = \SI{15.98}{\per\metre},\qquad mL = 3.20.
+\]
+FTCS needs only the extra term $-\beta\dt\,(u_i^n - u_\infty)$ in each update
+(Section~\ref{sec:instability}, Note).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.88\textwidth]{plot_arm_convection.pdf}
+\caption{Arm temperature with (solid) and without (dashed) surface convection. The steady solution
+$u_\infty + 60\sinh m(L-x)/\sinh mL$ (dotted) is reached by \SI{600}{\second}; the FTCS steady value
+differs from it by less than \SI{0.006}{\kelvin}.}
+\label{fig:armconv}
+\end{figure}
+
+With convection the steady mid-arm temperature falls from \SI{55}{\celsius} to \SI{36.7}{\celsius}, and the
+arm draws \SI{9.6}{\watt} from the motor (instead of \SI{3.0}{\watt}), of which \SI{8.9}{\watt} is shed to
+the air along the way and only \SI{0.8}{\watt} reaches the hub. The arm has become a \emph{fin}.
+
+%% ---------------------------------------------------------------------
+\section{Application 2: Heat Dissipation Along a Battery Heatsink Strip}\label{sec:sinkapp}
+
+High-discharge LiPo packs on racing and heavy-lift drones are often fitted with a thin aluminium
+strip bonded to the cells and exposed to the prop-wash. Heat enters the strip at the bonded root,
+conducts along it, and is shed by convection from both faces; the free tip loses almost nothing.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=0.85mm,y=0.85mm]
+  % battery pack
+  \fill[dmGrey!25,rounded corners=3pt] (-46,-22) rectangle (0,22);
+  \draw[thick,dmGrey,rounded corners=3pt] (-46,-22) rectangle (0,22);
+  \foreach \yy in {-15,0,15}{\fill[dmOrange!70] (-42,\yy-5.5) rectangle (-4,\yy+5.5);}
+  \node[font=\sffamily\small\bfseries,align=center] at (-23,30) {LiPo pack (4S)};
+  \node[font=\scriptsize,align=center,text=white] at (-23,0) {cells $\approx\SI{55}{\celsius}$};
+  % bond
+  \fill[dmPurple!60] (0,-3) rectangle (3,3);
+  % strip
+  \shade[left color=dmOrange!80,right color=dmOrange!20] (3,-2) rectangle (123,2);
+  \draw[thick,dmNavy] (3,-2) rectangle (123,2);
+  % tip insulation note
+  \draw[very thick,dmPurple] (123,-6) -- (123,6);
+  % convection
+  \foreach \xx in {15,30,...,120}{
+    \draw[-{Stealth[length=1.6mm]},dmTeal,thick] (\xx,2.5) -- (\xx,11);
+    \draw[-{Stealth[length=1.6mm]},dmTeal,thick] (\xx,-2.5) -- (\xx,-11);}
+  \node[font=\scriptsize,dmTeal] at (63,15) {convection from both faces, $h = \SI{25}{\watt\per\metre\squared\per\kelvin}$, air \SI{25}{\celsius}};
+  \draw[heat] (20,-17) -- (100,-17) node[midway,below,font=\scriptsize] {conduction along the strip};
+  \node[draw=dmRed,fill=red!5,rounded corners=2pt,font=\scriptsize,align=center,anchor=north] at (5,-24)
+       {\textbf{Dirichlet} root\\ $u(0,t) = \SI{55}{\celsius}$};
+  \node[draw=dmPurple,fill=dmPurple!6,rounded corners=2pt,font=\scriptsize,align=center,anchor=north] at (123,-24)
+       {\textbf{Neumann} tip\\ $u_x(L,t) = 0$};
+  \draw[-{Stealth},thick] (3,-40) -- (130,-40) node[right,font=\small] {$x$};
+  \node[below,font=\scriptsize] at (3,-40) {$0$}; \node[below,font=\scriptsize] at (123,-40) {$L = \SI{120}{\milli\metre}$};
+  \node[font=\scriptsize] at (63,-46) {aluminium strip $120\times20\times2$\,mm: $A_c = \SI{40}{\milli\metre\squared}$, $P = \SI{44}{\milli\metre}$};
+\end{tikzpicture}
+\caption{Battery heatsink strip: a Dirichlet root at the cell temperature, an insulated
+(Neumann) free tip, and convective loss from the faces. Schematic, not to scale.}
+\label{fig:sinkschematic}
+\end{figure}
+
+\subsection{Model}
+\[
+  u_t = \alpha u_{xx} - \beta(u - u_\infty),\quad u(0,t) = \SI{55}{\celsius},\quad u_x(L,t) = 0,\quad u(x,0) = \SI{25}{\celsius},
+\]
+with $\beta = hP/(\rho c A_c) = \SI{0.01137}{\per\second}$, $m = \sqrt{hP/(kA_c)} = \SI{12.83}{\per\metre}$ and
+$mL = 1.540$. The steady solution, the classical adiabatic-tip fin, is
+\[
+  u_{ss}(x) = u_\infty + (T_b - u_\infty)\,\frac{\cosh m(L - x)}{\cosh mL},
+  \qquad
+  q_f = \sqrt{hPkA_c}\,(T_b - u_\infty)\tanh mL,
+  \qquad
+  \eta_f = \frac{\tanh mL}{mL}.
+\]
+FTCS uses $N = 48$ ($\dx = \SI{2.5}{\milli\metre}$), $r = 0.45$, $\dt = \SI{0.0407}{\second}$, the ghost-node
+update at the tip and the loss term everywhere.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_sink_profiles.pdf}
+\caption{Heatsink strip. Left: temperature profiles approaching the $\cosh$ steady state (dotted).
+The profiles meet the tip with zero slope, as the Neumann condition demands. Right: the middle and
+tip temperatures approach their steady values (dotted lines) with time constant about \SI{43}{\second}.}
+\label{fig:sinkprofiles}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_sink_map.pdf}
+\caption{Space--time heat map (left) and 3D surface (right) of the heatsink-strip temperature over
+the first \SI{200}{\second}.}
+\label{fig:sinkmap}
+\end{figure}
+
+\begin{droneapp}{Heatsink results}{sinkresults}
+\begin{itemize}
+  \item Steady tip temperature $25 + 30/\cosh 1.540 = \SI{37.3}{\celsius}$; middle \SI{41.1}{\celsius}.
+        The FTCS value at \SI{600}{\second} is \SI{37.30}{\celsius}.
+  \item Heat removed per strip: $q_f = \SI{2.35}{\watt}$; fin efficiency $\eta_f = 59\,\%$ (the strip is
+        not uniformly at the root temperature).
+  \item The tip comes within \SI{1}{\kelvin} of steady state after about \SI{128}{\second}. The slowest
+        mode decays at rate $\alpha[(\pi/2L)^2 + m^2] = \SI{0.0232}{\per\second}$, a time constant of
+        \SI{43}{\second}.
+  \item An infinitely long strip would remove \SI{2.57}{\watt}; \SI{115}{\milli\metre} already gives $90\,\%$ of
+        that (Figure~\ref{fig:sinkdesign}). Making the strip longer than about \SI{120}{\milli\metre}
+        adds weight but very little cooling.
+\end{itemize}
+\end{droneapp}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{plot_sink_design.pdf}
+\caption{Design curve for the heatsink strip: heat removed (left axis) and fin efficiency (right
+axis) against strip length. The dotted line marks the \SI{120}{\milli\metre} design.}
+\label{fig:sinkdesign}
+\end{figure}
+
+\section{What the Two Studies Teach}\label{sec:teach}
+\begin{itemize}
+  \item The same 6-line FTCS loop solved both problems; only the boundary rows and an optional loss
+        term changed. This generality is the strength of finite differences.
+  \item Analytic results (series and fin formulas) remain indispensable as \emph{verification}: a
+        numerical code that has not been checked against a known solution should not be trusted.
+  \item Material diffusivity sets the time scale ($L^2/\alpha$); surface loss sets the length scale
+        ($1/m$); boundary conditions set the final state.
+\end{itemize}
+
+%% =====================================================================
+\chapter{Algorithm, Flowchart and Python Implementation}\label{ch:algorithm}
+
+\begin{objectives}[In this chapter]
+A step-by-step algorithm for the explicit finite-difference solution, including the stability
+check; a flowchart of the time-stepping loop; a from-scratch NumPy implementation of FTCS, the
+Thomas algorithm and the $\theta$-method; plotting code for profiles, heat maps and surfaces; and
+verification against the exact solution.
+\end{objectives}
+
+\section{Algorithm}\label{sec:algorithm}
+
+\begin{labsheet}{Algorithm: FTCS solution of $u_t = \alpha u_{xx}$ on $0 \le x \le L$}
+\begin{enumerate}[label=\textbf{Step \arabic*.},leftmargin=4.2em]
+  \item \textbf{Input} $L$, $\alpha$ (or $k$, $\rho$, $c$), final time $t_f$, number of intervals
+        $N$, desired mesh ratio $r$, the initial profile $f(x)$ and the boundary data.
+  \item \textbf{Grid:} $\dx = L/N$, $x_i = i\dx$ ($i = 0, \ldots, N$).
+  \item \textbf{Time step:} $\dt = r\dx^2/\alpha$; number of steps $n_{\max} = \lceil t_f/\dt\rceil$
+        (then adjust $\dt = t_f/n_{\max}$ and recompute $r$).
+  \item \textbf{Stability check:} if $r > \frac12$ (or $2r + \beta\dt > 1$ with surface loss),
+        \emph{stop} and reduce $\dt$, or switch to an implicit scheme.
+  \item \textbf{Initialise:} $u_i^0 = f(x_i)$; apply the boundary values to $u_0^0$, $u_N^0$.
+  \item \textbf{Time loop}, for $n = 0, 1, \ldots, n_{\max}-1$:
+        \begin{enumerate}[label=(\alph*)]
+          \item interior nodes: $u_i^{n+1} = u_i^n + r(u_{i+1}^n - 2u_i^n + u_{i-1}^n)$, $i = 1, \ldots, N-1$;
+          \item boundary nodes: Dirichlet $u_0^{n+1} = g_0(t_{n+1})$; Neumann (ghost node)
+                $u_N^{n+1} = u_N^n + 2r(u_{N-1}^n - u_N^n) + 2rg\dx$;
+          \item store $u^{n+1}$ if it is a snapshot time; optionally check $\max|u| < $ bound.
+        \end{enumerate}
+  \item \textbf{Output:} profiles at chosen times, the space--time array $u_i^n$, histories at chosen
+        points.
+  \item \textbf{Verify:} compare with an exact solution (series or steady state) and with a refined
+        grid; the error should fall like $\dx^2$.
+  \item \textbf{Visualise:} profiles $T(x)$, heat map, 3D surface; interpret physically.
+\end{enumerate}
+\end{labsheet}
+
+\section{Flowchart}\label{sec:flowchart}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=6.5mm]
+  \node[fstart] (s) {START: $L$, $\alpha$, $t_f$, $N$, $r$, IC $f(x)$, BCs};
+  \node[fproc,below=of s] (grid) {Grid: $\dx = L/N$,\ $x_i = i\dx$\\ $\dt = r\dx^2/\alpha$,\ $n_{\max} = \lceil t_f/\dt\rceil$};
+  \node[fdec,below=8mm of grid] (stab) {Stability:\\ $r \le \frac12$\,?};
+  \node[fout,right=10mm of stab,text width=34mm] (fix) {\textbf{UNSTABLE}\\ reduce $\dt$ (smaller $r$)\\ or use BTCS / Crank--Nicolson};
+  \node[fproc,below=8mm of stab] (init) {Initialise $u_i^0 = f(x_i)$; set boundary values; $n = 0$};
+  \node[fproc,below=of init] (int) {Interior nodes $i = 1, \ldots, N{-}1$:\\ $u_i^{n+1} = u_i^n + r\,(u_{i+1}^n - 2u_i^n + u_{i-1}^n)$};
+  \node[fproc,below=of int] (bc) {Boundaries: Dirichlet $u_0^{n+1} = T_m$;\\ Neumann $u_N^{n+1} = u_N^n + 2r(u_{N-1}^n - u_N^n)$};
+  \node[fproc,below=of bc] (store) {Store snapshot if $t_{n+1}$ is an output time;\ $n \leftarrow n + 1$};
+  \node[fdec,below=8mm of store] (done) {$n = n_{\max}$\,?};
+  \node[fproc,below=8mm of done] (ver) {Verify: exact series / steady state / grid refinement};
+  \node[fproc,below=of ver] (plot) {Plot $T(x)$ snapshots, heat map, 3D surface, histories};
+  \node[fstart,below=of plot] (e) {END: interpret temperatures for the UAV design};
+  \draw[farr] (s) -- (grid); \draw[farr] (grid) -- (stab);
+  \draw[farr] (stab) -- node[above,font=\scriptsize]{no} (fix);
+  \draw[farr] (fix.north) |- node[pos=0.25,right,font=\scriptsize]{new $\dt$} (grid.east);
+  \draw[farr] (stab) -- node[right,font=\scriptsize]{yes} (init);
+  \draw[farr] (init) -- (int); \draw[farr] (int) -- (bc); \draw[farr] (bc) -- (store); \draw[farr] (store) -- (done);
+  \draw[farr] (done.west) -- ++(-36mm,0) |- node[pos=0.25,left,font=\scriptsize]{no: next step} (int.west);
+  \draw[farr] (done) -- node[right,font=\scriptsize]{yes} (ver);
+  \draw[farr] (ver) -- (plot); \draw[farr] (plot) -- (e);
+\end{tikzpicture}
+\caption{Flowchart of the 1D finite-difference (FTCS) time-stepping algorithm, including the
+stability check $r \le \frac12$ before the loop starts.}
+\label{fig:flowchart}
+\end{figure}
+
+\section{Python Implementation}\label{sec:python}
+
+The complete code is in the Colab notebook and in \texttt{scripts/p6lib.py}. Only NumPy and
+Matplotlib are used; the solvers are written from scratch.
+
+\subsection{Set-up and stability check}
+\begin{lstlisting}
+import numpy as np
+import matplotlib.pyplot as plt
+
+k, rho, c = 167.0, 2700.0, 896.0      # aluminium 6061-T6 (illustrative)
+alpha = k / (rho * c)                 # thermal diffusivity = 6.90e-5 m^2/s
+L, N = 0.20, 40                       # 200 mm arm, 40 intervals
+T_motor, T_hub, T0 = 85.0, 25.0, 25.0 # boundary and initial temperatures [C]
+r = 0.4                               # chosen mesh ratio
+
+dx = L / N
+x = np.linspace(0.0, L, N + 1)        # x_0 ... x_N
+dt = r * dx**2 / alpha                # time step from r
+print(f"dx = {dx*1000:.1f} mm, dt = {dt:.4f} s, r = {r}")
+if r > 0.5:
+    raise ValueError("FTCS unstable: r = alpha*dt/dx^2 must be <= 0.5")
+\end{lstlisting}
+
+\subsection{The FTCS solver (vectorised)}
+\begin{lstlisting}
+def ftcs(u0, r, nsteps, left=("D", None), right=("D", None), store_every=1):
+    """Explicit FTCS for u_t = alpha u_xx.
+    left/right: ("D", value) Dirichlet, or ("N", g*dx) Neumann du/dx = g (0: insulated)."""
+    u = np.array(u0, dtype=float)
+    out = [u.copy()]
+    for n in range(1, nsteps + 1):
+        un = u.copy()                                     # level n (keep it unchanged!)
+        u[1:-1] = un[1:-1] + r * (un[2:] - 2*un[1:-1] + un[:-2])   # interior nodes
+        if left[0] == "D":
+            u[0] = un[0] if left[1] is None else left[1]
+        else:                                             # ghost u_{-1} = u_1 - 2 g dx
+            u[0] = un[0] + r * (2*un[1] - 2*un[0] - 2*left[1])
+        if right[0] == "D":
+            u[-1] = un[-1] if right[1] is None else right[1]
+        else:                                             # ghost u_{N+1} = u_{N-1} + 2 g dx
+            u[-1] = un[-1] + r * (2*un[-2] - 2*un[-1] + 2*right[1])
+        if n % store_every == 0:
+            out.append(u.copy())
+    return np.array(out)                                  # shape (n_stored, N+1)
+\end{lstlisting}
+
+\begin{warning}[The most common coding error]
+Updating \texttt{u[i]} in place inside a Python \texttt{for} loop over \texttt{i} uses the
+\emph{new} value of \texttt{u[i-1]} when computing \texttt{u[i]}. That is a different (Gauss--Seidel
+like) scheme, not FTCS. Either copy the old level (\texttt{un = u.copy()}) as above, or use the
+vectorised slice expression, in which NumPy evaluates the whole right-hand side first.
+\end{warning}
+
+\subsection{Thomas algorithm and the \texorpdfstring{$\theta$}{theta}-method}
+\begin{lstlisting}
+def thomas(a, b, c, d):
+    """Solve tridiagonal system: a sub-, b main-, c super-diagonal (a[0], c[-1] unused)."""
+    n = len(b); cp = np.zeros(n); dp = np.zeros(n)
+    cp[0], dp[0] = c[0] / b[0], d[0] / b[0]
+    for i in range(1, n):                                  # forward sweep
+        m = b[i] - a[i] * cp[i-1]
+        cp[i] = c[i] / m if i < n - 1 else 0.0
+        dp[i] = (d[i] - a[i] * dp[i-1]) / m
+    xs = np.zeros(n); xs[-1] = dp[-1]
+    for i in range(n - 2, -1, -1):                         # back substitution
+        xs[i] = dp[i] - cp[i] * xs[i+1]
+    return xs
+
+def theta_scheme(u0, r, nsteps, theta, uL, uR):
+    """theta = 0: FTCS, 0.5: Crank-Nicolson, 1: BTCS (Dirichlet ends uL, uR)."""
+    u = np.array(u0, float); u[0], u[-1] = uL, uR
+    M = len(u) - 2
+    a = np.full(M, -theta*r); b = np.full(M, 1 + 2*theta*r); c = np.full(M, -theta*r)
+    out = [u.copy()]
+    for n in range(nsteps):
+        rhs = u[1:-1] + (1 - theta) * r * (u[2:] - 2*u[1:-1] + u[:-2])
+        rhs[0] += theta * r * uL;  rhs[-1] += theta * r * uR    # known boundary values
+        u[1:-1] = thomas(a, b, c, rhs)
+        out.append(u.copy())
+    return np.array(out)
+\end{lstlisting}
+
+\subsection{Exact solution for verification}
+\begin{lstlisting}
+def arm_exact(x, t, L=0.2, Tm=85.0, Th=25.0, alpha=alpha, nterms=400):
+    """Fourier-series solution: u(0)=Tm, u(L)=Th, u(x,0)=Th."""
+    u = Tm - (Tm - Th) * x / L
+    for n in range(1, nterms + 1):
+        u -= 2*(Tm - Th)/(n*np.pi) * np.exp(-alpha*(n*np.pi/L)**2 * t) * np.sin(n*np.pi*x/L)
+    return u
+\end{lstlisting}
+
+\subsection{Running the arm simulation and plotting}
+\begin{lstlisting}
+nsteps = int(round(600 / dt))                       # 10 minutes -> 4142 steps
+every = int(round(1.0 / dt))                        # store about once per second
+u0 = np.full(N + 1, T0); u0[0] = T_motor
+U = ftcs(u0, r, nsteps, left=("D", T_motor), right=("D", T_hub), store_every=every)
+t = np.arange(U.shape[0]) * every * dt
+
+# (1) temperature profiles at selected times
+for s in (10, 30, 60, 120, 300, 600):
+    j = np.argmin(abs(t - s))
+    plt.plot(1000*x, U[j], label=f"t = {s} s")
+plt.xlabel("x [mm]"); plt.ylabel("T [C]"); plt.legend(); plt.show()
+
+# (2) space-time heat map
+plt.contourf(1000*x, t, U, levels=30, cmap="inferno"); plt.colorbar(label="T [C]")
+plt.xlabel("x [mm]"); plt.ylabel("t [s]"); plt.show()
+
+# (3) 3D surface
+X, Tt = np.meshgrid(1000*x, t)
+ax = plt.figure().add_subplot(projection="3d")
+ax.plot_surface(X, Tt, U, cmap="inferno"); plt.show()
+\end{lstlisting}
+
+\section{Verification}\label{sec:verify}
+
+\begin{enumerate}
+  \item \textbf{Exact series.} FTCS ($N = 40$, $r = 0.4$) differs from \texttt{arm\_exact} by at most
+        \SI{0.11}{\kelvin} at \SI{10}{\second}, \SI{0.037}{\kelvin} at \SI{30}{\second}, \SI{0.010}{\kelvin}
+        at \SI{120}{\second} and \SI{1e-5}{\kelvin} at \SI{600}{\second}.
+  \item \textbf{Order of accuracy.} Halving $\dx$ at fixed $r$ divides the error by $3.92$--$4.00$
+        (Table~\ref{tab:convergence}): second order, as predicted.
+  \item \textbf{Steady states.} With convection, FTCS reproduces the $\sinh$ profile to
+        \SI{0.006}{\kelvin}; for the heatsink, the $\cosh$ tip value to \SI{0.001}{\kelvin}.
+  \item \textbf{Maximum principle.} For every stable run, $\SI{25}{\celsius} \le u_i^n \le \SI{85}{\celsius}$
+        at all nodes and steps.
+  \item \textbf{Cross-scheme check.} FTCS, BTCS and Crank--Nicolson agree at small $r$
+        (Figure~\ref{fig:schemes}).
+  \item \textbf{Hand calculations.} The code reproduces Worked Examples W1--W7 exactly (run them with
+        $N = 4$).
+\end{enumerate}
+
+%% =====================================================================
+\chapter{Worked Examples}\label{ch:worked}
+
+\begin{objectives}[In this chapter]
+Twelve fully worked examples, from hand calculations on a 5-node grid (three time steps) to
+complete UAV thermal-design problems. Do the beginner examples with a calculator before the lab.
+\end{objectives}
+
+\section{Beginner Level: Hand Calculations on a 5-Node Grid}
+
+All examples in this section use the motor arm with $L = \SI{0.2}{\metre}$ divided into
+$N = 4$ intervals: five nodes $x_0, \ldots, x_4$ at $0, 50, 100, 150, \SI{200}{\milli\metre}$,
+$\dx = \SI{0.05}{\metre}$, aluminium ($\alpha = \SI{6.90e-5}{\metre\squared\per\second}$).
+
+\begin{example}{W1: Five nodes, three FTCS steps with $r = 0.25$}{W1}
+The motor end is held at \SI{85}{\celsius}, the hub at \SI{25}{\celsius}, and the arm starts at
+\SI{25}{\celsius}. Using $r = 0.25$, compute the temperatures after three time steps.
+
+\begin{solutionbox}
+\step{Time step.} $\dt = r\dx^2/\alpha = 0.25\times0.0025/6.903\times10^{-5} = \SI{9.054}{\second}$.
+$r = 0.25 \le 0.5$: stable.
+
+\step{Update rule.} $u_i^{n+1} = 0.25\,u_{i-1}^n + 0.5\,u_i^n + 0.25\,u_{i+1}^n$ for $i = 1, 2, 3$;
+$u_0 = 85$, $u_4 = 25$ always.
+
+\step{Step 1 ($n = 0 \to 1$).} From $u^0 = (85, 25, 25, 25, 25)$:
+\begin{align*}
+u_1^1 &= 0.25(85) + 0.5(25) + 0.25(25) = 21.25 + 12.5 + 6.25 = 40,\\
+u_2^1 &= 0.25(25) + 0.5(25) + 0.25(25) = 25,\qquad u_3^1 = 25.
+\end{align*}
+\step{Step 2.} From $u^1 = (85, 40, 25, 25, 25)$:
+\begin{align*}
+u_1^2 &= 21.25 + 20 + 6.25 = 47.5,\\
+u_2^2 &= 0.25(40) + 0.5(25) + 0.25(25) = 10 + 12.5 + 6.25 = 28.75,\qquad u_3^2 = 25.
+\end{align*}
+\step{Step 3.} From $u^2 = (85, 47.5, 28.75, 25, 25)$:
+\begin{align*}
+u_1^3 &= 21.25 + 23.75 + 7.1875 = 52.1875,\\
+u_2^3 &= 11.875 + 14.375 + 6.25 = 32.5,\\
+u_3^3 &= 7.1875 + 12.5 + 6.25 = 25.9375.
+\end{align*}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}c c c c c c c@{}}
+\toprule
+$n$ & $t$ [s] & $u_0$ & $u_1$ (50 mm) & $u_2$ (100 mm) & $u_3$ (150 mm) & $u_4$\\
+\midrule
+0 & 0     & 85 & 25      & 25    & 25      & 25\\
+1 & 9.05  & 85 & 40      & 25    & 25      & 25\\
+2 & 18.11 & 85 & 47.5    & 28.75 & 25      & 25\\
+3 & 27.16 & 85 & 52.1875 & 32.5  & 25.9375 & 25\\
+\midrule
+exact & 27.16 & 85 & 49.85 & 31.15 & 25.86 & 25\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\step{Interpretation.} The heat front advances exactly one node per step: $u_3$ cannot change
+until step 3. On this very coarse grid the FTCS values are within \SI{2.4}{\kelvin} of the exact
+solution; with 40 intervals (Chapter~\ref{ch:apps}) the error falls to hundredths of a kelvin.
+\end{solutionbox}
+\end{example}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{plot_hand5.pdf}
+\caption{The hand calculation of Example~W1 as bars, with the exact solution at $t = \SI{27.2}{\second}$.}
+\label{fig:hand5}
+\end{figure}
+
+\begin{example}{W2: The same grid at the stability limit, $r = 0.5$}{W2}
+Repeat W1 with $r = 0.5$.
+\begin{solutionbox}
+$\dt = \SI{18.11}{\second}$ and $u_i^{n+1} = \frac12(u_{i-1}^n + u_{i+1}^n)$: the old value at node $i$
+drops out.
+\begin{center}
+\begin{tabular}{@{}c c c c c@{}}
+\toprule
+$n$ & $t$ [s] & $u_1$ & $u_2$ & $u_3$\\
+\midrule
+1 & 18.1 & $(85 + 25)/2 = 55$ & 25 & 25\\
+2 & 36.2 & $(85 + 25)/2 = 55$ & $(55 + 25)/2 = 40$ & 25\\
+3 & 54.3 & $(85 + 40)/2 = 62.5$ & $(55 + 25)/2 = 40$ & $(40 + 25)/2 = 32.5$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Stable, but notice the stutter: $u_1$ stays at 55 for two steps and $u_2$ at 40. At $r = \frac12$ the
+saw-tooth mode has $G = -1$: it neither grows nor decays, and the solution moves in a jerky
+odd/even pattern. In practice keep $r$ a little below $\frac12$.
+\end{solutionbox}
+\end{example}
+
+\begin{example}{W3: Breaking the rule, $r = 1$}{W3}
+Repeat W1 with $r = 1$ ($\dt = \SI{36.2}{\second}$) for four steps.
+\begin{solutionbox}
+Now $u_i^{n+1} = u_{i-1}^n - u_i^n + u_{i+1}^n$: the weight on the old value is $1 - 2r = -1$.
+\begin{center}
+\begin{tabular}{@{}c c c c@{}}
+\toprule
+$n$ & $u_1$ & $u_2$ & $u_3$\\
+\midrule
+1 & $85 - 25 + 25 = 85$ & $25$ & $25$\\
+2 & $85 - 85 + 25 = 25$ & $85 - 25 + 25 = 85$ & $25$\\
+3 & $85 - 25 + 85 = 145$ & $25 - 85 + 25 = -35$ & $85 - 25 + 25 = 85$\\
+4 & $85 - 145 - 35 = -95$ & $145 + 35 + 85 = 265$ & $-35 - 85 + 25 = -95$\\
+\bottomrule
+\end{tabular}
+\end{center}
+After three steps the arm has a point at \SI{145}{\celsius} next to a point at \SI{-35}{\celsius}, though
+nothing in the problem is hotter than \SI{85}{\celsius} or colder than \SI{25}{\celsius}. This
+violates the maximum principle and is pure numerical instability: the saw-tooth grows by a factor
+$|1 - 4r| = 3$ per step.
+\end{solutionbox}
+\end{example}
+
+\begin{example}{W4: An insulated hub end (Neumann ghost node)}{W4}
+In flight the arm has reached its steady profile $u = (85, 70, 55, 40, 25)$. After landing, the
+drone is put in a foam case that insulates the hub end, while the motor is still at
+\SI{85}{\celsius}. Compute three FTCS steps with $r = 0.25$.
+\begin{solutionbox}
+Interior: as before. Hub node ($i = 4$), ghost $u_5 = u_3$:
+$u_4^{n+1} = u_4^n + 2r(u_3^n - u_4^n) = 0.5u_4^n + 0.5u_3^n$.
+\begin{center}
+\begin{tabular}{@{}c c c c c@{}}
+\toprule
+$n$ & $u_1$ & $u_2$ & $u_3$ & $u_4$ (insulated)\\
+\midrule
+0 & 70 & 55 & 40 & 25\\
+1 & 70 & 55 & 40 & 32.5\\
+2 & 70 & 55 & 41.875 & 36.25\\
+3 & 70 & 55.46875 & 43.75 & 39.0625\\
+\bottomrule
+\end{tabular}
+\end{center}
+The arithmetic, with $r = 0.25$:
+\begin{align*}
+n = 1:&\quad u_4 = 0.5(25) + 0.5(40) = 32.5\quad(\text{interior unchanged, since } u_{i-1} + u_{i+1} = 2u_i),\\
+n = 2:&\quad u_3 = 0.25(55) + 0.5(40) + 0.25(32.5) = 41.875,\\
+      &\quad u_4 = 0.5(32.5) + 0.5(40) = 36.25,\\
+n = 3:&\quad u_2 = 0.25(70) + 0.5(55) + 0.25(41.875) = 55.46875,\\
+      &\quad u_3 = 0.25(55) + 0.5(41.875) + 0.25(36.25) = 43.75,\\
+      &\quad u_4 = 0.5(36.25) + 0.5(41.875) = 39.0625.
+\end{align*}
+A straight line has zero curvature, so interior nodes do not change until the disturbance from the
+newly insulated end reaches them, one node per step. The hub end warms quickly because heat that
+used to leave through it now accumulates. Eventually the whole arm reaches \SI{85}{\celsius}.
+\end{solutionbox}
+\end{example}
+
+\begin{example}{W5: Choosing the time step}{W5}
+For $\dx = \SI{5}{\milli\metre}$, find the largest stable FTCS time step and the number of steps
+needed for a \SI{10}{\minute} simulation, for the aluminium and the carbon-fibre arm.
+\begin{solutionbox}
+$\dt_{\max} = \dx^2/(2\alpha)$.
+Aluminium: $25\times10^{-6}/(2\times6.903\times10^{-5}) = \SI{0.181}{\second}$, so $\ge 3314$ steps
+(4142 steps at the safer $r = 0.4$).
+Carbon fibre: $25\times10^{-6}/(2\times5.469\times10^{-6}) = \SI{2.29}{\second}$, so $\ge 263$ steps.
+The \emph{slower} material allows \emph{larger} steps: the stability limit follows the physics.
+\end{solutionbox}
+\end{example}
+
+\section{Intermediate Level: Implicit Schemes and the Exact Solution}
+
+\begin{example}{W6: One BTCS step by hand, $r = 1$}{W6}
+On the grid of W1 take a single BTCS step of $\dt = \SI{36.2}{\second}$ ($r = 1$) from the initial
+state.
+\begin{solutionbox}
+$-u_{i-1}^{1} + 3u_i^{1} - u_{i+1}^{1} = u_i^0$, with $u_0 = 85$ and $u_4 = 25$ moved to the right side:
+\[
+  \mat{3 & -1 & 0\\ -1 & 3 & -1\\ 0 & -1 & 3}\mat{u_1\\u_2\\u_3} = \mat{25 + 85\\ 25\\ 25 + 25} = \mat{110\\25\\50}.
+\]
+\step{Thomas forward sweep.} $c_1' = -1/3$, $d_1' = 110/3 = 36.667$.
+$m_2 = 3 - (-1)(-1/3) = 8/3$, $c_2' = -3/8$, $d_2' = (25 + 36.667)/(8/3) = 23.125$.
+$m_3 = 3 - (-1)(-3/8) = 21/8$, $d_3' = (50 + 23.125)/(21/8) = 27.857$.
+\step{Back substitution.} $u_3 = 27.857$, $u_2 = 23.125 + \frac38(27.857) = 33.571$,
+$u_1 = 36.667 + \frac13(33.571) = 47.857$.
+
+Result $(47.86, 33.57, 27.86)$ against the exact $(53.77, 34.44, 27.01)$ at $t = \SI{36.2}{\second}$:
+stable and physically sensible (all values between 25 and 85) despite $r = 1$, though one large step on
+a coarse grid is not very accurate. Compare W3, where FTCS with the same $r$ produced nonsense.
+\end{solutionbox}
+\end{example}
+
+\begin{example}{W7: One Crank--Nicolson step by hand, $r = 1$}{W7}
+Repeat W6 with Crank--Nicolson.
+\begin{solutionbox}
+$-\frac12u_{i-1}^1 + 2u_i^1 - \frac12u_{i+1}^1 = \frac12u_{i-1}^0 + 0\cdot u_i^0 + \frac12u_{i+1}^0$.
+Right-hand sides, including the boundary values at both levels:
+$i = 1$: $\frac12(85 + 25) + \frac12(85) = 97.5$; $i = 2$: $\frac12(25 + 25) = 25$;
+$i = 3$: $\frac12(25 + 25) + \frac12(25) = 37.5$.
+\[
+  \mat{2 & -0.5 & 0\\ -0.5 & 2 & -0.5\\ 0 & -0.5 & 2}\vb u = \mat{97.5\\25\\37.5}
+  \ \Longrightarrow\ \vb u = (57.143,\ 33.571,\ 27.143).
+\]
+Closer to the exact $u_1 = 53.77$ than BTCS in the middle, but it \emph{overshoots}: the
+discontinuous start excites the $G \approx -1$ behaviour of Crank--Nicolson for large $r$
+(Figure~\ref{fig:cnosc}).
+\end{solutionbox}
+\end{example}
+
+\begin{example}{W8: Time constant and warm-up time from the exact solution}{W8}
+For the \SI{200}{\milli\metre} aluminium arm, find $\tau_1$, the mid-arm temperature at
+$t = 30, 60, 120, \SI{300}{\second}$, and the time for the mid-arm to come within \SI{1}{\kelvin} of steady
+state.
+\begin{solutionbox}
+$\tau_1 = L^2/(\pi^2\alpha) = 0.04/(9.8696\times6.903\times10^{-5}) = \SI{58.7}{\second}$.
+From the series (400 terms): $u(L/2) = 32.2$, $41.3$, $50.1$, $54.8$\,\si{\celsius}.
+One-term estimate: $55 - u \approx (120/\pi)\e^{-t/\tau_1} = 1$ gives
+$t = \tau_1\ln(120/\pi) = 58.7\times3.643 = \SI{214}{\second}$; the full series gives the same value to
+three figures, because the next mode at mid-arm ($n = 3$) has already decayed by $\e^{-9t/\tau_1}$.
+\end{solutionbox}
+\end{example}
+
+\begin{example}{W9: Von Neumann analysis in numbers}{W9}
+(a) Find $G$ for FTCS at $r = 0.6$ and $\theta = \pi$. (b) Round-off errors are about $10^{-16}$. After
+how many steps do they reach order 1? (c) Repeat (a) for Crank--Nicolson and BTCS at $r = 2$.
+\begin{solutionbox}
+(a) $G = 1 - 4(0.6)\sin^2(\pi/2) = -1.4$.
+(b) $1.4^n\times10^{-16} = 1 \Rightarrow n = 16\ln10/\ln1.4 \approx 110$ steps. A ``fine-looking''
+unstable run can survive a hundred steps before it explodes; on the arm problem the start-up step already
+seeds the saw-tooth at order 1, so it explodes much sooner (Figure~\ref{fig:instability}).
+(c) $s = 1$: $G_{\mathrm{CN}} = (1 - 4)/(1 + 4) = -0.6$ and $G_{\mathrm{BTCS}} = 1/(1 + 8) = 0.111$, both of
+modulus below 1.
+\end{solutionbox}
+\end{example}
+
+\section{Advanced Level: UAV Thermal Design Problems}
+
+\begin{example}{W10: Is the mid-arm sensor safe? (arm with prop-wash cooling)}{W10}
+A temperature-sensitive sensor is mounted at mid-arm. The aluminium tube ($16\times16$\,mm, 1\,mm wall)
+sits in prop-wash with $h = \SI{40}{\watt\per\metre\squared\per\kelvin}$, air at \SI{25}{\celsius}. The motor
+end is at \SI{85}{\celsius} and the hub at \SI{25}{\celsius}. (a) Find the steady sensor temperature with and
+without convection. (b) How much heat does the arm draw from the motor? (c) Check with FTCS.
+\begin{solutionbox}
+\step{Parameters.} $A = \SI{6.0e-5}{\metre\squared}$, $P = \SI{0.064}{\metre}$,
+$m = \sqrt{hP/(kA)} = \sqrt{40\times0.064/(167\times6\times10^{-5})} = \SI{15.98}{\per\metre}$,
+$mL = 3.197$, $\beta = hP/(\rho cA) = \SI{0.01764}{\per\second}$.
+\step{(a)} Without convection $u(L/2) = \SI{55}{\celsius}$. With convection
+$u(L/2) = 25 + 60\sinh(1.598)/\sinh(3.197) = 25 + 60\times2.371/12.21 = \SI{36.7}{\celsius}$.
+\step{(b)} $q(0) = -kAu_x(0) = kAm\cdot60\coth(mL) = \SI{9.64}{\watt}$, of which
+$q(L) = kAm\cdot60/\sinh(mL) = \SI{0.79}{\watt}$ reaches the hub and \SI{8.86}{\watt} is convected away.
+Without convection only \SI{3.0}{\watt} flows.
+\step{(c)} FTCS ($N = 40$, $r = 0.4$, loss term $\beta\dt = 0.00256$) run to \SI{1200}{\second} gives
+$u(L/2) = \SI{36.66}{\celsius}$; the largest deviation from the $\sinh$ profile is \SI{0.006}{\kelvin}.
+\emph{Design verdict:} the sensor is safe below \SI{40}{\celsius} in flight, but not on the ground with the
+motor hot and no prop-wash.
+\end{solutionbox}
+\end{example}
+
+\begin{example}{W11: Sizing a battery heatsink strip}{W11}
+An aluminium strip \SI{20}{\milli\metre} wide and \SI{2}{\milli\metre} thick is bonded to a cell at
+\SI{55}{\celsius}; $h = \SI{25}{\watt\per\metre\squared\per\kelvin}$, air at \SI{25}{\celsius}, tip insulated.
+(a) For $L = \SI{120}{\milli\metre}$ find the tip temperature, the heat removed and the fin efficiency.
+(b) What length gives $90\,\%$ of the heat of an infinitely long strip? (c) How long after take-off does
+the tip reach within \SI{1}{\kelvin} of its steady value?
+\begin{solutionbox}
+\step{Parameters.} $P = 2(0.020 + 0.002) = \SI{0.044}{\metre}$, $A_c = \SI{4e-5}{\metre\squared}$,
+$m^2 = 25\times0.044/(167\times4\times10^{-5}) = \SI{164.7}{\per\metre\squared}$, $m = \SI{12.83}{\per\metre}$,
+$mL = 1.540$.
+\step{(a)} $u(L) = 25 + 30/\cosh1.540 = 25 + 30/2.439 = \SI{37.3}{\celsius}$.
+$\sqrt{hPkA_c} = \sqrt{25\times0.044\times167\times4\times10^{-5}} = \SI{0.0857}{\watt\per\kelvin}$, so
+$q_f = 0.0857\times30\times\tanh1.540 = \SI{2.35}{\watt}$ and $\eta_f = \tanh(1.540)/1.540 = 0.592$.
+\step{(b)} $\tanh(mL) = 0.9 \Rightarrow mL = 1.472$, $L = 1.472/12.83 = \SI{115}{\milli\metre}$.
+\step{(c)} FTCS ($N = 48$, $r = 0.45$, ghost-node tip, loss term) shows the tip within \SI{1}{\kelvin} of
+\SI{37.3}{\celsius} after \SI{128}{\second}, consistent with the slowest-mode time constant
+$1/\{\alpha[(\pi/2L)^2 + m^2]\} = \SI{43}{\second}$ (about three time constants).
+\end{solutionbox}
+\end{example}
+
+\begin{example}{W12: Choosing the arm material}{W12}
+A designer must choose between aluminium and carbon fibre for a \SI{200}{\milli\metre} arm. Compare the
+mid-arm temperature after \SI{2}{\minute} and \SI{10}{\minute}, and the time to reach within \SI{1}{\kelvin} of
+steady state (no convection, Dirichlet ends).
+\begin{solutionbox}
+\begin{center}
+\begin{tabular}{@{}l c c c c@{}}
+\toprule
+Material & $\alpha$ [\si{\metre\squared\per\second}] & $u(L/2,\SI{120}{\second})$ & $u(L/2,\SI{600}{\second})$ & within 1 K\\
+\midrule
+Aluminium   & \num{6.90e-5} & \SI{50.1}{\celsius} & \SI{55.0}{\celsius} & \SI{214}{\second}\\
+Carbon fibre& \num{5.47e-6} & \SI{25.3}{\celsius} & \SI{38.0}{\celsius} & \SI{2700}{\second}\\
+\bottomrule
+\end{tabular}
+\end{center}
+Because only the combination $\alpha t/L^2$ appears in the solution, every carbon-fibre time is
+$\alpha_{\mathrm{Al}}/\alpha_{\mathrm{CF}} = 12.6$ times the aluminium one ($214\times12.6 \approx 2700$).
+Choose aluminium (or an aluminium motor mount) if the arm must help cool the motor; choose carbon fibre
+if the frame electronics must be protected from motor heat.
+\end{solutionbox}
+\end{example}
+
+%% =====================================================================
+\chapter{Laboratory Procedure and Python Implementation}\label{ch:lab}
+
+\begin{objectives}[In this chapter]
+The step-by-step laboratory procedure with the Colab notebook, observation tables to fill in, a
+mini-project, the result statement, precautions and sources of error, and viva-voce questions.
+\end{objectives}
+
+\section{Apparatus and Software}
+\begin{itemize}
+  \item A computer with a web browser and a Google account (for Google Colab), or a local Python~3
+        installation with NumPy and Matplotlib.
+  \item The notebook \texttt{Practical6\_Heat\_Equation\_UAV\_Thermal.ipynb} supplied with this manual.
+  \item A scientific calculator for the hand calculations.
+  \item \emph{Optional, for demonstration:} an aluminium bar or old drone arm, a small heater or a
+        warm motor, and a thermocouple or an infrared thermometer to compare with the model.
+\end{itemize}
+
+\section{Procedure}
+\begin{enumerate}
+  \item Open the notebook in Colab (\textit{File $\to$ Upload notebook}) and run the set-up cell.
+  \item \textbf{Hand calculation.} Complete Example~W1 by hand (Table~\ref{tab:obs1}); then run the
+        5-node cell of the notebook and compare.
+  \item \textbf{Material properties.} Compute $\alpha$ for aluminium and carbon fibre and the stable
+        time steps for $\dx = 5$ and \SI{2.5}{\milli\metre} (Table~\ref{tab:obs2}).
+  \item \textbf{Motor-arm simulation.} Run the FTCS solver for the aluminium arm (motor at
+        \SI{85}{\celsius}). Plot the temperature profiles, the heat map and the 3D surface. Record the
+        temperatures at $x = 50, 100, \SI{150}{\milli\metre}$ at the times of Table~\ref{tab:obs3}.
+  \item \textbf{Verification.} Compare with the exact series; record the maximum error for
+        $N = 10, 20, 40, 80$ (Table~\ref{tab:obs4}) and estimate the order of accuracy.
+  \item \textbf{Stability experiment.} Run FTCS with $r = 0.40, 0.50, 0.51, 0.55, 0.60$ on the coarse grid
+        and record when (if ever) $\max|u| > 100$ (Table~\ref{tab:obs5}).
+  \item \textbf{Implicit schemes.} Run BTCS and Crank--Nicolson with $r = 5$ and compare with FTCS
+        ($r = 0.4$) and the exact solution.
+  \item \textbf{Applications.} Run the insulated-hub, carbon-fibre, convection and heatsink cells, and
+        answer the design questions in the notebook.
+\end{enumerate}
+
+\section{Observation Tables}
+
+\begin{table}[H]
+\centering
+\caption{Hand calculation, 5-node grid, $r = 0.25$ (Example~W1).}\label{tab:obs1}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\textwidth}{@{}c c X X X X@{}}
+\toprule
+$n$ & $t$ [s] & $u_1$ (hand) & $u_2$ (hand) & $u_3$ (hand) & matches code? \\
+\midrule
+0 & 0 & 25 & 25 & 25 & \\
+1 & & & & & \\
+2 & & & & & \\
+3 & & & & & \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Diffusivity and stable time steps.}\label{tab:obs2}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\textwidth}{@{}l X X X X@{}}
+\toprule
+Material & $\alpha$ [\si{\metre\squared\per\second}] & $\dt_{\max}$, $\dx = \SI{5}{\milli\metre}$ & $\dt_{\max}$, $\dx = \SI{2.5}{\milli\metre}$ & $\tau_1 = L^2/(\pi^2\alpha)$\\
+\midrule
+Aluminium 6061 & & & & \\
+Carbon fibre & & & & \\
+Copper & & & & \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Motor-arm temperatures (aluminium, FTCS, $N = 40$, $r = 0.4$).}\label{tab:obs3}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\textwidth}{@{}c X X X X@{}}
+\toprule
+$t$ [s] & $T$(50 mm) [\si{\celsius}] & $T$(100 mm) [\si{\celsius}] & $T$(150 mm) [\si{\celsius}] & exact $T$(100 mm)\\
+\midrule
+10 & & & & \\
+30 & & & & \\
+60 & & & & \\
+120 & & & & \\
+300 & & & & \\
+600 & & & & \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Grid-convergence study at $t = \SI{30}{\second}$, $r = 0.4$.}\label{tab:obs4}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\textwidth}{@{}c c X X X@{}}
+\toprule
+$N$ & $\dx$ [mm] & number of steps & max error [K] & error ratio\\
+\midrule
+10 & 20 & & & ---\\
+20 & 10 & & & \\
+40 & 5 & & & \\
+80 & 2.5 & & & \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Stability experiment, $N = 20$.}\label{tab:obs5}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\textwidth}{@{}c c c X X@{}}
+\toprule
+$r$ & $\dt$ [s] & $G(\pi) = 1 - 4r$ & step at which $\max|u| > 100$ & observation\\
+\midrule
+0.40 & & & & \\
+0.50 & & & & \\
+0.51 & & & & \\
+0.55 & & & & \\
+0.60 & & & & \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Mini-Project: Design Your Own UAV Thermal Path}\label{sec:miniproj}
+
+\begin{labsheet}{Mini-project}
+Choose one of the following and present a one-page report with plots.
+\begin{enumerate}
+  \item \textbf{Time-varying motor temperature.} Replace the fixed \SI{85}{\celsius} by a flight profile:
+        $u(0,t)$ rising linearly from 25 to \SI{85}{\celsius} in \SI{60}{\second} (take-off and climb), held for
+        \SI{5}{\minute}, then falling (landing). Plot the heat map and find the peak mid-arm temperature.
+  \item \textbf{Composite arm.} Model a \SI{40}{\milli\metre} aluminium motor mount followed by
+        \SI{160}{\milli\metre} of carbon fibre. Use $\rho c\,u_t = (k u_x)_x$ with $k$ evaluated at cell
+        faces. How much does the mount reduce the motor temperature rise?
+  \item \textbf{ESC as a heat source.} Add a source term $s(x)$ of \SI{3}{\watt} spread over
+        $30 \le x \le \SI{75}{\milli\metre}$ and find the hottest point on the arm.
+  \item \textbf{Optimal heatsink.} For a fixed strip mass, find the width-to-thickness ratio and length
+        that maximise $q_f$.
+\end{enumerate}
+\end{labsheet}
+
+\section{Result}
+\begin{keypoint}[Result]
+The one-dimensional heat equation was solved numerically with the FTCS explicit finite-difference
+scheme and verified against the exact Fourier-series solution (maximum error \SI{0.037}{\kelvin} at
+\SI{30}{\second} for $\dx = \SI{5}{\milli\metre}$, second-order convergence). The scheme was stable for
+$r \le 0.5$ and unstable, with the characteristic saw-tooth blow-up, for $r > 0.5$. For an aluminium
+UAV motor arm (\SI{200}{\milli\metre}, motor at \SI{85}{\celsius}) the mid-arm temperature reached
+\SI{50.1}{\celsius} after \SI{2}{\minute} and its steady value \SI{55}{\celsius} within about \SI{3.5}{\minute};
+a carbon-fibre arm responded 12.6 times more slowly. An aluminium heatsink strip
+($120\times20\times2$\,mm) removed \SI{2.35}{\watt} from a \SI{55}{\celsius} battery with a fin efficiency of
+59\,\%.
+\end{keypoint}
+
+\section{Precautions and Sources of Error}
+\begin{itemize}
+  \item Always check $r \le \frac12$ before an FTCS run; print $r$ and $\dt$.
+  \item Keep the old time level separate from the new one (copy the array or use vectorised slices).
+  \item Apply boundary conditions at \emph{every} step, including the first.
+  \item Use the second-order ghost-node formula for Neumann ends, not $u_N = u_{N-1}$.
+  \item Check the maximum principle: values outside the initial/boundary range signal instability or a bug.
+  \item Model errors usually dominate numerical errors: uncertain $h$, contact resistance at the
+        hub, 2D/3D effects near the motor, temperature-dependent properties and radiation are all
+        neglected in the 1D model.
+  \item Truncation error ($O(\dt, \dx^2)$) and the start-up discontinuity at $(0,0)$ cause the largest
+        errors at early times; refine the grid to check.
+\end{itemize}
+
+\section{Viva-Voce Questions}
+\begin{enumerate}[label=\textbf{V\arabic*.}]
+  \item What is the physical meaning of each term in $u_t = \alpha u_{xx}$?
+  \item Define thermal diffusivity. Why is it not the same as thermal conductivity?
+  \item State Fourier's law. Why is there a minus sign?
+  \item Distinguish Dirichlet, Neumann and Robin boundary conditions with a drone example of each.
+  \item Why does the heat equation need one initial condition but two boundary conditions?
+  \item Derive the central difference formula for $f''(x)$ and state its order.
+  \item Write the FTCS scheme. Why is it called explicit?
+  \item What is the mesh ratio $r$? What is the stability condition, and how is it derived?
+  \item What happens physically and numerically when $r > \frac12$?
+  \item Why does halving $\dx$ require quartering $\dt$ in FTCS?
+  \item What is a ghost node? Derive the insulated-end update.
+  \item State the Lax equivalence theorem.
+  \item Why is BTCS unconditionally stable? What is its disadvantage?
+  \item What is the Thomas algorithm and why is it efficient?
+  \item Why does Crank--Nicolson sometimes oscillate even though it is stable?
+  \item Why does a carbon-fibre arm take so much longer to warm up than an aluminium one?
+  \item What does the fin parameter $mL$ tell you about a heatsink strip?
+  \item How would you verify that your heat-equation code is correct?
+\end{enumerate}
+
+%% =====================================================================
+\chapter{Practice Problem Bank}\label{ch:problems}
+
+\begin{objectives}[How to use this chapter]
+Problems are graded Beginner (B), Intermediate (I) and Advanced (A), followed by coding challenges (C).
+Unless stated otherwise use aluminium ($k = 167$, $\rho = 2700$, $c = 896$ in SI units), $L = \SI{0.2}{\metre}$,
+the motor end at \SI{85}{\celsius} and the hub at \SI{25}{\celsius}. Answers are in Chapter~\ref{ch:answers}.
+\end{objectives}
+
+\section{Beginner}
+\begin{enumerate}[label=\textbf{B\arabic*.},leftmargin=2.8em]
+  \item Compute the thermal diffusivity of copper and of stainless steel 304 from
+        Table~\ref{tab:materials}. Which spreads heat faster, and by what factor?
+  \item Classify each boundary condition: (a) the arm end is clamped into a large frame held at ambient;
+        (b) the end is capped with foam; (c) a motor injects \SI{2}{\watt} into the end; (d) the end is
+        exposed to air flow.
+  \item Approximate $f'(1)$ for $f(x) = x^2$ with $h = 0.1$ using forward and central differences.
+        Compare with the exact value.
+  \item Use the central second-difference formula with $h = 0.1$ to approximate $f''(1)$ for
+        $f(x) = x^3$. Why is the answer exact?
+  \item For $\alpha = \SI{1e-4}{\metre\squared\per\second}$, $\dx = \SI{0.01}{\metre}$ and $\dt = \SI{0.4}{\second}$,
+        compute $r$. Is FTCS stable?
+  \item Find the largest stable FTCS time step for an aluminium arm with $\dx = \SI{2}{\milli\metre}$.
+  \item With $r = 0.2$ perform one FTCS step on $u^0 = (100, 50, 20, 10, 0)$ with fixed ends.
+  \item Find the steady temperature \SI{50}{\milli\metre} from the motor, and the steady heat flux, for the
+        aluminium arm with fixed ends.
+\end{enumerate}
+
+\section{Intermediate}
+\begin{enumerate}[label=\textbf{I\arabic*.},leftmargin=2.8em]
+  \item Continue Example~W1 for a fourth step and compare $u_2^4$ with the exact value
+        \SI{34.44}{\celsius}.
+  \item A 4-node grid has $u^0 = (60, 40, 30, 30)$ with $u_0 = 60$ fixed and the right end ($i = 3$)
+        insulated. Using $r = 0.3$ and the ghost-node rule, compute two FTCS steps.
+  \item What is the largest stable time step for a carbon-fibre arm with $\dx = \SI{10}{\milli\metre}$?
+  \item For FTCS with $r = 0.4$, compute $G$ at $\theta = \pi/2$ and $\theta = \pi$ and compare with the exact
+        decay factor $\e^{-r\theta^2}$ per step. What do you conclude about short waves?
+  \item How many FTCS steps at $r = 0.5$ are needed to simulate \SI{10}{\minute} of the aluminium arm with
+        $N = 80$? How many Crank--Nicolson steps with $\dt = \SI{1}{\second}$?
+  \item Compute the first-mode time constant $\tau_1$ for (a) a \SI{200}{\milli\metre} carbon-fibre arm and
+        (b) a \SI{100}{\milli\metre} aluminium arm. By what factor does halving the length shorten the warm-up?
+  \item Take one BTCS step with $r = 0.5$ on the 5-node grid of W1 from the initial state.
+  \item Repeat Example~W11(a) with $h = \SI{50}{\watt\per\metre\squared\per\kelvin}$ (faster prop-wash). Find
+        $m$, $mL$ and the tip temperature.
+\end{enumerate}
+
+\section{Advanced}
+\begin{enumerate}[label=\textbf{A\arabic*.},leftmargin=2.8em]
+  \item Show that the local truncation error of FTCS is
+        $\tau = \alpha\dx^2\big(\frac r2 - \frac1{12}\big)u_{xxxx} + O(\dt^2, \dx^4)$ and explain the special
+        value $r = 1/6$.
+  \item Prove that $|G_{\mathrm{CN}}| \le 1$ for all $r > 0$ and find when $G_{\mathrm{CN}} < 0$.
+  \item The motor injects \SI{2}{\watt} into the arm ($A = \SI{60}{\milli\metre\squared}$) instead of holding it at
+        a fixed temperature, and the hub is at \SI{25}{\celsius}. Write the Neumann condition at $x = 0$, the
+        ghost-node update, and find the steady motor-end temperature (no convection).
+  \item The hub contact is imperfect: $-k u_x(L) = h_c\,[u(L) - 25]$ with
+        $h_c = \SI{2000}{\watt\per\metre\squared\per\kelvin}$. With the motor end at \SI{85}{\celsius}, find the
+        steady profile, $u(L)$ and the heat flux.
+  \item Show that the eigenvalues of the FTCS matrix of Section~\ref{sec:matrix} are
+        $\mu_j = 1 - 4r\sin^2(j\pi/2N)$ (try $v_i = \sin(ij\pi/N)$), and deduce the stability condition.
+  \item What heatsink-strip length (W11 data) delivers $90\,\%$ of the heat of an infinitely long strip?
+        Discuss the mass penalty of going longer.
+\end{enumerate}
+
+\section{Coding Challenges}
+\begin{enumerate}[label=\textbf{C\arabic*.},leftmargin=2.8em]
+  \item Write an FTCS solver with explicit \texttt{for} loops (no slicing) and confirm that it gives the same
+        result as the vectorised one. Time both for $N = 400$.
+  \item Implement Crank--Nicolson with an insulated right end (modify the last row of the matrix) and
+        test it on Example~W4.
+  \item Add a time-dependent motor temperature $u(0,t) = 25 + 60\min(1, t/60)$ and animate the profile with
+        \texttt{matplotlib.animation}.
+  \item Estimate the order of accuracy of your Crank--Nicolson code in \emph{time} by fixing a fine grid and
+        halving $\dt$.
+\end{enumerate}
+
+%% =====================================================================
+\chapter{Answer Key}\label{ch:answers}
+
+All values were recomputed with \texttt{scripts/verify\_answers.py}.
+
+\section{Beginner}
+\begin{description}[leftmargin=2.8em,style=nextline]
+  \item[B1] Copper $\alpha = \SI{1.166e-4}{\metre\squared\per\second}$; steel $\alpha = \SI{3.95e-6}{\metre\squared\per\second}$;
+            copper is about $29.5$ times faster.
+  \item[B2] (a) Dirichlet; (b) Neumann, $u_x = 0$; (c) Neumann, $-kAu_x = \SI{2}{\watt}$; (d) Robin.
+  \item[B3] Forward $2.1$, central $2.0$; exact $2$. The central difference is exact for quadratics.
+  \item[B4] $(1.331 - 2 + 0.729)/0.01 = 6.0 = f''(1)$; exact because the error term involves $f'''' = 0$.
+  \item[B5] $r = 10^{-4}\times0.4/10^{-4} = 0.4 \le 0.5$: stable.
+  \item[B6] $\dt_{\max} = (0.002)^2/(2\times6.903\times10^{-5}) = \SI{0.0290}{\second}$.
+  \item[B7] $u^1 = (100, 54, 24, 10, 0)$.
+  \item[B8] $u = 85 - 300(0.05) = \SI{70}{\celsius}$; $q = 167\times300 = \SI{5.01e4}{\watt\per\metre\squared}$.
+\end{description}
+
+\section{Intermediate}
+\begin{description}[leftmargin=2.8em,style=nextline]
+  \item[I1] $u^4 = (85, 55.46875, 35.78125, 27.34375, 25)$; $u_2^4 = 35.78$ vs exact $34.44$ (error \SI{1.3}{\kelvin}).
+  \item[I2] Interior $u_i^{n+1} = u_i + 0.3(u_{i+1} - 2u_i + u_{i-1})$, end $u_3^{n+1} = u_3 + 0.6(u_2 - u_3)$.
+            Step 1: $(60, 43, 33, 30)$. Step 2: $(60, 45.1, 35.1, 31.8)$.
+  \item[I3] $\dt_{\max} = (0.01)^2/(2\times5.469\times10^{-6}) = \SI{9.14}{\second}$.
+  \item[I4] $G(\pi/2) = 1 - 4(0.4)(0.5) = 0.2$ vs $\e^{-0.4\pi^2/4} = 0.373$; $G(\pi) = -0.6$ vs $0.019$.
+            Short waves are damped by FTCS but with the wrong sign and rate; they are poorly resolved, which
+            is acceptable because they carry little energy.
+  \item[I5] $\dx = \SI{2.5}{\milli\metre}$, $\dt = \SI{0.0453}{\second}$: $13\,254$ steps. Crank--Nicolson: 600 steps.
+  \item[I6] (a) $\tau_1 = \SI{741}{\second}$; (b) $\tau_1 = \SI{14.7}{\second}$. Halving $L$ divides $\tau_1$ by 4.
+  \item[I7] $\smat{2&-0.5&0\\-0.5&2&-0.5\\0&-0.5&2}\vb u = (67.5, 25, 37.5)\T$, so
+            $\vb u = (41.07, 29.29, 26.07)$.
+  \item[I8] $m = \SI{18.15}{\per\metre}$, $mL = 2.178$, tip $25 + 30/\cosh2.178 = \SI{31.7}{\celsius}$.
+\end{description}
+
+\section{Advanced}
+\begin{description}[leftmargin=2.8em,style=nextline]
+  \item[A1] From Section~\ref{sec:truncation}, $\tau = \frac{\dt}{2}u_{tt} - \frac{\alpha\dx^2}{12}u_{xxxx}$; using
+            $u_{tt} = \alpha^2u_{xxxx}$ and $\dt = r\dx^2/\alpha$ gives the result. For $r = 1/6$ the leading
+            terms cancel and the scheme is $O(\dx^4)$ for smooth solutions.
+  \item[A2] With $p = 2rs \ge 0$, $G = (1 - p)/(1 + p)$ and $|1 - p| \le 1 + p$, so $|G| \le 1$.
+            $G < 0$ when $p > 1$, i.e.\ $r\sin^2(\theta/2) > \frac12$: possible for $r > \frac12$.
+  \item[A3] $-kAu_x(0) = \SI{2}{\watt}$, so $u_x(0) = -q_0/k$ with $q_0 = \SI{3.33e4}{\watt\per\metre\squared}$,
+            $u_x(0) = \SI{-199.6}{\kelvin\per\metre}$. Ghost node $u_{-1} = u_1 + 2\dx q_0/k$:
+            $u_0^{n+1} = u_0^n + 2r(u_1^n - u_0^n) + 2r\dx\,q_0/k$. Steady: linear, $u(0) = 25 + 199.6\times0.2 =
+            \SI{64.9}{\celsius}$.
+  \item[A4] Linear profile $u = 85 - Gx$ with $kG = h_c(60 - GL)$: $G = h_c\cdot60/(k + h_cL) =
+            \SI{211.6}{\kelvin\per\metre}$, $u(L) = \SI{42.7}{\celsius}$, $q = kG = \SI{3.53e4}{\watt\per\metre\squared}$.
+  \item[A5] $(A\vb v)_i = r\sin\frac{(i-1)j\pi}{N} + (1-2r)\sin\frac{ij\pi}{N} + r\sin\frac{(i+1)j\pi}{N}
+            = \big[1 - 2r + 2r\cos\frac{j\pi}{N}\big]v_i = \big[1 - 4r\sin^2\frac{j\pi}{2N}\big]v_i$; the boundary
+            rows work because $v_0 = v_N = 0$. Requiring $|\mu_j| \le 1$ for the largest $j$ as $N \to \infty$
+            gives $r \le \frac12$.
+  \item[A6] $\tanh mL = 0.9 \Rightarrow mL = 1.472$, $L = \SI{115}{\milli\metre}$. Mass grows linearly with $L$
+            but $q_f$ saturates: from 115 to \SI{230}{\milli\metre} doubles the mass for only $10\,\%$ more heat.
+\end{description}
+
+\section{Coding Challenges: Hints}
+\begin{description}[leftmargin=2.8em,style=nextline]
+  \item[C1] Loop over \texttt{i in range(1, N)} reading from a copy \texttt{un}; differences should be at
+            round-off level ($\sim10^{-14}$). The vectorised version is typically 20--100 times faster.
+  \item[C2] Last row (ghost node): $-r\,u_{N-1}^{n+1} + (1 + r)u_N^{n+1} = r\,u_{N-1}^n + (1 - r)u_N^n$.
+  \item[C3] Set \texttt{u[0] = 25 + 60*min(1, (n+1)*dt/60)} each step; use \texttt{FuncAnimation}.
+  \item[C4] The error should fall by about 4 per halving of $\dt$ once $\dt$ is small enough that time error
+            dominates.
+\end{description}
+
+%% =====================================================================
+\appendix
+\chapter{Quick Reference}\label{app:ref}
+\section{Formula sheet}
+\begin{center}
+\renewcommand{\arraystretch}{1.45}
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+Fourier's law & $q = -k\,u_x$\\
+Diffusivity & $\alpha = k/(\rho c)$\\
+Heat equation & $u_t = \alpha u_{xx}$;\ with surface loss $u_t = \alpha u_{xx} - \beta(u - u_\infty)$, $\beta = hP/(\rho cA)$\\
+Central differences & $f' \approx \frac{f_{i+1} - f_{i-1}}{2h}$,\ \ $f'' \approx \frac{f_{i+1} - 2f_i + f_{i-1}}{h^2}$\\
+Mesh ratio & $r = \alpha\dt/\dx^2$\\
+FTCS & $u_i^{n+1} = u_i^n + r(u_{i+1}^n - 2u_i^n + u_{i-1}^n)$, stable iff $r \le \frac12$\\
+Insulated end & $u_N^{n+1} = u_N^n + 2r(u_{N-1}^n - u_N^n)$\\
+BTCS & $-ru_{i-1}^{n+1} + (1 + 2r)u_i^{n+1} - ru_{i+1}^{n+1} = u_i^n$\\
+Crank--Nicolson & $-\frac r2u_{i-1}^{n+1} + (1 + r)u_i^{n+1} - \frac r2u_{i+1}^{n+1} = \frac r2u_{i-1}^n + (1 - r)u_i^n + \frac r2u_{i+1}^n$\\
+Amplification & $G_{\mathrm{FTCS}} = 1 - 4rs$, $G_{\mathrm{BTCS}} = \frac1{1 + 4rs}$, $G_{\mathrm{CN}} = \frac{1 - 2rs}{1 + 2rs}$, $s = \sin^2\frac\theta2$\\
+Exact arm solution & $u = T_m - (T_m - T_h)\frac xL - \sum\frac{2(T_m - T_h)}{n\pi}\e^{-\alpha(n\pi/L)^2t}\sin\frac{n\pi x}{L}$\\
+Fin (insulated tip) & $u = u_\infty + (T_b - u_\infty)\frac{\cosh m(L - x)}{\cosh mL}$, $q_f = \sqrt{hPkA_c}\,\theta_b\tanh mL$\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Symbols and units}
+\begin{center}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}l l l@{}}
+\toprule
+Symbol & Meaning & Unit\\
+\midrule
+$u$, $T$ & temperature & \si{\celsius} or \si{\kelvin}\\
+$x$, $L$ & position along the rod, rod length & \si{\metre}\\
+$t$, $\dt$ & time, time step & \si{\second}\\
+$\dx$, $N$ & grid spacing, number of intervals & \si{\metre}, ---\\
+$k$ & thermal conductivity & \si{\watt\per\metre\per\kelvin}\\
+$\rho$, $c$ & density, specific heat capacity & \si{\kilo\gram\per\metre\cubed}, \si{\joule\per\kilogram\per\kelvin}\\
+$\alpha$ & thermal diffusivity & \si{\metre\squared\per\second}\\
+$q$ & heat flux & \si{\watt\per\metre\squared}\\
+$h$, $h_c$ & convection / contact coefficient & \si{\watt\per\metre\squared\per\kelvin}\\
+$A$, $P$ & cross-sectional area, perimeter & \si{\metre\squared}, \si{\metre}\\
+$\beta$, $m$ & surface-loss rate, fin parameter & \si{\per\second}, \si{\per\metre}\\
+$r$, $G$, $\theta$ & mesh ratio, amplification factor, wave angle $k\dx$ & ---\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+%% =====================================================================
+\backmatter
+\begin{thebibliography}{99}
+\addcontentsline{toc}{chapter}{Bibliography}
+\markboth{Bibliography}{Bibliography}
+
+\bibitem{chapra2015}
+S.~C. Chapra and R.~P. Canale,
+\emph{Numerical Methods for Engineers}, 7th ed.
+New York: McGraw-Hill Education, 2015.
+
+\bibitem{leveque2007}
+R.~J. LeVeque,
+\emph{Finite Difference Methods for Ordinary and Partial Differential Equations: Steady-State and
+Time-Dependent Problems}.
+Philadelphia: SIAM, 2007.
+
+\bibitem{incropera2011}
+T.~L. Bergman, A.~S. Lavine, F.~P. Incropera and D.~P. DeWitt,
+\emph{Fundamentals of Heat and Mass Transfer}, 7th ed.
+Hoboken, NJ: Wiley, 2011.
+
+\bibitem{strauss2008}
+W.~A. Strauss,
+\emph{Partial Differential Equations: An Introduction}, 2nd ed.
+Hoboken, NJ: Wiley, 2008.
+
+\bibitem{smith1985}
+G.~D. Smith,
+\emph{Numerical Solution of Partial Differential Equations: Finite Difference Methods}, 3rd ed.
+Oxford: Clarendon Press, 1985.
+
+\bibitem{morton2005}
+K.~W. Morton and D.~F. Mayers,
+\emph{Numerical Solution of Partial Differential Equations: An Introduction}, 2nd ed.
+Cambridge: Cambridge University Press, 2005.
+
+\bibitem{thomas1995}
+J.~W. Thomas,
+\emph{Numerical Partial Differential Equations: Finite Difference Methods}.
+Texts in Applied Mathematics 22. New York: Springer, 1995.
+
+\bibitem{crank1975}
+J.~Crank,
+\emph{The Mathematics of Diffusion}, 2nd ed.
+Oxford: Clarendon Press, 1975.
+
+\bibitem{cranknicolson1947}
+J.~Crank and P.~Nicolson,
+``A practical method for numerical evaluation of solutions of partial differential equations of the
+heat-conduction type,''
+\emph{Mathematical Proceedings of the Cambridge Philosophical Society}, vol.~43, no.~1, pp.~50--67, 1947.
+
+\bibitem{cfl1928}
+R.~Courant, K.~Friedrichs and H.~Lewy,
+``\"Uber die partiellen Differenzengleichungen der mathematischen Physik,''
+\emph{Mathematische Annalen}, vol.~100, pp.~32--74, 1928.
+
+\bibitem{haberman2013}
+R.~Haberman,
+\emph{Applied Partial Differential Equations with Fourier Series and Boundary Value Problems}, 5th ed.
+Boston: Pearson, 2013.
+
+\bibitem{boyce2017}
+W.~E. Boyce, R.~C. DiPrima and D.~B. Meade,
+\emph{Elementary Differential Equations and Boundary Value Problems}, 11th ed.
+Hoboken, NJ: Wiley, 2017.
+
+\bibitem{kreyszig2011}
+E.~Kreyszig,
+\emph{Advanced Engineering Mathematics}, 10th ed.
+Hoboken, NJ: Wiley, 2011.
+
+\bibitem{cengel2015}
+Y.~A. \c{C}engel and A.~J. Ghajar,
+\emph{Heat and Mass Transfer: Fundamentals and Applications}, 5th ed.
+New York: McGraw-Hill Education, 2015.
+
+\bibitem{kiusalaas2013}
+J.~Kiusalaas,
+\emph{Numerical Methods in Engineering with Python~3}.
+Cambridge: Cambridge University Press, 2013.
+
+\bibitem{grewal}
+B.~S. Grewal,
+\emph{Higher Engineering Mathematics}, 44th ed.
+New Delhi: Khanna Publishers, 2017.
+
+\bibitem{quan2017}
+Q.~Quan,
+\emph{Introduction to Multicopter Design and Control}.
+Singapore: Springer, 2017.
+\end{thebibliography}
+
+\paragraph{Suggested reading by chapter.}
+Chapter~\ref{ch:prereq}: conduction, Fourier's law and properties \cite[Chs.~1--2]{incropera2011},
+\cite{cengel2015}; Taylor series and differences \cite{chapra2015,kreyszig2011}.
+Chapter~\ref{ch:heateq}: derivation and separation of variables \cite{strauss2008,haberman2013},
+\cite[Ch.~10]{boyce2017}; fins \cite[Ch.~3]{incropera2011}; diffusion \cite{crank1975}.
+Chapters~\ref{ch:fdm}--\ref{ch:stability}: FTCS, truncation error, von Neumann analysis and the Lax theorem
+\cite{leveque2007,smith1985,morton2005,thomas1995}, \cite[Part~Eight]{chapra2015}; the CFL paper \cite{cfl1928}.
+Chapter~\ref{ch:implicit}: BTCS, Crank--Nicolson and tridiagonal solvers \cite{cranknicolson1947,leveque2007},
+\cite{chapra2015,kiusalaas2013}. Chapter~\ref{ch:apps}: transient conduction and fins \cite{incropera2011,cengel2015};
+multicopter design \cite{quan2017}. Further engineering mathematics \cite{grewal,kreyszig2011}.
+
+\end{document}

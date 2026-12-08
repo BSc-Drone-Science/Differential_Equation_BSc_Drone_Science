@@ -1,0 +1,2408 @@
+%% ======================================================================
+%%  Practical 8 -- PID-Controlled System Simulation (Introductory)
+%%  Model a Simple Feedback System using Differential Equations &
+%%  Study the Effect of Parameters on Stability
+%%  B.Sc. Drone Science, Semester IV, Minor-6 (Practical)
+%%  BDSFP4P02 : Differential Equations
+%%  Compile with:  latexmk -pdf Practical8_PID_Control_Simulation.tex
+%%  (needs dronemanual.sty v1.7 and the figures/ folder next to this file)
+%% ======================================================================
+\documentclass[11pt,a4paper,openany]{book}
+\usepackage{dronemanual}
+\usepackage{needspace}
+
+\manualsetup{
+  course     = {B.Sc. Drone Science},
+  semester   = {Semester IV \,\textbullet\, Minor-6 : Practical},
+  subject    = {Differential Equations},
+  code       = {BDSFP4P02},
+  practical  = {Practical 8},
+  title      = {PID-Controlled System Simulation\\ (Introductory)},
+  subtitle   = {Model a Simple Feedback System using Differential Equations \&\\
+                Study the Effect of Parameters on Stability},
+  instructor = {Amogh Lanjewar},
+  year       = {Academic Year 2026--27},
+  emblem     = {PID},
+  coverart   = {pid},
+}
+
+\graphicspath{{figures/}}
+\allowdisplaybreaks
+\raggedbottom
+\newcommand{\vb}[1]{\mathbf{#1}}
+\newcommand{\Kp}{K_p}
+\newcommand{\Ki}{K_i}
+\newcommand{\Kd}{K_d}
+\newcommand{\zinf}{z_\infty}
+\newcommand{\ess}{e_{ss}}
+\newcommand{\OS}{\ensuremath{\%\mathrm{OS}}}
+\newcommand{\Tmax}{T_{\max}}
+\pretocmd{\section}{\Needspace{8\baselineskip}}{}{}
+\pretocmd{\subsection}{\Needspace{5\baselineskip}}{}{}
+\makeatletter
+\renewcommand\mainmatter{\clearpage\@mainmattertrue\pagenumbering{arabic}}
+\def\theHtcb@cnt@definition{\thechapter.\arabic{tcb@cnt@definition}}
+\def\theHtcb@cnt@droneapp{\thechapter.\arabic{tcb@cnt@droneapp}}
+\makeatother
+\tikzset{
+  blk/.style={draw=dmNavy,fill=dmSky,thick,rounded corners=3pt,minimum height=11mm,minimum width=24mm,
+              align=center,font=\sffamily\small},
+  gblk/.style={blk,draw=dmTeal,fill=dmTeal!10},
+  oblk/.style={blk,draw=dmOrange,fill=orange!8},
+  sumn/.style={draw=dmNavy,thick,circle,minimum size=7mm,inner sep=0pt,fill=white},
+  fstart/.style={draw=dmTeal,fill=dmTeal!12,thick,rounded corners=8pt,minimum width=48mm,minimum height=9mm,
+                 align=center,font=\sffamily\small},
+  fproc/.style={draw=dmNavy,fill=dmSky,thick,minimum width=72mm,minimum height=9mm,align=center,
+                font=\sffamily\small},
+  fdec/.style={draw=dmOrange,fill=orange!8,thick,diamond,aspect=2.4,inner sep=1pt,align=center,
+               font=\sffamily\small},
+  fout/.style={draw=dmGreen,fill=green!6,thick,rounded corners=3pt,minimum height=9mm,align=center,
+               font=\sffamily\footnotesize},
+  farr/.style={-{Stealth[length=2.4mm]},thick,dmGrey},
+  sig/.style={-{Stealth[length=2.6mm]},thick,dmNavy},
+  force/.style={-{Stealth[length=3.2mm,width=2.4mm]},line width=1.6pt},
+}
+
+\begin{document}
+\frontmatter
+\makemanualtitle
+
+%% ---------------------------------------------------------------------
+\chapter*{Preface}
+\addcontentsline{toc}{chapter}{Preface}
+\markboth{Preface}{Preface}
+
+Practicals~1 to~7 used differential equations to \emph{describe} what a drone does: how a
+battery warms up, how a motor spins up, how an airframe vibrates, how heat spreads along an arm
+and, in Practical~7, where a drone goes when we fix its thrust and pitch in advance. Practical~7
+ended with an uncomfortable observation: an \emph{open-loop} schedule of thrust and pitch, worked
+out on paper, lands the drone metres off target as soon as the wind blows or the mass is a little
+different from what we assumed. Real drones do not fly like that. They \emph{measure} where they are,
+\emph{compare} it with where they should be, and \emph{correct} the thrust hundreds of times every
+second. This is \textbf{feedback control}, and the workhorse of feedback control in almost every
+drone autopilot is the \textbf{PID controller}.
+
+A PID controller computes the actuator command $u(t)$ from the \textbf{error} $e(t) = r(t) - y(t)$
+between the set-point $r$ and the measured output $y$:
+\[
+  u(t) \;=\; \Kp\,e(t) \;+\; \Ki\int_0^t e(\tau)\,\dd\tau \;+\; \Kd\,\diff{e}{t}.
+\]
+The \textbf{P}roportional term reacts to the present error, the \textbf{I}ntegral term to the
+accumulated past error, and the \textbf{D}erivative term to the trend of the error, that is, to where it
+is heading. When this law is substituted into the drone's equation of motion
+$m\ddot z = T - mg - c\dot z$, something remarkable happens: the controller turns the drone into a
+\emph{mass--spring--damper}. The gain $\Kp$ acts as a spring stiffness, $\Kd$ adds to the damping,
+and $\Ki$ slowly builds up exactly the thrust needed to cancel the weight $mg$. Everything
+learned about second-order ODEs and damped oscillations in Practicals~3 and~4 can now be used to
+\emph{design} the behaviour of the drone, instead of only describing it.
+
+This manual starts from the prerequisites: second-order ODEs, damped oscillations, RK4, the
+numerical derivative and integral of a signal, and the difference between open-loop and closed-loop
+control. It then dissects a closed-loop feedback system, writes the PID law in the time domain,
+and substitutes \textbf{P, PD, PI and PID} control into the drone's altitude equation one at a time.
+It defines the time-domain \textbf{performance metrics} (rise time, peak time, percent overshoot,
+settling time and steady-state error), studies how $\Kp$, $\Ki$ and $\Kd$ change \textbf{stability},
+introduces the Routh--Hurwitz test, manual and Ziegler--Nichols \textbf{tuning}, and the practical
+issues of \textbf{actuator saturation}, \textbf{integral windup} and \textbf{derivative noise}. Two drone
+applications follow: a \textbf{quadcopter altitude-hold} controller that climbs to and holds a
+\SI{10}{\metre} target under gravity, a downdraft gust and a payload change, and a
+\textbf{pitch/roll attitude stabilisation} loop. Every result is produced by a discrete-time PID
+simulation with an RK4 plant, whose algorithm, flowchart and Python code are given in full.
+
+\paragraph{How to use this manual.}
+\begin{itemize}
+  \item \textbf{Before the lab session:} read Chapters~\ref{ch:prereq}--\ref{ch:metrics}
+        and do Examples~W1--W4 (Chapter~\ref{ch:worked}) with a calculator.
+  \item \textbf{During the lab session:} follow the procedure in Chapter~\ref{ch:lab}, run the
+        accompanying Google Colab notebook
+        \texttt{Practical8\_PID\_Altitude\_Hold\_Simulation.ipynb} and fill in the observation
+        tables.
+  \item \textbf{After the lab session:} work through the problem bank
+        (Chapter~\ref{ch:problems}), check your answers in Chapter~\ref{ch:answers}, and
+        prepare the viva-voce questions at the end of Chapter~\ref{ch:lab}.
+\end{itemize}
+
+\paragraph{Conventions.}
+The colour coding of Practicals~1--7 is kept: \textcolor{dmNavy}{\textbf{blue}} boxes
+hold definitions, \textcolor{dmRed}{\textbf{red}} boxes theorems and key equations,
+\textcolor{dmTeal}{\textbf{teal}} boxes worked examples, \textcolor{dmOrange}{\textbf{orange}}
+boxes drone applications and \textcolor{dmGreen}{\textbf{green}} boxes tips. The altitude $z$ is
+measured upward from the ground, the set-point is $r$ (\SI{10}{\metre} unless stated otherwise),
+the error is $e = r - z$ and the controller output is the total rotor thrust $u = T$. Gains carry
+units: $\Kp$ in \si{\newton\per\metre}, $\Ki$ in \si{\newton\per(\metre\second)} and $\Kd$ in
+\si{\newton\second\per\metre}. SI units are used throughout and $g = \SI{9.81}{\metre\per\second\squared}$.
+
+\paragraph{About the numbers.}
+The example drone is a \SI{1.5}{\kilo\gram} quadcopter (weight $mg = \SI{14.715}{\newton}$) with
+a maximum thrust $\Tmax = 2mg = \SI{29.43}{\newton}$ (thrust-to-weight ratio~2) and a linearised
+vertical drag coefficient $c = \SI{0.5}{\newton\second\per\metre}$. The baseline gains are
+$\Kp = \SI{6}{\newton\per\metre}$, $\Ki = \SI{1.5}{\newton\per(\metre\second)}$ and
+$\Kd = \SI{3.7}{\newton\second\per\metre}$, and the controller runs at \SI{500}{\hertz}. The attitude
+example uses a pitch inertia $J = \SI{0.02}{\kilo\gram\metre\squared}$. These are
+\textbf{illustrative example values} chosen to be representative of a small quadcopter; they are not
+measurements of any particular aircraft, product or autopilot firmware.
+
+\paragraph{About the illustrations.}
+The three explanatory illustrations
+(Figures~\ref{fig:ill-roles}, \ref{fig:ill-loop} and~\ref{fig:ill-metrics}) were therefore drawn
+programmatically in Python with Matplotlib, directly from the model equations: the error curve in
+Figure~\ref{fig:ill-roles} and the step response in Figure~\ref{fig:ill-metrics}, for instance, are
+computed responses of the example quadcopter. The block diagrams and the flowchart are drawn in Ti\textit{k}Z, and every graph is plotted
+from the code described in Chapters~\ref{ch:algorithm} and~\ref{ch:lab}. Every number in the worked
+examples and the answer key has been recomputed in Python (\texttt{scripts/verify\_answers.py}; the
+output is in \texttt{answers\_check.txt}).
+
+\bigskip
+\hfill\begin{tabular}{r}
+\textbf{Amogh Lanjewar}\\
+\emph{Course Instructor, BDSFP4P02}
+\end{tabular}
+
+%% ---------------------------------------------------------------------
+\chapter*{Learning Outcomes}
+\addcontentsline{toc}{chapter}{Learning Outcomes}
+\markboth{Learning Outcomes}{Learning Outcomes}
+
+\begin{objectives}[Aim of Practical 8]
+To model a simple closed-loop feedback system with differential equations: to substitute P, PD, PI
+and PID control laws into the altitude equation of motion of a quadcopter, $m\ddot z = T - mg -
+c\dot z$; to solve the resulting closed-loop ODEs analytically (second-order cases) and numerically
+(a discrete-time PID with an RK4 plant); to measure rise time, overshoot, settling time and
+steady-state error; and to study how the gains $\Kp$, $\Ki$ and $\Kd$ affect oscillation, stability
+and instability.
+\end{objectives}
+
+\noindent After completing this practical you should be able to:
+\begin{enumerate}[label=\textbf{LO\arabic*.},leftmargin=3.2em]
+  \item \textbf{Distinguish} open-loop from closed-loop control and \textbf{identify} the set-point,
+        process variable, error, controller output, plant, actuator, sensor and disturbance in a drone
+        autopilot loop.
+  \item \textbf{Write} the PID control law in continuous time and in discrete time, and
+        \textbf{compute} the numerical integral and derivative of a sampled error signal.
+  \item \textbf{Derive} the closed-loop ODE for P, PD, PI and PID control of a drone's altitude and
+        \textbf{interpret} $\Kp$ as stiffness, $c + \Kd$ as damping and the integral term as the
+        gravity-offset canceller.
+  \item \textbf{Prove} that P and PD control leave a steady-state error $\ess = mg/\Kp$ under
+        gravity and that integral action removes it.
+  \item \textbf{Compute} $\omega_n$, $\zeta$, peak time, percent overshoot and settling time from
+        $\Kp$ and $\Kd$, and \textbf{measure} rise time, overshoot, settling time and steady-state
+        error from simulated data.
+  \item \textbf{Apply} the Routh--Hurwitz condition $(c + \Kd)\Kp > m\Ki$ and \textbf{explain} how
+        too much integral gain, too little damping or actuator lag make the loop unstable.
+  \item \textbf{Tune} a PID controller by hand and with the Ziegler--Nichols ultimate-cycle method,
+        and \textbf{mitigate} saturation, integral windup and derivative noise.
+  \item \textbf{Implement} the discrete PID loop with an RK4 plant in Python, \textbf{verify} it against
+        a continuous reference solution, and \textbf{simulate} the altitude-hold and attitude
+        stabilisation of a quadcopter.
+\end{enumerate}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{@{}l X c@{}}
+\toprule
+\textbf{Chapter} & \textbf{Content} & \textbf{Level}\\
+\midrule
+\ref{ch:prereq}    & Prerequisites: second-order ODEs, damping, RK4, error signals, open vs closed loop & Beginner\\
+\ref{ch:loop}      & Anatomy of a closed-loop feedback system; the drone altitude plant & Beginner\\
+\ref{ch:pidlaw}    & The PID control law in the time domain; discrete PID & Core\\
+\ref{ch:closed}    & P, PD, PI and PID substituted into the drone's ODE; steady-state error & Core\\
+\ref{ch:metrics}   & Time-domain performance metrics & Core\\
+\ref{ch:stability} & Effect of gains, stability, tuning, saturation, windup, noise & Advanced\\
+\ref{ch:apps}      & Drone applications: altitude hold and attitude stabilisation & Applied\\
+\ref{ch:algorithm} & Algorithm, flowchart, Python implementation and verification & Practical\\
+\ref{ch:worked}    & Worked examples from steady-state error to Ziegler--Nichols & All levels\\
+\ref{ch:lab}       & Laboratory procedure, observations, viva & Practical\\
+\ref{ch:problems}  & Graded practice problem bank and tuning scenarios & All levels\\
+\ref{ch:answers}   & Answer key & ---\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\tableofcontents
+
+%% =====================================================================
+\mainmatter
+\chapter{Prerequisites: The Toolkit You Need}\label{ch:prereq}
+
+\begin{objectives}[In this chapter]
+Second-order linear ODEs with constant coefficients; damped oscillations and the damping ratio
+$\zeta$; numerical integration of ODE systems with RK4; the numerical integral and derivative of a
+sampled signal; and the difference between open-loop and closed-loop control. Readers who are confident
+with these may skip to Chapter~\ref{ch:loop} and return when needed.
+\end{objectives}
+
+\section{Second-Order Linear ODEs}\label{sec:secondorder}
+
+A second-order linear ODE with constant coefficients and a constant forcing term has the form
+\begin{equation}\label{eq:so-general}
+  a\,\ddot y + b\,\dot y + k\,y = F, \qquad y(0) = y_0,\quad \dot y(0) = v_0,
+\end{equation}
+where dots denote time derivatives and $a > 0$. Its general solution is the sum of a
+\textbf{particular solution} and the \textbf{homogeneous solution}. For a constant $F$ and $k \neq 0$ the
+particular solution is the constant $y_p = F/k$: substituting $y = F/k$ makes the derivative terms
+vanish. The homogeneous solution solves $a\ddot y + b\dot y + ky = 0$; trying $y = \e^{st}$ gives the
+\textbf{characteristic equation}
+\begin{equation}\label{eq:char2}
+  a s^2 + b s + k = 0, \qquad s_{1,2} = \frac{-b \pm \sqrt{b^2 - 4ak}}{2a}.
+\end{equation}
+The roots $s_{1,2}$, also called the \textbf{poles} of the system, decide everything about the
+transient: whether the response oscillates, how fast it decays, and whether it decays at all.
+
+\begin{definition}{Natural frequency and damping ratio}{wnzeta}
+Dividing \eqref{eq:so-general} by $a$ and writing it in \textbf{standard form},
+\[
+  \ddot y + 2\zeta\omega_n\,\dot y + \omega_n^2\,y = \omega_n^2\,y_\infty,
+  \qquad \omega_n = \sqrt{\frac{k}{a}},\qquad \zeta = \frac{b}{2\sqrt{ak}},\qquad y_\infty = \frac{F}{k},
+\]
+defines the \textbf{undamped natural frequency} $\omega_n$ [rad/s], the \textbf{damping ratio}
+$\zeta$ (dimensionless) and the \textbf{final value} $y_\infty$. The poles are
+$s = -\zeta\omega_n \pm \omega_n\sqrt{\zeta^2 - 1}$.
+\end{definition}
+
+\noindent You met this equation in Practical~3 (simple harmonic motion, $b = 0$) and Practical~4
+(damped oscillations). In this practical the coefficients $b$ and $k$ will no longer be fixed by
+the hardware: they will be set by the \emph{controller gains}.
+
+\section{Damped Oscillations: Under-, Critically and Over-Damped}\label{sec:damping}
+
+The value of $\zeta$ sorts every second-order system into one of four regimes:
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}l l l l@{}}
+\toprule
+Regime & $\zeta$ & Poles & Step response\\
+\midrule
+Undamped & $\zeta = 0$ & $\pm j\omega_n$ (imaginary) & endless oscillation at $\omega_n$\\
+Underdamped & $0 < \zeta < 1$ & $-\zeta\omega_n \pm j\omega_d$ & decaying oscillation, overshoot\\
+Critically damped & $\zeta = 1$ & $-\omega_n$ (double) & fastest response without overshoot\\
+Overdamped & $\zeta > 1$ & two real negative & sluggish, no overshoot\\
+Unstable & $\zeta < 0$ & positive real part & grows without bound\\
+\bottomrule
+\end{tabular}
+\end{center}
+Here $\omega_d = \omega_n\sqrt{1 - \zeta^2}$ is the \textbf{damped natural frequency}, the frequency
+at which an underdamped system actually oscillates.
+
+\begin{theorem}{Unit-step response of an underdamped second-order system}{step2}
+For $0 < \zeta < 1$, starting from rest at $y = 0$, the solution of
+$\ddot y + 2\zeta\omega_n\dot y + \omega_n^2 y = \omega_n^2 y_\infty$ is
+\begin{equation}\label{eq:step2}
+  y(t) = y_\infty\left[1 - \frac{\e^{-\zeta\omega_n t}}{\sqrt{1-\zeta^2}}\,
+        \sin\!\left(\omega_d t + \phi\right)\right], \qquad \phi = \arccos\zeta .
+\end{equation}
+The envelope decays like $\e^{-\zeta\omega_n t}$, so the time constant of the decay is
+$1/(\zeta\omega_n)$.
+\end{theorem}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\textwidth]{plot_damped_regimes.pdf}
+\caption{Step responses of a second-order system with $\omega_n = \SI{2}{\radian\per\second}$ for five
+damping ratios. Small $\zeta$ gives a fast rise but large overshoot and long ringing; $\zeta = 1$ is
+the fastest response without overshoot; $\zeta = 2$ is sluggish. Most drone controllers aim for
+$\zeta \approx 0.6$--$0.8$.}
+\label{fig:regimes}
+\end{figure}
+
+\begin{note}[Why this matters for control]
+In Chapter~\ref{ch:closed} we will show that a PD controller turns the drone's altitude dynamics into
+exactly this equation, with $a = m$, $b = c + \Kd$ and $k = \Kp$. Choosing $\Kp$ and $\Kd$ is
+therefore the same as choosing $\omega_n$ and $\zeta$, and Figure~\ref{fig:regimes} becomes a menu
+of behaviours to choose from.
+\end{note}
+
+\section{From Second-Order to First-Order Systems}\label{sec:firstorder}
+
+Numerical ODE solvers integrate first-order systems $\dot{\vb y} = \vb f(t, \vb y)$. A second-order
+equation is converted by introducing the velocity as a second state. For the drone's altitude,
+\[
+  \vb y = \begin{bmatrix} z\\ v\end{bmatrix},\qquad
+  \dot{\vb y} = \begin{bmatrix} v\\ \dfrac{T - mg - c v}{m}\end{bmatrix}.
+\]
+When the controller contains an integral, the running integral $I(t) = \int_0^t e\,\dd\tau$ becomes a
+\emph{third} state with $\dot I = e$, so a PID-controlled drone is a 3-state system.
+
+\section{Numerical Integration: RK4}\label{sec:rk4prereq}
+
+The classical fourth-order Runge--Kutta method of Practical~2 advances the state from $t_n$ to
+$t_{n+1} = t_n + h$ with four slope evaluations:
+\begin{align*}
+  \vb k_1 &= \vb f(t_n, \vb y_n), &
+  \vb k_2 &= \vb f\!\left(t_n + \tfrac h2, \vb y_n + \tfrac h2\vb k_1\right),\\
+  \vb k_3 &= \vb f\!\left(t_n + \tfrac h2, \vb y_n + \tfrac h2\vb k_2\right), &
+  \vb k_4 &= \vb f(t_n + h, \vb y_n + h\vb k_3),
+\end{align*}
+\[
+  \vb y_{n+1} = \vb y_n + \frac h6\left(\vb k_1 + 2\vb k_2 + 2\vb k_3 + \vb k_4\right).
+\]
+The global error is $O(h^4)$. In this practical RK4 integrates the \emph{plant} (the drone), while
+the \emph{controller} is evaluated once per step and its output is held constant during the step,
+exactly as a flight controller writes a new motor command every sample period and the motors keep
+that command until the next one. This is called a \textbf{zero-order hold} (ZOH).
+
+\section{Differentiating and Integrating an Error Signal}\label{sec:signals}
+
+A flight controller does not know $e(t)$ as a formula; it only has samples $e_k = e(t_k)$ taken every
+$h$ seconds. The integral and derivative must be approximated from these samples.
+
+\begin{definition}{Numerical integral and derivative of a sampled signal}{numid}
+With samples $e_0, e_1, \dots, e_k$ spaced $h$ apart:
+\begin{itemize}
+  \item \textbf{Rectangular (Euler) integral:} $I_k = I_{k-1} + h\,e_{k-1}$, i.e.\
+        $I_k = h\sum_{j=0}^{k-1} e_j$.
+  \item \textbf{Trapezoidal integral:} $I_k = I_{k-1} + \tfrac h2(e_{k-1} + e_k)$.
+  \item \textbf{Backward-difference derivative:} $\displaystyle \dot e_k \approx \frac{e_k - e_{k-1}}{h}$.
+\end{itemize}
+The rectangular rule has error $O(h)$, the trapezoidal rule $O(h^2)$; the backward difference has
+error $O(h)$ but, being a difference of two noisy numbers divided by a small $h$, it
+\emph{amplifies measurement noise} by a factor of order $1/h$.
+\end{definition}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\textwidth]{plot_error_signals.pdf}
+\caption{The error of a PD-controlled drone climbing to \SI{10}{\metre} (top), its running integral
+(middle) and its derivative (bottom). The integral keeps growing as long as the error stays positive:
+this is why integral action will refuse to accept a permanent offset. The derivative is strongly
+negative early on, signalling that the error is shrinking fast, which a D term uses to brake.}
+\label{fig:errsig}
+\end{figure}
+
+\begin{warning}[The derivative amplifies noise]
+If the altitude is measured with a random error of \SI{2}{\centi\metre} and $h = \SI{0.002}{\second}$,
+the backward difference of two noisy samples has a random error of the order of
+$\sqrt2 \times 0.02/0.002 \approx \SI{14}{\metre\per\second}$, far larger than the drone's actual
+climb rate. Section~\ref{sec:noise} shows what this does to the motors and how a low-pass filter fixes it.
+\end{warning}
+
+\section{Open-Loop versus Closed-Loop Control}\label{sec:openclosed}
+
+\begin{definition}{Open-loop and closed-loop control}{olcl}
+In \textbf{open-loop} control the actuator command is computed in advance (from a model, a table or a
+schedule) and applied without looking at the result. In \textbf{closed-loop} (feedback) control the
+output is \emph{measured}, compared with the desired value, and the difference, the \textbf{error}, is
+used to compute the command continuously.
+\end{definition}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=9mm and 11mm]
+  \node[font=\sffamily\bfseries\small,dmNavy] (olt) {Open loop};
+  \node[blk,below=3mm of olt.south west,anchor=north west] (sched) {Thrust schedule\\ $T(t)$ from model};
+  \node[gblk,right=of sched] (drone1) {Drone\\ $m\ddot z = T - mg - c\dot z$};
+  \node[right=of drone1] (out1) {$z(t)$};
+  \draw[sig] (sched) -- node[above,font=\small]{$T$} (drone1);
+  \draw[sig] (drone1) -- (out1);
+  \draw[sig,dmRed] ($(drone1.north)+(0,7mm)$) node[above,font=\scriptsize,dmRed]{wind, mass error} -- (drone1.north);
+  \node[font=\sffamily\bfseries\small,dmNavy,below=17mm of olt.west,anchor=west] (clt) {Closed loop};
+  \node[sumn,below=6mm of clt.south west,anchor=north west,xshift=4mm] (s) {};
+  \node[font=\small,left=6mm of s] (r) {$r$};
+  \node[oblk,right=9mm of s] (ctrl) {Controller\\ (PID)};
+  \node[gblk,right=11mm of ctrl] (drone2) {Drone\\ $m\ddot z = T - mg - c\dot z$};
+  \node[right=11mm of drone2] (out2) {$z(t)$};
+  \node[blk,below=7mm of drone2] (sens) {Sensor (barometer / LiDAR)};
+  \draw[sig] (r) -- node[pos=0.8,above,font=\scriptsize]{$+$} (s);
+  \draw[sig] (s) -- node[above,font=\small]{$e$} (ctrl);
+  \draw[sig] (ctrl) -- node[above,font=\small]{$T$} (drone2);
+  \draw[sig] (drone2) -- coordinate[pos=0.5] (tap) (out2);
+  \draw[sig] (tap) |- (sens);
+  \draw[sig] (sens) -| node[pos=0.95,left,font=\scriptsize]{$-$} (s);
+  \draw[sig,dmRed] ($(drone2.north)+(0,7mm)$) node[above,font=\scriptsize,dmRed]{wind, mass error} -- (drone2.north);
+\end{tikzpicture}
+\caption{Open-loop control (top) applies a pre-computed thrust and never checks the altitude;
+closed-loop control (bottom) measures the altitude, forms the error $e = r - z$ and lets the
+controller correct the thrust continuously.}
+\label{fig:olcl}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_open_vs_closed.pdf}
+\caption{Left: an open-loop thrust schedule designed for a \SI{1.5}{\kilo\gram} drone (climb at
+$1.2\,mg$ for \SI{3}{\second}, brake at $0.8\,mg$ until \SI{4.47}{\second}, then ``hover'' at $mg$)
+stops the nominal drone at \SI{9.0}{\metre}. A 10\,\% heavier drone never gets above \SI{3.5}{\metre}
+and sinks back to the ground; a 10\,\% lighter one keeps climbing (it is at \SI{60}{\metre} after
+\SI{20}{\second}). Right: the PID altitude-hold loop of this manual, with the same gains for all three,
+brings every drone to the \SI{9}{\metre} target.}
+\label{fig:olvscl}
+\end{figure}
+
+\noindent Figure~\ref{fig:olvscl} is the whole case for feedback in one picture. The open-loop schedule
+is only as good as the model behind it; the closed loop is \emph{robust} to the model errors and
+disturbances that every real flight contains. The price is that feedback can make a system
+\emph{unstable} if it is designed badly, which is why most of this manual is about stability.
+
+\section{Self-Check}
+\begin{enumerate}[label=\textbf{Q\arabic*.}]
+  \item Find $\omega_n$ and $\zeta$ for $1.5\ddot y + 4.2\dot y + 6y = 0$. Is it underdamped?
+        \hfill\emph{(2 rad/s, 0.70, yes)}
+  \item What is the final value of $1.5\ddot y + 4.2\dot y + 6y = 45.285$?\hfill\emph{(7.5475)}
+  \item The error samples are $8, 6, 5$ at $h = \SI{0.1}{\second}$. Give the rectangular integral after
+        three samples and the backward-difference derivative at the last one.\hfill\emph{(1.9 m\,s; $-10$ m/s)}
+  \item Why does a closed-loop controller need a sensor but an open-loop one does not?
+\end{enumerate}
+
+%% =====================================================================
+\chapter{Anatomy of a Closed-Loop Feedback System}\label{ch:loop}
+
+\begin{objectives}[In this chapter]
+The signals and blocks of a feedback loop: set-point, process variable, error, controller output,
+actuator, plant, sensor and disturbance. The drone's onboard altitude-hold loop as a concrete
+example, and the differential equation of the plant that the controller will act on.
+\end{objectives}
+
+\section{The Signals and Blocks of a Feedback Loop}\label{sec:signalsblocks}
+
+\begin{definition}{Feedback-loop vocabulary}{vocab}
+\begin{itemize}
+  \item \textbf{Set-point} (reference) $r(t)$: the value we want, e.g.\ a hover altitude of \SI{10}{\metre}.
+  \item \textbf{Process variable} (output) $y(t)$: the quantity being controlled, here the altitude $z(t)$.
+  \item \textbf{Error} $e(t) = r(t) - y(t)$: positive when the drone is \emph{below} the target.
+  \item \textbf{Controller}: the algorithm that turns the error into a command $u(t)$ (here a PID law).
+  \item \textbf{Controller output} $u(t)$: the command sent to the actuator (here the total thrust).
+  \item \textbf{Actuator}: the device that produces the physical input (ESCs, motors and propellers).
+  \item \textbf{Plant}: the physical system being controlled (the drone's vertical motion), described by an ODE.
+  \item \textbf{Sensor}: measures the output (barometer, LiDAR, GNSS, fused by an estimator).
+  \item \textbf{Disturbance} $d(t)$: any unwanted input (gust, payload change, ground effect).
+\end{itemize}
+\end{definition}
+
+\noindent The minus sign at the summing junction is the essence of \textbf{negative feedback}: if the
+drone is too low ($y < r$) the error is positive and the controller \emph{increases} the thrust; if it
+is too high the error is negative and the controller \emph{decreases} it. A sign mistake here (positive
+feedback) makes any controller push the drone further away from its target.
+
+\section{The Drone's Onboard Autopilot Loop}\label{sec:autopilot}
+
+Figure~\ref{fig:ill-loop} shows these blocks as they exist on a real quadcopter. The flight controller
+(a microcontroller running the autopilot firmware) reads the altitude estimate, computes the PID law
+several hundred times per second and sends a throttle command to the four electronic speed
+controllers (ESCs), which drive the motors. The propellers produce the thrust $T$, which together with
+gravity, drag and any gust determines how the altitude changes. The barometer and the downward
+LiDAR (or sonar) close the loop by measuring the new altitude.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{ill_autopilot_loop.png}
+\caption{Explanatory illustration (b): the altitude-hold loop of a quadcopter autopilot. The set-point
+$r$ from the mission plan is compared with the measured altitude $z_m$; the flight controller computes
+the PID command $u$; the ESCs and motors convert it into thrust $T$, limited to $0 \le T \le \Tmax$;
+the drone's altitude $z$ obeys $m\ddot z = T - mg - c\dot z + d(t)$; and the barometer and LiDAR feed
+the measurement back. \emph{Drawn programmatically with Python/Matplotlib}}
+\label{fig:ill-loop}
+\end{figure}
+
+\begin{droneapp}{Sensors used for altitude hold}{sensors}
+\begin{itemize}
+  \item \textbf{Barometer:} measures air pressure, which falls by about \SI{12}{\pascal} per metre near
+        sea level. It works at any height but drifts with the weather and is disturbed by the
+        propeller downwash; typical noise is a few centimetres.
+  \item \textbf{LiDAR / time-of-flight rangefinder:} measures the distance to the ground with a light
+        pulse; accurate to about a centimetre but only up to tens of metres and over reflective ground.
+  \item \textbf{GNSS} (GPS) altitude: absolute but noisy (metres), updated only a few times per second.
+  \item \textbf{Accelerometer:} measures acceleration at a high rate; integrated by the estimator to
+        give a smooth vertical-velocity estimate.
+\end{itemize}
+An estimator (typically a Kalman filter) fuses these into the altitude $z_m$ and climb rate
+$\dot z_m$ that the controller uses. In this practical we model the estimator output as the true
+altitude plus optional random noise.
+\end{droneapp}
+
+\section{The Block Diagram of the UAV Altitude Controller}\label{sec:blockdiagram}
+
+Figure~\ref{fig:pidblock} is the engineering block diagram of the same loop. The three branches of
+the PID controller are drawn separately so that you can see what each one receives and what it
+contributes. The D branch takes the measured altitude rather than the error, for a reason explained in
+Section~\ref{sec:dkick}.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[node distance=8mm and 9mm, every node/.style={font=\sffamily\small}]
+  \node (r) {$r$};
+  \node[sumn,right=8mm of r] (s1) {};
+  \node[blk,right=14mm of s1,minimum width=20mm,draw=dmRed,fill=red!5] (P) {P: $\Kp e$};
+  \node[blk,above=5mm of P,minimum width=20mm,draw=dmPurple,fill=dmPurple!6] (I) {I: $\Ki\!\int e\,\dd\tau$};
+  \node[blk,below=5mm of P,minimum width=20mm,draw=dmOrange,fill=orange!8] (D) {D: $-\Kd\,\dot z_m$};
+  \node[sumn,right=10mm of P] (s2) {};
+  \node[oblk,right=8mm of s2,minimum width=17mm] (sat) {saturation\\ $0\le T\le \Tmax$};
+  \node[sumn,right=8mm of sat] (s3) {};
+  \node[gblk,right=8mm of s3,minimum width=26mm] (plant) {Drone plant\\ $m\ddot z = F - c\dot z$};
+  \node[right=9mm of plant] (y) {$z$};
+  \node[blk,below=22mm of sat,minimum width=40mm] (sens) {Barometer / LiDAR + estimator};
+  \node[above=7mm of s3,align=center,font=\scriptsize,dmRed] (dist) {gust $d(t)$,\\ weight $-mg$};
+  \draw[sig] (r) -- node[pos=0.7,above,font=\scriptsize]{$+$} (s1);
+  \draw[sig] (s1) -- node[above]{$e$} ++(8mm,0) coordinate (br) -- (P);
+  \draw[sig] (br) |- (I);
+  \draw[sig] (P) -- (s2);
+  \draw[sig] (I) -| (s2);
+  \draw[sig] (D) -| (s2);
+  \draw[sig] (s2) -- node[above]{$u$} (sat);
+  \draw[sig] (sat) -- node[above]{$T$} (s3);
+  \draw[sig,dmRed] (dist) -- (s3);
+  \draw[sig] (s3) -- node[above]{$F$} (plant);
+  \draw[sig] (plant) -- coordinate[pos=0.4] (tap) (y);
+  \draw[sig] (tap) |- (sens);
+  \draw[sig] (sens) -| node[pos=0.96,left,font=\scriptsize]{$-$} (s1);
+  \draw[sig] ([yshift=2.5mm]sens.west) -| node[pos=0.75,right,font=\scriptsize]{$\dot z_m$} (D.south);
+  \node[font=\scriptsize,dmGrey,below=1mm of sens] {measured altitude $z_m$ (and climb rate $\dot z_m$)};
+\end{tikzpicture}}
+\caption{Closed-loop PID block diagram of a UAV altitude controller. The error drives the P and I
+branches; the D branch acts on the measured climb rate. The sum $u$ passes through the actuator
+saturation, the weight and any gust are added as forces, and the plant integrates the net force
+$F = T - mg + d$ into the altitude $z$.}
+\label{fig:pidblock}
+\end{figure}
+
+\section{The Plant: Vertical Dynamics of a Quadcopter}\label{sec:plant}
+
+The controller can only be designed once we have a model of what it controls. Treating the drone as a
+point mass moving vertically, Newton's second law with thrust $T$ (up), weight $mg$ (down), a drag force
+opposing the vertical velocity and a disturbance force $d(t)$ gives:
+
+\begin{theorem}{Altitude plant model}{plant}
+\begin{equation}\label{eq:plant}
+  m\,\ddot z = T - mg - c\,\dot z + d(t)
+  \qquad\Longleftrightarrow\qquad
+  \diff{}{t}\begin{bmatrix} z\\ v\end{bmatrix} = \begin{bmatrix} v\\ \dfrac{T - mg - cv + d}{m}\end{bmatrix},
+\end{equation}
+with $m = \SI{1.5}{\kilo\gram}$, $g = \SI{9.81}{\metre\per\second\squared}$,
+$c = \SI{0.5}{\newton\second\per\metre}$ and the thrust limited to $0 \le T \le \Tmax = \SI{29.43}{\newton}$.
+\end{theorem}
+
+\noindent Three features of \eqref{eq:plant} shape the whole practical:
+\begin{enumerate}
+  \item The plant is \textbf{second order}: thrust sets the \emph{acceleration}, not the altitude. A
+        sudden change in thrust changes the altitude only after the velocity has had time to build up.
+  \item It has \textbf{almost no natural stiffness}: there is no term proportional to $z$, so the drone
+        has no preferred altitude. Left alone at $T = mg$ it drifts with whatever velocity it has.
+  \item It has a \textbf{constant offset} $-mg$: to hold \emph{any} altitude the controller must supply a
+        steady thrust equal to the weight. A controller that only produces thrust when there is an error
+        will therefore need an error to hold the drone up (Section~\ref{sec:pcontrol}).
+\end{enumerate}
+The drag coefficient $c$ is a \emph{linearised} vertical drag. At the low climb rates of altitude hold
+($|v| \lesssim \SI{5}{\metre\per\second}$) a linear model is adequate, and it keeps the closed-loop
+equations linear so that they can be solved exactly. Practical~7 used quadratic drag for fast flight.
+
+\begin{note}[Open-loop hover is marginal]
+Set $T = mg$ exactly and $d = 0$: then $m\dot v = -cv$, so $v$ decays to zero with time constant
+$m/c = \SI{3}{\second}$, but the altitude stops wherever it happens to be. A tiny thrust error
+$\delta T$ gives a steady climb rate $\delta T/c$: an error of only \SI{0.1}{\newton} (0.7\,\% of the
+weight) makes the drone drift by \SI{0.2}{\metre\per\second}, or \SI{12}{\metre} per minute. Hovering
+open-loop is impossible in practice; feedback is not optional.
+\end{note}
+
+\section{Feedback Changes the Differential Equation}\label{sec:feedbackode}
+
+The central idea of this practical is simple to state. Without control the thrust $T$ is an external
+input to \eqref{eq:plant}. With feedback the thrust becomes a \emph{function of the state}, for example
+$T = \Kp(r - z)$. Substituting it into \eqref{eq:plant} produces a \textbf{new differential equation},
+the \textbf{closed-loop equation}, whose coefficients contain the controller gains:
+\[
+  m\ddot z = \Kp(r - z) - mg - c\dot z
+  \quad\Longrightarrow\quad
+  m\ddot z + c\dot z + \Kp z = \Kp r - mg .
+\]
+The gain $\Kp$ has created a stiffness term $\Kp z$ that the drone did not have. By choosing the
+gains we choose the coefficients of the closed-loop ODE, and therefore its natural frequency, its
+damping and its steady state. Chapter~\ref{ch:closed} carries this out for P, PD, PI and PID control.
+
+%% =====================================================================
+\chapter{The PID Control Law}\label{ch:pidlaw}
+
+\begin{objectives}[In this chapter]
+The PID law in the time domain; the meaning of each term; the units of the gains; the derivative
+kick and why the D term is applied to the measurement; and the discrete-time PID that a flight
+controller actually runs.
+\end{objectives}
+
+\section{The Continuous-Time PID Law}\label{sec:pidlaw}
+
+\begin{definition}{PID control law (time domain)}{pid}
+\begin{equation}\label{eq:pid}
+  u(t) = \underbrace{\Kp\,e(t)}_{\text{proportional}}
+       + \underbrace{\Ki\int_0^t e(\tau)\,\dd\tau}_{\text{integral}}
+       + \underbrace{\Kd\,\diff{e}{t}}_{\text{derivative}},
+  \qquad e(t) = r(t) - y(t).
+\end{equation}
+The three gains $\Kp$, $\Ki$, $\Kd \ge 0$ are the tuning parameters. Setting some of them to zero gives
+the \textbf{P} ($\Ki = \Kd = 0$), \textbf{PD} ($\Ki = 0$), \textbf{PI} ($\Kd = 0$) and full \textbf{PID}
+controllers.
+\end{definition}
+
+\noindent Industrial texts often write the same law in the \textbf{standard (ISA) form}
+\[
+  u(t) = \Kp\left[e(t) + \frac{1}{T_i}\int_0^t e(\tau)\,\dd\tau + T_d\,\diff et\right],
+  \qquad \Ki = \frac{\Kp}{T_i},\quad \Kd = \Kp T_d,
+\]
+with the \textbf{integral time} $T_i$ and the \textbf{derivative time} $T_d$ in seconds. The
+Ziegler--Nichols rules in Section~\ref{sec:zn} are stated in this form.
+
+\section{What Each Term Does: Present, Past and Future}\label{sec:roles}
+
+Figure~\ref{fig:ill-roles} summarises the three terms with the example drone trying to hold a
+\SI{10}{\metre} altitude.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{ill_pid_roles.png}
+\caption{Explanatory illustration (a): the roles of P, I and D for a quadcopter holding a \SI{10}{\metre}
+target altitude. \textbf{P} reacts to the \emph{present} error like a spring pulling the drone towards
+the target; on its own it leaves the drone hanging \SI{2.45}{\metre} low because the spring must be
+stretched to carry the weight. \textbf{I} accumulates the \emph{past} error (the shaded area in the
+inset) until its output equals the weight $mg$, then the error is zero. \textbf{D} reacts to the
+\emph{future} trend, the rate of change, like a shock absorber that brakes the climb before the target is
+reached. \emph{Drawn programmatically with Python/Matplotlib from the model equations}}
+\label{fig:ill-roles}
+\end{figure}
+
+\subsection{Proportional term: the present}
+$u_P = \Kp e$ is proportional to how far the drone is from the target \emph{now}. It is the main
+``restoring force'': the larger the error, the harder it pushes. A larger $\Kp$ gives a faster response
+but, without damping, more oscillation. Its weakness is that it produces \emph{no} output when $e = 0$,
+so it cannot by itself supply the constant thrust needed to hover.
+
+\subsection{Integral term: the past}
+$u_I = \Ki\int_0^t e\,\dd\tau$ adds up the error over time. As long as \emph{any} error persists, the
+integral keeps growing and the thrust keeps changing. The only way for the integral to stop changing is
+$e = 0$. In steady hover the integral term therefore settles at exactly the value that supplies the
+weight, $u_I = mg$, and the steady-state error vanishes. Its weaknesses: it is slow (it needs time to
+accumulate), it adds phase lag that can cause oscillation, and it can \emph{wind up} when the actuator
+saturates (Section~\ref{sec:windup}).
+
+\subsection{Derivative term: the future}
+$u_D = \Kd\,\dot e$ reacts to how fast the error is changing, which is a first-order prediction of where
+the error will be a moment from now: $e(t + \Delta t) \approx e(t) + \Delta t\,\dot e(t)$. When the drone
+is climbing quickly towards the target, $\dot e$ is strongly negative and the D term reduces the thrust
+\emph{before} the target is reached, preventing overshoot. Because the set-point is constant,
+$\dot e = -\dot z$, so $u_D = -\Kd\dot z$: a force opposing the vertical velocity, exactly like a viscous
+damper. Its weakness is noise sensitivity (Section~\ref{sec:noise}).
+
+\begin{keypoint}[The PID controller in one sentence each]
+\textbf{P} pushes in proportion to the present error. \textbf{I} pushes in proportion to the error
+accumulated in the past, and is the only term that can hold a constant force with zero error.
+\textbf{D} pushes against the current rate of change, anticipating the future.
+\end{keypoint}
+
+\section{Units of the Gains}\label{sec:units}
+
+Since $u$ is a force in newtons and $e$ is a length in metres:
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}l l l l@{}}
+\toprule
+Gain & Multiplies & Unit & Physical analogue\\
+\midrule
+$\Kp$ & $e$ [m] & \si{\newton\per\metre} & spring stiffness $k$\\
+$\Ki$ & $\int e\,\dd\tau$ [m\,s] & \si{\newton\per(\metre\second)} & (no passive analogue)\\
+$\Kd$ & $\dot e$ [m/s] & \si{\newton\second\per\metre} & damping coefficient $b$\\
+\bottomrule
+\end{tabular}
+\end{center}
+For the attitude loop of Section~\ref{sec:attitude}, $u$ is a torque (\si{\newton\metre}) and $e$ an
+angle (rad), so $\Kp$ is in \si{\newton\metre\per\radian}, and so on. Checking units is a quick way to
+catch errors in hand calculations.
+
+\section{Derivative Kick and Derivative on Measurement}\label{sec:dkick}
+
+If the set-point jumps from $0$ to \SI{10}{\metre} at $t = 0$, the error jumps too and $\dd e/\dd t$ is
+infinite for an instant. A D term acting on the error would send an enormous spike, the
+\textbf{derivative kick}, to the motors. Since the set-point is constant between jumps,
+\[
+  \diff et = \diff rt - \diff yt = -\diff yt \qquad\text{(between set-point changes)},
+\]
+so the D term can be computed from the \emph{measurement} instead: $u_D = -\Kd\,\dot y$. This gives
+exactly the same control action whenever $r$ is constant and no kick when it jumps. All controllers
+in this manual use this \textbf{derivative-on-measurement} form:
+\begin{equation}\label{eq:pidm}
+  u(t) = \Kp\,e(t) + \Ki\int_0^t e(\tau)\,\dd\tau - \Kd\,\dot z(t).
+\end{equation}
+
+\section{The Discrete-Time PID}\label{sec:discrete}
+
+A flight controller samples the altitude every $h$ seconds (here $h = \SI{0.002}{\second}$, i.e.\
+\SI{500}{\hertz}) and updates the thrust once per sample. Replacing the integral by a running sum and
+the derivative by a backward difference turns \eqref{eq:pidm} into an algorithm:
+
+\begin{theorem}{Discrete PID with derivative on measurement}{dpid}
+At sample $k$ (time $t_k = kh$), with measurement $z_k$:
+\begin{align*}
+  e_k &= r - z_k, \\
+  \dot z_k &\approx \frac{z_k - z_{k-1}}{h} \quad (\dot z_0 = 0),\\
+  u_k &= \Kp\,e_k + \Ki\,S_k - \Kd\,\dot z_k, \\
+  T_k &= \min\!\big(\max(u_k, 0), \Tmax\big), \\
+  S_{k+1} &= S_k + h\,e_k \quad (S_0 = 0;\ \text{frozen while saturated if anti-windup is on}).
+\end{align*}
+The thrust $T_k$ is held constant while the plant \eqref{eq:plant} is advanced from $t_k$ to $t_{k+1}$
+with one RK4 step.
+\end{theorem}
+
+\noindent As $h \to 0$ the discrete controller approaches the continuous one; Section~\ref{sec:verify}
+shows that the altitude difference shrinks in proportion to $h$ and is about \SI{1}{\centi\metre} at
+\SI{500}{\hertz}.
+
+%% =====================================================================
+\chapter{Closed-Loop Equations: P, PD, PI and PID Control of a Drone}\label{ch:closed}
+
+\begin{objectives}[In this chapter]
+Substitute each controller into the drone's altitude equation $m\ddot z = T - mg - c\dot z$; read off
+the stiffness, damping and steady state; prove that P and PD control leave a gravity offset and that
+integral action removes it; and derive the stability condition of the PID loop.
+\end{objectives}
+
+\noindent Throughout this chapter the actuator is \textbf{ideal} (no thrust limits) so that the
+closed-loop equations are linear and can be solved exactly; Section~\ref{sec:windup} adds the limits
+back. The set-point is a constant $r$ and the drone starts at rest on the ground, $z(0) = \dot z(0) = 0$.
+
+\section{P Control: a Spring with a Gravity Offset}\label{sec:pcontrol}
+
+With $T = \Kp(r - z)$, the plant \eqref{eq:plant} becomes
+\begin{equation}\label{eq:pcl}
+  m\ddot z + c\,\dot z + \Kp\,z = \Kp r - mg .
+\end{equation}
+This is a mass--spring--damper with spring constant $\Kp$, damping $c$ and a constant forcing. Its
+steady state (set $\ddot z = \dot z = 0$) is
+\begin{equation}\label{eq:pss}
+  \zinf = r - \frac{mg}{\Kp}, \qquad \ess = r - \zinf = \frac{mg}{\Kp}.
+\end{equation}
+
+\begin{theorem}{Steady-state error of P control under gravity}{pess}
+A P-controlled drone hovers \emph{below} its target by $\ess = mg/\Kp$. The spring must be
+stretched by $\ess$ for the proportional thrust $\Kp\ess$ to equal the weight $mg$. The error can be
+reduced by increasing $\Kp$ but never removed. For the example drone with $\Kp = \SI{6}{\newton\per\metre}$:
+$\ess = 14.715/6 = \SI{2.4525}{\metre}$, so it hovers at \SI{7.55}{\metre} instead of \SI{10}{\metre}.
+\end{theorem}
+
+\noindent The natural frequency and damping ratio of \eqref{eq:pcl} are
+$\omega_n = \sqrt{\Kp/m} = \SI{2}{\radian\per\second}$ and $\zeta = c/(2\sqrt{m\Kp}) = 0.5/6 = 0.083$.
+The only damping is the drone's own small drag, so the P-controlled drone \emph{bounces}: it overshoots
+by 77\,\% and needs about \SI{23}{\second} to settle (Figure~\ref{fig:compare}).
+
+\section{PD Control: Adding a Shock Absorber}\label{sec:pdcontrol}
+
+With $T = \Kp(r - z) - \Kd\dot z$:
+\begin{equation}\label{eq:pdcl}
+  m\ddot z + (c + \Kd)\,\dot z + \Kp\,z = \Kp r - mg .
+\end{equation}
+The derivative gain adds directly to the drag: the drone now behaves as if it were moving through a
+fluid much thicker than air. The steady state is unchanged, $\zinf = r - mg/\Kp$, because the D term is
+zero when the drone is at rest.
+
+\begin{theorem}{PD control as a mass--spring--damper}{pdmsd}
+The PD-controlled drone is a second-order system with
+\begin{equation}\label{eq:wnzeta}
+  \omega_n = \sqrt{\frac{\Kp}{m}}, \qquad
+  \zeta = \frac{c + \Kd}{2\sqrt{m\Kp}}, \qquad
+  \zinf = r - \frac{mg}{\Kp}.
+\end{equation}
+$\Kp$ sets the stiffness (and $\omega_n$), $\Kd$ sets the damping (and $\zeta$). For the baseline
+$\Kp = 6$, $\Kd = 3.7$: $\omega_n = \SI{2}{\radian\per\second}$ and $\zeta = 4.2/6 = 0.70$.
+\end{theorem}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=1]
+  % ceiling at target
+  \fill[pattern=north east lines,pattern color=dmGrey] (-2.6,4.1) rectangle (2.6,4.35);
+  \draw[thick] (-2.6,4.1) -- (2.6,4.1);
+  \node[right,font=\sffamily\scriptsize,dmNavy] at (2.7,4.15) {set-point $r$};
+  % spring
+  \draw[thick,dmRed,decorate,decoration={zigzag,segment length=5pt,amplitude=5pt}] (-1,4.1) -- (-1,2.1);
+  \node[left,font=\sffamily\small,dmRed] at (-1.3,3.1) {$\Kp$};
+  % damper
+  \draw[thick,dmOrange] (1,4.1) -- (1,3.45);
+  \draw[thick,dmOrange] (0.7,3.45) -- (0.7,2.75) -- (1.3,2.75) -- (1.3,3.45);
+  \draw[thick,dmOrange] (0.78,3.05) -- (1.22,3.05);
+  \draw[thick,dmOrange] (1,3.05) -- (1,2.1);
+  \node[right,font=\sffamily\small,dmOrange] at (1.35,3.1) {$c + \Kd$};
+  % mass
+  \draw[thick,fill=dmSky,draw=dmNavy] (-1.6,1.3) rectangle (1.6,2.1);
+  \node[font=\sffamily\small,dmNavy] at (0,1.7) {drone, mass $m$};
+  \draw[force,dmNavy] (0,1.3) -- (0,0.4) node[below,font=\small]{$mg$};
+  \draw[force,dmPurple] (2.1,0.9) -- (2.1,1.9) node[right,font=\small]{$\Ki\!\int e\,\dd\tau$};
+  \draw[<->,thick,dmGrey] (-2.3,4.1) -- (-2.3,2.1) node[midway,left,font=\small]{$e$};
+  % equation box
+  \node[draw=dmNavy,fill=white,rounded corners,align=left,font=\small,anchor=west] at (4.2,2.4)
+   {$m\ddot z + \underbrace{(c + \Kd)}_{\text{damping}}\dot z + \underbrace{\Kp}_{\text{stiffness}}z
+     = \Kp r - mg + \Ki\!\displaystyle\int_0^t\! e\,\dd\tau$\\[10pt]
+     P only: spring stretched by $e_{ss} = mg/\Kp$\\
+     PD: same offset, but no bouncing\\
+     PI / PID: the integral force grows until $e = 0$};
+\end{tikzpicture}
+\caption{Mechanical analogy of the PID-controlled drone: the proportional gain is a spring attached to
+the set-point, the derivative gain is a damper in parallel with the drag, and the integral term is an
+extra force that keeps growing until the spring no longer needs to be stretched.}
+\label{fig:msd}
+\end{figure}
+
+\begin{example}{Choosing $\Kd$ for a given damping ratio}{pdzeta}
+For $\Kp = \SI{6}{\newton\per\metre}$, which $\Kd$ gives $\zeta = 0.7$, and which gives critical damping?
+
+\step{Solve for $\Kd$.} $\Kd = 2\zeta\sqrt{m\Kp} - c = 2\zeta\sqrt{9} - 0.5 = 6\zeta - 0.5$.
+\answer{$\zeta = 0.7$: $\Kd = \SI{3.7}{\newton\second\per\metre}$ (the baseline). $\zeta = 1$:
+$\Kd = \SI{5.5}{\newton\second\per\metre}$.}
+\end{example}
+
+\section{PI Control: Removing the Offset, Losing the Damping}\label{sec:picontrol}
+
+With $T = \Kp e + \Ki\int_0^t e\,\dd\tau$ and $e = r - z$, the plant becomes an
+\emph{integro-differential} equation:
+\[
+  m\ddot z + c\dot z + \Kp z = \Kp r - mg + \Ki\int_0^t (r - z)\,\dd\tau .
+\]
+Differentiating once with respect to time removes the integral (and the constant $-mg$!) and gives a
+\textbf{third-order} ODE:
+\begin{equation}\label{eq:picl}
+  m\dddot z + c\,\ddot z + \Kp\,\dot z + \Ki\,z = \Ki r .
+\end{equation}
+Its steady state is $\zinf = r$: the gravity term has disappeared. The characteristic equation is
+$ms^3 + cs^2 + \Kp s + \Ki = 0$, and (Section~\ref{sec:routh}) the loop is stable only if
+$c\Kp > m\Ki$, i.e.\ $\Ki < c\Kp/m = 0.5 \times 6/1.5 = \SI{2}{\newton\per(\metre\second)}$. The
+baseline $\Ki = 1.5$ is inside this limit but close to it: the PI-controlled drone reaches the target
+on average but oscillates around it for more than a minute (poles $-0.041 \pm 1.994j$).
+
+\begin{warning}[PI without D is a poor drone controller]
+The integral term adds phase lag (it reacts late), and the drone has almost no natural damping. Adding
+integral action to an already lightly damped loop pushes it towards instability. Drone altitude and
+attitude loops therefore always use a D term (or an inner velocity loop that provides damping).
+\end{warning}
+
+\section{PID Control: Stiffness, Damping and Zero Offset}\label{sec:pidcontrol}
+
+With the full law \eqref{eq:pidm}, the same differentiation gives
+\begin{equation}\label{eq:pidcl}
+  m\dddot z + (c + \Kd)\,\ddot z + \Kp\,\dot z + \Ki\,z = \Ki r,
+\end{equation}
+or, as a first-order system with the integral $I = \int_0^t e\,\dd\tau$ as a third state,
+\begin{equation}\label{eq:pidstate}
+  \diff{}{t}\begin{bmatrix} z\\ v\\ I\end{bmatrix} =
+  \begin{bmatrix} v\\[2pt] \dfrac{\Kp(r - z) + \Ki I - \Kd v - mg - cv}{m}\\[8pt] r - z\end{bmatrix},
+  \qquad \begin{bmatrix} z\\ v\\ I\end{bmatrix}_{t=0} = \vb 0 .
+\end{equation}
+
+\begin{theorem}{Integral action removes the gravity offset}{iess}
+If the PID-controlled loop \eqref{eq:pidstate} is stable, then in steady state
+\[
+  \zinf = r, \qquad \ess = 0, \qquad \Ki I_\infty = mg \quad\Longrightarrow\quad I_\infty = \frac{mg}{\Ki}.
+\]
+\emph{Proof.} At a steady state all derivatives vanish. The third row gives $\dot I = r - z = 0$, so
+$\zinf = r$. The first row gives $v = 0$. The second row then reads $0 = \Kp\cdot 0 + \Ki I_\infty - 0 -
+mg - 0$, so the integral term supplies exactly the weight. The same argument shows that a constant
+disturbance $d$ (a steady downdraft, a payload) is also rejected completely: $\Ki I_\infty = mg - d$.
+\hfill$\square$
+\end{theorem}
+
+\noindent For the baseline gains the closed-loop poles (roots of $1.5s^3 + 4.2s^2 + 6s + 1.5$) are
+$-1.245 \pm 1.296j$ and $-0.310$. The complex pair is close to the PD pair $-1.4 \pm 1.428j$, so the
+fast part of the response looks like the PD response; the slow real pole at $-0.310$ is the
+\emph{integral mode}, the gradual removal of the offset.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_compare_controllers.pdf}
+\caption{Step responses of the example quadcopter climbing from the ground to a \SI{10}{\metre}
+target with the four controllers (ideal actuator). P bounces and settles \SI{2.45}{\metre} low; PD
+is well damped but has the same offset; PI reaches \SI{10}{\metre} on average but oscillates for
+minutes; PID is fast, well damped and has zero steady-state error.}
+\label{fig:compare}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_pid_terms.pdf}
+\caption{The three terms of the PID thrust during the climb. The P term starts at $\Kp r = \SI{60}{\newton}$
+and decays with the error; the D term brakes the climb (negative while the drone rises); the I term rises
+slowly and settles at the weight $mg = \SI{14.715}{\newton}$, as Theorem~\ref{thm:iess} predicts.}
+\label{fig:pidterms}
+\end{figure}
+
+\section{Control Effort}\label{sec:effort}
+
+The thrust needed to produce these responses is shown in Figure~\ref{fig:thrust}. All four
+controllers ask for $\Kp r = \SI{60}{\newton}$ at $t = 0$, about twice what the motors can deliver
+($\Tmax = \SI{29.43}{\newton}$); P and PI even ask for \emph{negative} thrust when the drone overshoots,
+which propellers cannot produce. The linear analysis of this chapter is therefore a mathematical
+idealisation of the first second of flight. Section~\ref{sec:windup} and Application~1 repeat the
+simulation with the real limits $0 \le T \le \Tmax$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\textwidth]{plot_compare_thrust.pdf}
+\caption{Commanded thrust (control effort) of the four controllers. All settle at the hover thrust
+$mg$ (P and PD with an error, PI and PID without). The lower panel magnifies the first three seconds:
+the initial demand of \SI{60}{\newton} exceeds the real limit of \SI{29.43}{\newton}.}
+\label{fig:thrust}
+\end{figure}
+
+\section{Summary of the Four Controllers}\label{sec:summary4}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\textwidth}{@{}l X l l@{}}
+\toprule
+Control & Closed-loop ODE & Order & Steady state\\
+\midrule
+P & $m\ddot z + c\dot z + \Kp z = \Kp r - mg$ & 2 & $\zinf = r - mg/\Kp$\\
+PD & $m\ddot z + (c + \Kd)\dot z + \Kp z = \Kp r - mg$ & 2 & $\zinf = r - mg/\Kp$\\
+PI & $m\dddot z + c\ddot z + \Kp\dot z + \Ki z = \Ki r$ & 3 & $\zinf = r$ if $\Ki < c\Kp/m$\\
+PID & $m\dddot z + (c + \Kd)\ddot z + \Kp\dot z + \Ki z = \Ki r$ & 3 & $\zinf = r$ if $\Ki < (c + \Kd)\Kp/m$\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+%% =====================================================================
+\chapter{Time-Domain Performance Metrics}\label{ch:metrics}
+
+\begin{objectives}[In this chapter]
+The five numbers used to judge a step response: rise time, peak time, percent overshoot, settling time
+and steady-state error; their exact formulas for the second-order (PD) loop; and how to measure them
+from simulated data.
+\end{objectives}
+
+\section{Definitions}\label{sec:metricdefs}
+
+\begin{definition}{Step-response metrics}{metrics}
+For a response $y(t)$ that starts at $y_0$ and settles at the final value $y_\infty$ after a step in the
+set-point $r$:
+\begin{itemize}
+  \item \textbf{Rise time} $t_r$: the time to go from 10\,\% to 90\,\% of the change $y_\infty - y_0$.
+  \item \textbf{Peak time} $t_p$: the time of the first (largest) maximum $y_{\max}$.
+  \item \textbf{Percent overshoot}: $\OS = 100\,\dfrac{y_{\max} - y_\infty}{y_\infty - y_0}$.
+  \item \textbf{Settling time} $t_s$: the time after which $y$ stays within $\pm2\,\%$ of the change
+        around $y_\infty$ (some texts use $\pm5\,\%$).
+  \item \textbf{Steady-state error}: $\ess = r - y_\infty$.
+\end{itemize}
+\end{definition}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{ill_step_metrics.png}
+\caption{Explanatory illustration (c): the metrics on the step response of a PD-controlled drone with
+$\Kp = 6$, $\Kd = 2$ ($\zeta = 0.417$). The rise time is \SI{0.74}{\second}, the peak occurs at
+\SI{1.73}{\second} with 23.7\,\% overshoot, the response enters the $\pm2\,\%$ band for good at
+\SI{4.20}{\second}, and it settles \SI{2.45}{\metre} below the \SI{10}{\metre} target. \emph{Drawn
+programmatically with Python/Matplotlib from the closed-loop ODE}}
+\label{fig:ill-metrics}
+\end{figure}
+
+\noindent Note that overshoot and settling are measured relative to the \emph{final value}, while the
+steady-state error is measured relative to the \emph{target}. A P or PD controlled drone can have
+small overshoot and a large steady-state error at the same time.
+
+\section{Formulas for the Second-Order (PD) Loop}\label{sec:formulas}
+
+Because the PD closed loop \eqref{eq:pdcl} is exactly the standard second-order system with no zeros,
+the classical formulas apply exactly (or, for $t_s$ and $t_r$, as standard approximations):
+
+\begin{theorem}{Second-order step-response formulas ($0 < \zeta < 1$)}{soform}
+\begin{align}
+  t_p &= \frac{\pi}{\omega_d} = \frac{\pi}{\omega_n\sqrt{1-\zeta^2}}, &
+  \OS &= 100\,\exp\!\left(\frac{-\zeta\pi}{\sqrt{1-\zeta^2}}\right),\label{eq:tpos}\\
+  t_s &\approx \frac{4}{\zeta\omega_n}\ (2\,\%), &
+  t_r &\approx \frac{1 - 0.4167\zeta + 2.917\zeta^2}{\omega_n}\ (10\text{--}90\,\%).\label{eq:tstr}
+\end{align}
+The overshoot depends \emph{only} on $\zeta$; the times scale with $1/\omega_n$. The rise-time fit is
+the one given by Nise and is accurate for $0.3 \le \zeta \le 0.8$.
+\end{theorem}
+
+\noindent \textbf{Derivation of $t_p$ and $\OS$.} Differentiating \eqref{eq:step2} gives
+$\dot y = y_\infty\frac{\omega_n}{\sqrt{1-\zeta^2}}\e^{-\zeta\omega_n t}\sin\omega_d t$, which is first
+zero (after $t = 0$) at $\omega_d t = \pi$. Substituting $t_p = \pi/\omega_d$ into \eqref{eq:step2},
+$\sin(\pi + \phi) = -\sin\phi = -\sqrt{1-\zeta^2}$, so $y(t_p) = y_\infty(1 + \e^{-\zeta\omega_n t_p})$
+and the overshoot fraction is $\e^{-\zeta\pi/\sqrt{1-\zeta^2}}$. The settling estimate follows from
+requiring the envelope $\e^{-\zeta\omega_n t}/\sqrt{1-\zeta^2}$ to fall below 0.02, which for moderate
+$\zeta$ gives $\zeta\omega_n t_s \approx \ln 50 \approx 4$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_metrics_vs_zeta.pdf}
+\caption{Left: percent overshoot as a function of $\zeta$ alone. Right: for $\Kp = 6$ the damping ratio
+grows linearly with $\Kd$; $\Kd = 3.7$ gives $\zeta = 0.70$ and $\Kd = 5.5$ gives critical damping.}
+\label{fig:osz}
+\end{figure}
+
+\section{The Metrics of the Four Controllers}\label{sec:metrictable}
+
+Table~\ref{tab:metrics} lists the metrics of the four responses of Figure~\ref{fig:compare}, measured
+from the \SI{500}{\hertz} discrete simulation, and, where they apply, the predictions of
+\eqref{eq:tpos}--\eqref{eq:tstr}.
+
+\begin{table}[H]
+\centering
+\caption{Performance metrics of the four controllers (ideal actuator, climb from 0 to \SI{10}{\metre}).
+Simulation at \SI{500}{\hertz}; formula values in brackets.}\label{tab:metrics}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}l c c c c c c@{}}
+\toprule
+Controller & $\zeta$ & $t_r$ [s] & $t_p$ [s] & \OS & $t_s$ (2\,\%) [s] & $\ess$ [m]\\
+\midrule
+P ($\Kp = 6$) & 0.083 & 0.544 & 1.576 [1.576] & 77.1 [76.9] & 23.7 [24.0] & 2.4525\\
+PD ($\Kp = 6$, $\Kd = 3.7$) & 0.700 & 1.062 [1.069] & 2.196 [2.200] & 4.57 [4.60] & 2.98 [2.86] & 2.4525\\
+PI ($\Kp = 6$, $\Ki = 1.5$) & --- & 0.618 & 4.754 & 56.1 & $> 60$ & 0\\
+PID (baseline) & --- & 1.300 & 2.522 & 0.63 & 4.92 & 0\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent The second-order formulas agree with the simulation to within the small effect of sampling
+(the \SI{500}{\hertz} controller sees the climb rate half a sample late). For the PI and PID loops,
+which are third order with a zero, there is no simple formula; the metrics are read from the simulated
+response, which is exactly what Section~\ref{sec:metriccode} does in code.
+
+\section{Measuring the Metrics from Data}\label{sec:metriccode}
+
+Given arrays \texttt{t} and \texttt{y} from a simulation, the metrics follow from their definitions:
+\begin{lstlisting}
+def step_metrics(t, y, r, y_final=None, band=0.02):
+    yf = y[-1] if y_final is None else y_final           # final value
+    span = yf - y[0]                                      # size of the change
+    t10 = t[np.argmax(y >= y[0] + 0.1*span)]              # first time above 10 %
+    t90 = t[np.argmax(y >= y[0] + 0.9*span)]              # first time above 90 %
+    ip  = np.argmax(y)                                    # index of the peak
+    OS  = max(0.0, 100*(y[ip] - yf)/span)                 # percent overshoot
+    out = np.where(np.abs(y - yf) > band*abs(span))[0]    # samples outside the band
+    ts  = t[out[-1] + 1] if len(out) else 0.0             # last exit from the band
+    return dict(tr=t90 - t10, tp=t[ip], OS=OS, ts=ts, ess=r - yf)
+\end{lstlisting}
+Two practical points: the final value should be the true steady state (for P and PD control use
+$r - mg/\Kp$ rather than the last sample if the run is short), and the run must be long enough for the
+response to settle; otherwise $t_s$ is reported as ``not settled''.
+
+\begin{note}[What a ``good'' altitude response looks like]
+Typical design targets for a hover altitude loop are a rise time of 1--2\,s, an overshoot below
+10\,\% (a drone that overshoots a landing pad or a ceiling is dangerous), a settling time of a few
+seconds and zero steady-state error. The baseline PID meets all four.
+\end{note}
+
+%% =====================================================================
+\chapter{Effect of the Gains on Stability, and Tuning}\label{ch:stability}
+
+\begin{objectives}[In this chapter]
+Parameter sweeps of $\Kp$, $\Kd$ and $\Ki$; the Routh--Hurwitz stability test for the PID loop;
+what instability looks like; the intuitive tuning table; the Ziegler--Nichols ultimate-cycle method;
+and three practical issues: actuator saturation with integral windup, derivative noise, and the
+sample rate.
+\end{objectives}
+
+\section{Effect of the Proportional Gain $\Kp$}\label{sec:sweepkp}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_sweep_kp.pdf}
+\caption{Sweeping $\Kp$ with $\Ki = 1.5$ and $\Kd = 3.7$ fixed. Left: altitude; right: thrust. A small
+$\Kp$ is soft and slow, and lets the integral term dominate (overshoot 37\,\% at $\Kp = 2$). A large $\Kp$
+is fast but, because $\zeta = (c + \Kd)/(2\sqrt{m\Kp})$ falls as $\Kp$ grows, it oscillates
+(15\,\% at $\Kp = 16$) and demands a huge initial thrust ($\Kp r = \SI{160}{\newton}$).}
+\label{fig:sweepkp}
+\end{figure}
+
+\noindent Increasing $\Kp$ stiffens the spring: $\omega_n = \sqrt{\Kp/m}$ rises and the response gets
+faster (rise time \SI{2.08}{\second} at $\Kp = 2$, \SI{0.50}{\second} at $\Kp = 16$). With $\Kd$ fixed,
+however, $\zeta$ falls like $1/\sqrt{\Kp}$, so a stiffer loop rings more. In a P or PD loop a larger
+$\Kp$ also shrinks the steady-state error $mg/\Kp$. The price is control effort: the initial demand
+$\Kp r$ grows in proportion.
+
+\section{Effect of the Derivative Gain $\Kd$}\label{sec:sweepkd}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_sweep_kd.pdf}
+\caption{Sweeping $\Kd$ with $\Kp = 6$ and $\Ki = 1.5$. Too little damping ($\Kd = 0.5$) gives 41\,\%
+overshoot and long ringing; $\Kd = 3.7$ ($\zeta \approx 0.7$) is close to optimal; very large $\Kd$ makes the
+climb sluggish, and the slow climb lets the integral term grow so much that the drone overshoots late
+(13\,\% at $\Kd = 12$).}
+\label{fig:sweepkd}
+\end{figure}
+
+\noindent $\Kd$ is the main damping knob: overshoot falls from 41\,\% to 0.6\,\% as $\Kd$ goes from
+0.5 to 3.7. Beyond critical damping ($\Kd = 5.5$) more $\Kd$ is counter-productive: the drone climbs
+slowly, the error stays positive for longer, the integral accumulates more than it needs, and the
+excess must be paid back as a slow, late overshoot (Table~\ref{tab:sweeps}). This interaction between
+D and I is a good example of why tuning is not just ``more is better''.
+
+\section{Effect of the Integral Gain $\Ki$}\label{sec:sweepki}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_sweep_ki.pdf}
+\caption{Sweeping $\Ki$ with $\Kp = 6$ and $\Kd = 3.7$. $\Ki = 0$ is the PD loop with its
+\SI{2.45}{\metre} offset; $\Ki = 0.5$ removes the offset only slowly (settling \SI{26.5}{\second}); $\Ki = 1.5$
+is the baseline; $\Ki = 3$ and $\Ki = 6$ remove the offset faster but overshoot by 17\,\% and 42\,\%.}
+\label{fig:sweepki}
+\end{figure}
+
+\noindent The integral gain sets how fast the gravity offset is removed. The slow closed-loop pole
+(the integral mode) moves from $0$ (at $\Ki = 0$) to the left as $\Ki$ grows, so the offset disappears
+sooner; but the integral term also adds lag, the complex poles move towards the imaginary axis, and
+overshoot grows. Section~\ref{sec:routh} shows that beyond $\Ki = 16.8$ the loop becomes unstable.
+
+\begin{table}[H]
+\centering
+\caption{Metrics from the parameter sweeps (one gain varied, the others at the baseline $\Kp = 6$,
+$\Ki = 1.5$, $\Kd = 3.7$; ideal actuator; \SI{500}{\hertz} simulation).}\label{tab:sweeps}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}l c c c c c@{}}
+\toprule
+Gain varied & $t_r$ [s] & $t_p$ [s] & \OS & $t_s$ [s] & $\ess$ [m]\\
+\midrule
+$\Kp = 2$ & 2.076 & 5.182 & 37.4 & 20.77 & 0\\
+$\Kp = 4$ & 1.776 & 3.980 & 8.32 & 6.82 & 0\\
+$\Kp = 6$ (baseline) & 1.300 & 2.522 & 0.63 & 4.92 & 0\\
+$\Kp = 10$ & 0.766 & 1.496 & 5.28 & 9.76 & 0\\
+$\Kp = 16$ & 0.500 & 1.074 & 15.4 & 13.19 & 0\\
+\midrule
+$\Kd = 0.5$ & 0.670 & 1.638 & 40.9 & 16.53 & 0\\
+$\Kd = 1.5$ & 0.800 & 1.740 & 20.1 & 7.94 & 0\\
+$\Kd = 7$ & 2.248 & 5.514 & 6.01 & 9.91 & 0\\
+$\Kd = 12$ & 3.132 & 7.446 & 13.4 & 14.17 & 0\\
+\midrule
+$\Ki = 0$ (PD) & 1.062 & 2.196 & 4.57 & 2.98 & 2.4525\\
+$\Ki = 0.5$ & 8.070$^\ast$ & --- & 0 & 26.52 & 0\\
+$\Ki = 3$ & 1.018 & 2.350 & 17.4 & 4.23 & 0\\
+$\Ki = 6$ & 0.798 & 2.074 & 41.8 & 7.43 & 0\\
+\bottomrule
+\end{tabular}
+
+\smallskip
+{\footnotesize $^\ast$ With $\Ki = 0.5$ the drone rises quickly to about \SI{8}{\metre} and then creeps up
+to \SI{10}{\metre}; the 90\,\% level (\SI{9}{\metre}) is reached only during the creep.}
+\end{table}
+
+\section{Stability and the Routh--Hurwitz Condition}\label{sec:routh}
+
+\begin{definition}{Stability of a linear closed loop}{stab}
+A linear closed loop is \textbf{(asymptotically) stable} if every solution of its homogeneous ODE decays
+to zero, i.e.\ if every root of the characteristic polynomial has a \emph{negative real part}. If a root
+has a positive real part the loop is \textbf{unstable} (the response grows without bound); if the
+roots with the largest real part lie exactly on the imaginary axis the loop is \textbf{marginally
+stable} (a sustained oscillation).
+\end{definition}
+
+\noindent For a quadratic $a_2s^2 + a_1s + a_0$ with $a_2 > 0$ all roots are in the left half-plane if
+and only if $a_1 > 0$ and $a_0 > 0$. So P and PD control of the drone are stable for every
+$\Kp > 0$ (with $c + \Kd > 0$). For a cubic the Routh--Hurwitz test gives one extra condition.
+
+\begin{theorem}{Routh--Hurwitz condition for a cubic}{rh3}
+The roots of $a_3s^3 + a_2s^2 + a_1s + a_0$ with $a_3 > 0$ all have negative real parts if and only if
+\[
+  a_2 > 0,\qquad a_1 > 0,\qquad a_0 > 0,\qquad a_2a_1 > a_3a_0 .
+\]
+For the PID altitude loop \eqref{eq:pidcl}, $a_3 = m$, $a_2 = c + \Kd$, $a_1 = \Kp$, $a_0 = \Ki$, so
+\begin{equation}\label{eq:rhpid}
+  \boxed{\;\Ki < \Ki^{\mathrm{crit}} = \frac{(c + \Kd)\,\Kp}{m}\;}
+\end{equation}
+For PI control ($\Kd = 0$) the limit is $c\Kp/m$.
+\end{theorem}
+
+\noindent \textbf{Where the condition comes from.} The Routh array of $a_3s^3 + a_2s^2 + a_1s + a_0$ is
+\begin{center}
+\begin{tabular}{c|cc}
+$s^3$ & $a_3$ & $a_1$\\
+$s^2$ & $a_2$ & $a_0$\\
+$s^1$ & $\dfrac{a_2a_1 - a_3a_0}{a_2}$ & 0\\[6pt]
+$s^0$ & $a_0$ & \\
+\end{tabular}
+\end{center}
+and all roots are in the left half-plane exactly when the first column has no sign change. At the
+boundary $a_2a_1 = a_3a_0$ the polynomial factors as $(a_3s + a_2)(s^2 + a_1/a_3)$, so two roots sit on
+the imaginary axis at $\pm j\sqrt{a_1/a_3} = \pm j\sqrt{\Kp/m}$ and the third at $-a_2/a_3$.
+
+\begin{keypoint}[Stability limits of the example altitude loop]
+With $\Kp = 6$, $\Kd = 3.7$, $c = 0.5$, $m = 1.5$: $\Ki^{\mathrm{crit}} = 4.2 \times 6/1.5 = 16.8$.
+At $\Ki = 16.8$ the poles are $-2.8$ and $\pm 2j$: a sustained oscillation of \SI{2}{\radian\per\second}
+(period $\pi$ seconds). For PI control ($\Kd = 0$) the limit is only $0.5 \times 6/1.5 = 2$: the drone's
+own drag is nearly the only damping. Adding $\Kd$ raises the limit eightfold.
+\end{keypoint}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_stability_map.pdf}
+\caption{Left: the stable region of the PID altitude loop in the $(\Kd, \Ki)$ plane for $\Kp = 6$,
+bounded by the line $\Ki = (c + \Kd)\Kp/m$. Right: the closed-loop poles as $\Ki$ increases from 0 to 25
+($\Kp = 6$, $\Kd = 3.7$); the complex pair crosses the imaginary axis at $\Ki = 16.8$.}
+\label{fig:stabmap}
+\end{figure}
+
+\section{What Instability Looks Like}\label{sec:unstable}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_unstable.pdf}
+\caption{Unstable responses from poorly tuned gains. Left: increasing $\Ki$ through the Routh limit
+16.8 turns a lightly damped response ($\Ki = 12$) into a sustained oscillation ($\Ki = 16.8$) and then a
+growing one ($\Ki = 20$, poles $0.083 \pm 2.118j$). Right: with a motor lag of \SI{0.1}{\second},
+P-only control becomes unstable when $\Kp$ exceeds the ultimate gain $K_u = 5.17$.
+These runs use the ideal linear model; a real drone would hit the ground or the thrust limit.}
+\label{fig:unstable}
+\end{figure}
+
+\noindent Instability in a drone is not an abstract notion: a growing altitude oscillation ends with
+the drone striking the ground, and a growing attitude oscillation (the familiar high-pitched
+``wobble'' of a badly tuned quadcopter) ends with a flip. Three mechanisms appear in this practical:
+\begin{enumerate}
+  \item \textbf{Too much integral gain} for the available damping (Routh limit \eqref{eq:rhpid}).
+  \item \textbf{Too much proportional gain} when there is a delay or lag in the loop (motor spin-up,
+        sensor filtering, sample delay). The ideal model \eqref{eq:pcl} is stable for any $\Kp$; a real
+        drone is not (Section~\ref{sec:zn}).
+  \item \textbf{Wrong sign} of the feedback (a reversed sensor or motor mapping), which turns a restoring
+        force into a repelling one: $m\ddot z + c\dot z - \Kp z = \dots$ has a positive real root for every
+        $\Kp > 0$.
+\end{enumerate}
+
+\section{Manual (Intuitive) Tuning}\label{sec:tuning}
+
+The sweeps of Sections~\ref{sec:sweepkp}--\ref{sec:sweepki} can be condensed into the classic tuning
+table. ``Increase'' means the effect of raising one gain with the other two fixed; the entries are
+tendencies, not laws, as the $\Kd$ sweep showed.
+
+\begin{table}[H]
+\centering
+\caption{Effect of increasing each gain independently (typical behaviour).}\label{tab:tuning}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{@{}l X X X X X@{}}
+\toprule
+Increase & Rise time & Overshoot & Settling time & Steady-state error & Stability\\
+\midrule
+$\Kp$ & decreases & increases & small change & decreases (P/PD); 0 with I & degrades if lag present\\
+$\Ki$ & decreases & increases & increases & eliminated & degrades\\
+$\Kd$ & small change (slower if large) & decreases & decreases (if not too large) & no effect & improves (if noise is small)\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{note}[A practical hand-tuning recipe for a drone altitude loop]
+\begin{enumerate}
+  \item Set $\Ki = \Kd = 0$. Raise $\Kp$ until the response is fast but starts to bounce.
+  \item Raise $\Kd$ until the bouncing stops ($\zeta \approx 0.7$; overshoot below about 5\,\%). Using
+        \eqref{eq:wnzeta}, $\Kd \approx 1.4\sqrt{m\Kp} - c$.
+  \item The drone now hovers below the target by $mg/\Kp$. Raise $\Ki$ from zero until the offset is
+        removed within a few seconds, keeping well below the Routh limit (a factor of 5--10 margin is
+        common because the real loop has extra lag).
+  \item Test with disturbances (a push, a payload) and with the real thrust limits; reduce $\Ki$ or add
+        anti-windup if the drone overshoots after large climbs.
+\end{enumerate}
+\end{note}
+
+\section{Ziegler--Nichols Ultimate-Cycle Tuning}\label{sec:zn}
+
+In 1942 J.~G. Ziegler and N.~B. Nichols published two empirical tuning rules that are still taught and
+used as a starting point. The \textbf{ultimate-cycle} (closed-loop) method is:
+\begin{enumerate}
+  \item Use P-only control and raise $\Kp$ until the output oscillates with constant amplitude. This is
+        the \textbf{ultimate gain} $K_u$; the oscillation period is the \textbf{ultimate period} $P_u$.
+  \item Read the gains from Table~\ref{tab:zn}.
+\end{enumerate}
+
+\begin{table}[H]
+\centering
+\caption{Ziegler--Nichols ultimate-cycle rules (standard form, $\Ki = \Kp/T_i$, $\Kd = \Kp T_d$).}\label{tab:zn}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}l c c c@{}}
+\toprule
+Controller & $\Kp$ & $T_i$ & $T_d$\\
+\midrule
+P & $0.5K_u$ & --- & ---\\
+PI & $0.45K_u$ & $P_u/1.2$ & ---\\
+PID & $0.6K_u$ & $P_u/2$ & $P_u/8$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent The method needs a loop that \emph{can} oscillate under P control. Our ideal second-order
+model never does (it is stable for every $\Kp$), but a real drone has a \textbf{motor lag}: the thrust
+follows the command with a time constant $\tau_m$ of a few hundredths to a tenth of a second,
+$\tau_m\dot T = u - T$. With this lag the P-controlled altitude loop is third order:
+\[
+  \tau_m m\,s^3 + (m + c\tau_m)\,s^2 + c\,s + \Kp = 0 .
+\]
+Applying Theorem~\ref{thm:rh3}: it is stable while $(m + c\tau_m)c > \tau_m m\Kp$, so
+\begin{equation}\label{eq:ku}
+  K_u = \frac{c\,(m + c\tau_m)}{\tau_m m}, \qquad \omega_u = \sqrt{\frac{c}{\tau_m m}}, \qquad P_u = \frac{2\pi}{\omega_u}.
+\end{equation}
+For $\tau_m = \SI{0.1}{\second}$: $K_u = 0.5 \times 1.55/0.15 = \SI{5.167}{\newton\per\metre}$,
+$\omega_u = \SI{1.826}{\radian\per\second}$, $P_u = \SI{3.441}{\second}$, and the Z--N PID gains are
+$\Kp = 3.10$, $\Ki = \Kp/(P_u/2) = 1.80$ and $\Kd = \Kp P_u/8 = 1.33$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_ziegler_nichols.pdf}
+\caption{Ziegler--Nichols tuning of the altitude loop with a \SI{0.1}{\second} motor lag. Left: P-only
+control at $K_u = 5.17$ oscillates with constant amplitude and period $P_u = \SI{3.44}{\second}$.
+Right: the Z--N PID gains give 43\,\% overshoot and a \SI{19}{\second} settling time; refining by hand
+(more $\Kp$ and much more $\Kd$, Section~\ref{sec:tuning}) gives the baseline response with 1.7\,\%
+overshoot and a \SI{4.5}{\second} settling time.}
+\label{fig:zn}
+\end{figure}
+
+\noindent The result is typical: Ziegler--Nichols aims for a quarter-amplitude decay, which is far
+more oscillatory than a drone can tolerate. Treat it as a safe first guess that identifies the right
+order of magnitude of the gains, then refine by hand.
+
+\section{Actuator Saturation and Integral Windup}\label{sec:windup}
+
+\begin{definition}{Saturation and integral windup}{windup}
+An actuator \textbf{saturates} when the controller asks for more than it can deliver; for a drone,
+$0 \le T \le \Tmax$. While saturated, the loop is effectively \emph{open}: the thrust no longer depends on
+the error. If the integral keeps accumulating the (large) error during this time, it grows far beyond
+the value it will need in steady state. When the drone finally approaches the target, the
+oversized integral keeps the thrust high and the drone \textbf{overshoots}, sometimes badly. This is
+\textbf{integral windup}.
+\end{definition}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_windup.pdf}
+\caption{Saturation and windup with the baseline gains. For a \SI{10}{\metre} climb (left) the thrust
+saturates for about \SI{0.8}{\second} and the overshoot rises from 0.6\,\% (ideal actuator) to 6.1\,\%.
+For a \SI{30}{\metre} climb (right) the integral winds up to 5.6 times its steady value and the drone
+overshoots to \SI{43}{\metre} (43\,\%). Clamping anti-windup (teal) reduces the overshoot to 0.2\,\%.}
+\label{fig:windup}
+\end{figure}
+
+\noindent The most common remedy, and the one used in this manual, is \textbf{conditional integration}
+(clamping): the integral is frozen whenever the actuator is saturated \emph{and} the error would drive
+it further into saturation. In code:
+\begin{lstlisting}
+u_unsat = Kp*e + Ki*S - Kd*zdot
+u = min(max(u_unsat, 0.0), Tmax)                    # actuator limits
+saturated = (u != u_unsat)
+pushing_further = np.sign(e) == np.sign(u_unsat - u)
+if not (antiwindup and saturated and pushing_further):
+    S += e*h                                        # integrate only when it helps
+\end{lstlisting}
+Other remedies are \emph{back-calculation} (bleeding the integral back towards the value that would
+just saturate the actuator), limiting the integral to a range, and \emph{feed-forward}: adding the
+estimated hover thrust $\hat m g$ to $u$, so that the integral only has to correct the
+\emph{difference} between $\hat m$ and the true mass.
+
+\begin{warning}[Anti-windup has a cost too]
+For the short \SI{10}{\metre} climb, clamping removes the 6\,\% overshoot but lengthens the settling time
+from \SI{4.1}{\second} to \SI{8.0}{\second}: the integral, frozen at zero during the saturated launch, must
+still build up the full $mg$ afterwards. For large climbs anti-windup is indispensable; for small ones
+it is a trade-off, which is why autopilots combine it with hover-thrust feed-forward.
+\end{warning}
+
+\section{Derivative Noise and Filtering}\label{sec:noise}
+
+The D term differentiates the measurement, and differentiation amplifies high-frequency noise
+(Section~\ref{sec:signals}). The standard remedy is to pass the D term through a first-order
+\textbf{low-pass filter} with time constant $\tau_f$:
+\[
+  \tau_f\,\dot u_D^{f} + u_D^{f} = u_D
+  \quad\Longrightarrow\quad
+  u_{D,k}^{f} = u_{D,k-1}^{f} + \frac{h}{\tau_f + h}\left(u_{D,k} - u_{D,k-1}^{f}\right).
+\]
+The filter passes slow changes (the real climb rate) and attenuates fluctuations faster than the cut-off
+frequency $f_c = 1/(2\pi\tau_f)$, about \SI{1.6}{\hertz} for $\tau_f = \SI{0.1}{\second}$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\textwidth]{plot_derivative_noise.pdf}
+\caption{Barometer noise ($\sigma = \SI{2}{\centi\metre}$) passed through the D term at \SI{500}{\hertz}. The
+raw derivative makes the commanded thrust jump between zero and full power (it is saturated 79\,\% of
+the time), which would overheat the motors and shake the airframe. Filtering the D term with
+$\tau_f = \SI{0.1}{\second}$ cuts the thrust fluctuation from \SI{13.6}{\newton} to \SI{0.84}{\newton}
+(standard deviation) with only a small change in the altitude response.}
+\label{fig:noise}
+\end{figure}
+
+\noindent In practice autopilots also compute the climb rate from the accelerometer-aided estimator
+rather than by differencing the barometer, which removes most of the noise at the source.
+
+\section{Sample Rate and Delay}\label{sec:samplerate}
+
+A discrete controller sees the drone only at the sample instants and holds its command in between. This
+adds an effective delay of about half a sample period. At \SI{500}{\hertz} (\SI{1}{\milli\second} of
+delay) the effect on a \SI{2}{\radian\per\second} altitude loop is negligible, which is why the discrete
+and continuous responses in Table~\ref{tab:metrics} agree to within about \SI{1}{\centi\metre}. Fast loops
+(attitude rate loops of 20--50\,\si{\radian\per\second}) need correspondingly faster sampling; a common
+rule of thumb is to sample at least 20--30 times faster than the closed-loop bandwidth.
+
+%% =====================================================================
+\chapter{Drone Applications}\label{ch:apps}
+
+\begin{objectives}[In this chapter]
+Two complete simulations with the discrete PID and RK4 plant: (1) a quadcopter altitude-hold
+controller that climbs to a \SI{10}{\metre} target with real thrust limits and anti-windup, rejects a
+downdraft gust and adapts to a payload change; (2) a pitch (or roll) attitude stabilisation loop that
+tracks a \ang{10} command against a centre-of-gravity offset and a gust.
+\end{objectives}
+
+\section{Application 1: Quadcopter Altitude Hold}\label{sec:althold}
+
+\begin{droneapp}{Altitude-hold controller: model and scenario}{altmodel}
+\begin{center}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}l l@{}}
+Plant & $m\ddot z = T - mg - c\dot z + d(t)$, $m = \SI{1.5}{\kilo\gram}$, $c = \SI{0.5}{\newton\second\per\metre}$\\
+Actuator & $0 \le T \le \Tmax = \SI{29.43}{\newton}$ (TWR = 2)\\
+Controller & PID, derivative on measurement, clamping anti-windup, $h = \SI{0.002}{\second}$\\
+Gains & as in Table~\ref{tab:metrics} (P, PD, PI, PID; baseline $\Kp = 6$, $\Ki = 1.5$, $\Kd = 3.7$)\\
+Set-point & $r = \SI{10}{\metre}$, drone starts at rest on the ground\\
+Gust & downdraft $d = \SI{-6}{\newton}$ for $20 \le t < \SI{22}{\second}$\\
+Payload & a \SI{0.3}{\kilo\gram} parcel is hooked on at $t = \SI{32}{\second}$: $d = \SI{-2.943}{\newton}$ from then on\\
+\end{tabular}
+\end{center}
+\end{droneapp}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_altitude_hold.pdf}
+\caption{Altitude hold with real thrust limits. Top: altitude; bottom: thrust. The PID drone climbs to
+\SI{10}{\metre} without overshoot, dips by \SI{0.93}{\metre} in the downdraft and recovers, and absorbs
+the payload with no permanent loss of height. The PD drone sits \SI{2.45}{\metre} low and sags a further
+\SI{0.49}{\metre} with the payload. The P drone bounces between the thrust limits, and the PI drone
+oscillates around the target.}
+\label{fig:althold}
+\end{figure}
+
+\subsection{Climb}
+With the thrust limits, the first second of every climb is the same: the controller asks for far more
+than \SI{29.43}{\newton}, the motors give their maximum, and the drone accelerates at
+$(\Tmax - mg)/m = g = \SI{9.81}{\metre\per\second\squared}$. With clamping anti-windup the PID drone then
+reaches the target with no overshoot (rise time \SI{1.82}{\second}, settling time \SI{8.05}{\second}).
+
+\subsection{Gust rejection}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{plot_gust_zoom.pdf}
+\caption{Altitude change caused by the \SI{6}{\newton}, \SI{2}{\second} downdraft, measured from the
+altitude just before the gust. The PD drone loses \SI{1.04}{\metre}; the PID drone loses \SI{0.93}{\metre} and its
+integral then pulls it back, with a small, slow overshoot while the integral unwinds.}
+\label{fig:gust}
+\end{figure}
+
+\noindent A constant downward force $F$ acting for a long time would lower a PD-controlled drone by
+$F/\Kp$ (the spring stretches further): \SI{1}{\metre} for $F = \SI{6}{\newton}$. The \SI{2}{\second}
+gust is too short for the full sag to develop, and the PD drone loses \SI{1.04}{\metre} at the end of the
+gust, then springs back. The PID drone behaves similarly during the gust (the integral is slow) but would
+have no permanent sag even for a gust that never ended.
+
+\subsection{Payload change}
+The \SI{0.3}{\kilo\gram} payload is a \emph{permanent} disturbance of \SI{2.943}{\newton}. The PD drone
+settles a further $2.943/6 = \SI{0.49}{\metre}$ lower (\SI{7.06}{\metre}); the PID drone's integral grows
+by $2.943/\Ki = \SI{1.96}{\metre\second}$ and returns it to \SI{10}{\metre}. This is exactly the
+statement of Theorem~\ref{thm:iess} with $d \ne 0$, and it is why every altitude-hold mode in an
+autopilot contains integral action.
+
+\begin{table}[H]
+\centering
+\caption{Application 1 results (thrust limits and anti-windup on).}\label{tab:althold}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}l c c c c@{}}
+\toprule
+Controller & $z$ before gust [m] & lowest $z$, 20--32 s [m] & mean $z$, 42--45 s [m] & holds $r$?\\
+\midrule
+P & 7.32 (still bouncing) & 5.96 & 7.05 & no\\
+PD & 7.55 & 6.51 & 7.06 & no (2.94 m low)\\
+PI & 8.47 (oscillating) & 8.46 & 9.96 & on average only\\
+PID & 10.00 & 9.07 & 9.98 (recovering) & yes\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Application 2: Pitch/Roll Attitude Stabilisation}\label{sec:attitude}
+
+A multirotor moves horizontally by tilting (Practical~7), so the \textbf{attitude loop} is the most
+important loop on the aircraft. It runs much faster than the altitude loop and its output is a
+\emph{torque} produced by differential thrust between front and rear (pitch) or left and right (roll)
+motors.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=8mm and 9mm, every node/.style={font=\sffamily\small}]
+  \node (r) {$\theta_r$};
+  \node[sumn,right=7mm of r] (s1) {};
+  \node[oblk,right=9mm of s1] (pid) {PID\\ (attitude)};
+  \node[blk,right=9mm of pid] (mix) {Mixer\\ front $-$ rear thrust};
+  \node[sumn,right=9mm of mix] (s2) {};
+  \node[gblk,right=9mm of s2] (plant) {Airframe\\ $J\ddot\theta = \tau - b\dot\theta + \tau_d$};
+  \node[right=8mm of plant] (y) {$\theta$};
+  \node[blk,below=8mm of mix,minimum width=36mm] (imu) {IMU (gyro + accelerometer)};
+  \node[above=6mm of s2,font=\scriptsize,dmRed,align=center] (d) {CG offset, gust\\ torque $\tau_d$};
+  \draw[sig] (r) -- node[pos=0.7,above,font=\scriptsize]{$+$} (s1);
+  \draw[sig] (s1) -- node[above]{$e_\theta$} (pid);
+  \draw[sig] (pid) -- node[above]{$\tau_c$} (mix);
+  \draw[sig] (mix) -- node[above]{$\tau$} (s2);
+  \draw[sig,dmRed] (d) -- (s2);
+  \draw[sig] (s2) -- (plant);
+  \draw[sig] (plant) -- coordinate[pos=0.4] (tap) (y);
+  \draw[sig] (tap) |- (imu);
+  \draw[sig] (imu) -| node[pos=0.95,left,font=\scriptsize]{$-$} (s1);
+\end{tikzpicture}
+\caption{Pitch attitude loop. The PID computes a control torque from the angle error; the mixer turns
+it into a thrust difference between the front and rear motor pairs; the IMU measures the angle and
+the angular rate.}
+\label{fig:attblock}
+\end{figure}
+
+\noindent For small angles the rotational form of Newton's second law about the pitch axis is
+\begin{equation}\label{eq:attplant}
+  J\,\ddot\theta = \tau - b\,\dot\theta + \tau_d(t),
+\end{equation}
+with pitch inertia $J = \SI{0.02}{\kilo\gram\metre\squared}$, a small aerodynamic damping
+$b = \SI{0.01}{\newton\metre\second\per\radian}$, control torque $\tau$ and disturbance torque $\tau_d$.
+It has exactly the form of the altitude plant with $m \to J$, $c \to b$ and $mg \to -\tau_d$, so all
+the results of Chapter~\ref{ch:closed} carry over. With PD control,
+\[
+  \omega_n = \sqrt{\Kp/J}, \qquad \zeta = \frac{b + \Kd}{2\sqrt{J\Kp}}, \qquad
+  \theta_\infty = \theta_r + \frac{\tau_d}{\Kp},
+\]
+and with PID control the Routh limit is $\Ki < (b + \Kd)\Kp/J$.
+
+\begin{droneapp}{Attitude loop: gains and scenario}{attmodel}
+Gains $\Kp = \SI{0.8}{\newton\metre\per\radian}$, $\Kd = \SI{0.17}{\newton\metre\second\per\radian}$,
+$\Ki = \SI{1.0}{\newton\metre\per(\radian\second)}$. PD numbers: $\omega_n = \sqrt{0.8/0.02} =
+\SI{6.32}{\radian\per\second}$, $\zeta = 0.18/(2\sqrt{0.016}) = 0.711$; Routh limit $\Ki < 7.2$.
+Scenario: a step command $\theta_r = \ang{10}$ at $t = 0$; a constant nose-down torque
+$\tau_d = \SI{-0.04}{\newton\metre}$, the effect of the centre of gravity lying
+$0.04/14.715 = \SI{2.7}{\milli\metre}$ ahead of the thrust centre; a gust torque of \SI{0.2}{\newton\metre} for \SI{0.1}{\second} at $t = \SI{4}{\second}$.
+\end{droneapp}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_attitude.pdf}
+\caption{Attitude stabilisation. P-only control (no damping beyond $b$, $\zeta = 0.04$) rings
+continuously and is thrown into large oscillations by the gust. PD control is fast and well damped
+(4\,\% overshoot, settling \SI{0.93}{\second}) but holds the drone \ang{2.86} short of the command because
+of the CG-offset torque. PID removes the offset (settling \SI{1.28}{\second}, 7.9\,\% overshoot) and
+recovers from the gust within about a second.}
+\label{fig:attitude}
+\end{figure}
+
+\noindent The attitude results mirror the altitude results exactly: the CG offset plays the role of
+gravity. A PD attitude controller leaves the drone leaning \ang{2.86} short of the commanded angle
+($0.04/0.8 = \SI{0.05}{\radian}$), so a position controller built on top of it would see a constant
+unexplained drift. The integral term trims it out.
+
+\section{Cascaded Control in Real Autopilots}\label{sec:cascade}
+
+Real autopilots rarely use a single PID per axis. They stack loops in a \textbf{cascade}: an outer
+position loop commands a velocity, a velocity loop commands an attitude (or a thrust), an attitude loop
+commands an angular rate, and an inner rate loop commands the motor torques. Each inner loop is tuned
+first and runs faster (rate loop near \SI{1}{\kilo\hertz}, attitude a few hundred hertz, position tens of
+hertz). The altitude axis of a typical autopilot is a P position loop feeding a PID vertical-velocity
+loop, with the estimated hover thrust added as feed-forward. Everything in this practical, the closed-loop
+ODE, the metrics, stability limits, windup and noise, applies to each loop of the cascade.
+
+\section{What the Simulations Teach}\label{sec:teach}
+\begin{itemize}
+  \item Feedback turns a plant with no preferred altitude into a mass--spring--damper whose stiffness and
+        damping are set in software.
+  \item P control alone leaves a gravity offset $mg/\Kp$ and, on a lightly damped plant, rings badly.
+  \item D control supplies the damping; I control supplies the steady force (weight, CG offset, payload).
+  \item Too much $\Ki$, or too much $\Kp$ with lag, destabilises the loop; the Routh--Hurwitz test predicts
+        the limit.
+  \item Real actuators saturate: anti-windup and feed-forward are part of every practical PID.
+\end{itemize}
+
+%% =====================================================================
+\chapter{Algorithm, Flowchart and Python Implementation}\label{ch:algorithm}
+
+\begin{objectives}[In this chapter]
+The step-by-step algorithm of the discrete-time PID simulation, its flowchart, a complete commented
+Python implementation, and how the code was verified.
+\end{objectives}
+
+\section{Algorithm}\label{sec:algorithm}
+
+\begin{labsheet}{Algorithm: discrete PID altitude controller with RK4 plant}
+\textbf{Input:} drone parameters $m$, $c$, $g$, $\Tmax$; gains $\Kp$, $\Ki$, $\Kd$; set-point $r$; sample
+time $h$; final time $t_{\mathrm{end}}$; options (thrust limits, anti-windup, disturbance $d(t)$, sensor
+noise, D-filter).\\
+\textbf{Output:} arrays $t_k$, $z_k$, $v_k$, $T_k$, $e_k$ and the metrics $t_r$, $t_p$, \OS, $t_s$, $\ess$.
+\begin{enumerate}[label=\textbf{Step \arabic*.},leftmargin=4.2em]
+  \item Set $k = 0$, $t_0 = 0$, state $(z_0, v_0) = (0, 0)$, integral $S_0 = 0$, previous measurement
+        $z_{-1} = z_0$.
+  \item \textbf{Measure} the altitude: $z_{m,k} = z_k$ (+ noise if enabled).
+  \item \textbf{Compute the error} $e_k = r - z_{m,k}$.
+  \item \textbf{Compute the derivative} of the measurement $\dot z_{m,k} = (z_{m,k} - z_{m,k-1})/h$
+        ($0$ at $k = 0$), and optionally low-pass filter the D term.
+  \item \textbf{Compute the PID output} $u_k = \Kp e_k + \Ki S_k - \Kd\dot z_{m,k}$.
+  \item \textbf{Apply the actuator limits} $T_k = \min(\max(u_k, 0), \Tmax)$.
+  \item \textbf{Update the integral} $S_{k+1} = S_k + h e_k$, unless anti-windup is on, $T_k \ne u_k$, and
+        $e_k$ has the sign that would push $u$ further into saturation.
+  \item \textbf{Update the drone ODE}: advance $(z, v)$ from $t_k$ to $t_{k+1} = t_k + h$ with one RK4 step of
+        $\dot z = v$, $\dot v = (T_k - mg - cv + d(t))/m$, holding $T_k$ constant.
+  \item \textbf{Ground constraint}: if $z_{k+1} < 0$, set $z_{k+1} = 0$ and $v_{k+1} = \max(v_{k+1}, 0)$.
+  \item Store $t_k$, $z_k$, $v_k$, $T_k$, $e_k$. Set $k \leftarrow k + 1$. If $t_k < t_{\mathrm{end}}$,
+        \textbf{repeat} from Step~2.
+  \item \textbf{Post-process}: compute the metrics from the stored arrays and plot.
+\end{enumerate}
+\end{labsheet}
+
+\section{Flowchart}\label{sec:flowchart}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=5.5mm]
+  \node[fstart] (start) {Start: set $m, c, g, \Tmax$, gains, $r$, $h$, $t_{\mathrm{end}}$};
+  \node[fproc,below=of start] (init) {Initialise $z = 0$, $v = 0$, $S = 0$, $z_{\mathrm{prev}} = 0$, $k = 0$};
+  \node[fproc,below=of init] (meas) {\textbf{Measure state:} $z_m = z$ (+ sensor noise)};
+  \node[fproc,below=of meas] (err) {\textbf{Error, integral, derivative:}\\ $e = r - z_m$,\quad $\dot z_m = (z_m - z_{\mathrm{prev}})/h$};
+  \node[fproc,below=of err] (law) {\textbf{PID law:} $u = \Kp e + \Ki S - \Kd \dot z_m$};
+  \node[fproc,below=of law] (sat) {\textbf{Calculate thrust:} $T = \min(\max(u, 0), \Tmax)$};
+  \node[fdec,below=of sat] (aw) {saturated and\\ pushing further?};
+  \node[fproc,below=9mm of aw] (int) {$S \leftarrow S + h\,e$\quad (integrate the error)};
+  \node[fproc,below=of int] (rk4) {\textbf{Update drone ODE:} one RK4 step of\\ $\dot z = v$, $\dot v = (T - mg - cv + d)/m$, hold $T$};
+  \node[fproc,below=of rk4] (gnd) {Ground constraint; store $t, z, v, T, e$;\\ $z_{\mathrm{prev}} \leftarrow z_m$, $t \leftarrow t + h$};
+  \node[fdec,below=of gnd] (end) {$t < t_{\mathrm{end}}$?};
+  \node[fout,below=7mm of end] (out) {Compute $t_r$, $t_p$, \OS, $t_s$, $\ess$; plot $z(t)$, $T(t)$; Stop};
+  \draw[farr] (start) -- (init);
+  \draw[farr] (init) -- (meas);
+  \draw[farr] (meas) -- (err);
+  \draw[farr] (err) -- (law);
+  \draw[farr] (law) -- (sat);
+  \draw[farr] (sat) -- (aw);
+  \draw[farr] (aw) -- node[right,font=\footnotesize]{no} (int);
+  \draw[farr] (aw.east) -- ++(16mm,0) node[above,font=\footnotesize,pos=0.4]{yes (freeze $S$)} |- (rk4.east);
+  \draw[farr] (int) -- (rk4);
+  \draw[farr] (rk4) -- (gnd);
+  \draw[farr] (gnd) -- (end);
+  \draw[farr] (end) -- node[right,font=\footnotesize]{no} (out);
+  \draw[farr] (end.west) -- ++(-12mm,0) node[above,font=\footnotesize,pos=0.5]{yes} |- node[pos=0.75,above,font=\footnotesize]{repeat} (meas.west);
+\end{tikzpicture}
+\caption{Flowchart of the discrete-time PID simulation loop: measure the state, compute the error, its
+integral and its derivative, calculate the thrust, update the drone's ODE with one RK4 step, and repeat.}
+\label{fig:flowchart}
+\end{figure}
+
+\section{Python Implementation}\label{sec:python}
+
+The following code is the core of the Colab notebook. It needs only NumPy and Matplotlib (SciPy is
+used for the reference solution in Section~\ref{sec:verify}).
+
+\subsection{Parameters and plant}
+\begin{lstlisting}
+import numpy as np
+import matplotlib.pyplot as plt
+
+g    = 9.81          # gravitational acceleration [m/s^2]
+m    = 1.5           # drone mass [kg]
+c    = 0.5           # linearised vertical drag [N s/m]
+W    = m*g           # weight = hover thrust [N]   (14.715 N)
+Tmax = 2*W           # maximum total thrust [N]    (TWR = 2)
+r    = 10.0          # target hover altitude [m]
+h    = 0.002         # controller sample time [s] (500 Hz)
+
+def plant(z, v, T, d=0.0):
+    """Altitude dynamics m z'' = T - m g - c z' + d.  Returns (dz/dt, dv/dt)."""
+    return v, (T - W - c*v + d)/m
+
+def rk4_step(z, v, T, t, h, dist):
+    """Advance (z, v) by one RK4 step with the thrust T held constant (zero-order hold)."""
+    def f(tt, zz, vv):
+        return np.array(plant(zz, vv, T, dist(tt)))
+    y  = np.array([z, v])
+    k1 = f(t,       *y)
+    k2 = f(t + h/2, *(y + h/2*k1))
+    k3 = f(t + h/2, *(y + h/2*k2))
+    k4 = f(t + h,   *(y + h*k3))
+    y  = y + h/6*(k1 + 2*k2 + 2*k3 + k4)
+    return y[0], y[1]
+\end{lstlisting}
+
+\subsection{The PID simulation loop}
+\begin{lstlisting}
+def simulate(Kp, Ki, Kd, t_end=30.0, umin=-np.inf, umax=np.inf, antiwindup=False,
+             dist=lambda t: 0.0, noise=0.0, tau_f=0.0, seed=0):
+    rng = np.random.default_rng(seed)
+    n = int(round(t_end/h)); t = np.arange(n + 1)*h
+    Z = np.zeros(n + 1); V = np.zeros(n + 1); U = np.zeros(n + 1)
+    z = v = 0.0                    # drone starts at rest on the ground
+    S = 0.0                        # integral of the error [m s]
+    z_prev = 0.0; uD = 0.0         # previous measurement, (filtered) D term
+    for k in range(n + 1):
+        Z[k], V[k] = z, v
+        zm = z + noise*rng.standard_normal()           # 1. measure (with optional noise)
+        e  = r - zm                                    # 2. error
+        zdot = 0.0 if k == 0 else (zm - z_prev)/h      # 3. derivative of the measurement
+        uD_raw = -Kd*zdot
+        uD = uD_raw if tau_f == 0 else uD + h/(tau_f + h)*(uD_raw - uD)   # optional filter
+        u_unsat = Kp*e + Ki*S + uD                     # 4. PID law
+        T = min(max(u_unsat, umin), umax)              # 5. actuator limits
+        U[k] = T
+        if k == n:
+            break
+        if not (antiwindup and T != u_unsat and np.sign(e) == np.sign(u_unsat - T)):
+            S += e*h                                   # 6. integrate (clamping anti-windup)
+        z_prev = zm
+        z, v = rk4_step(z, v, T, t[k], h, dist)        # 7. update the drone ODE
+        if z < 0.0:                                    # 8. ground constraint
+            z, v = 0.0, max(v, 0.0)
+    return t, Z, V, U
+\end{lstlisting}
+
+\subsection{Running the four controllers}
+\begin{lstlisting}
+gains = {"P": (6, 0, 0), "PD": (6, 0, 3.7), "PI": (6, 1.5, 0), "PID": (6, 1.5, 3.7)}
+for name, (Kp, Ki, Kd) in gains.items():
+    t, Z, V, U = simulate(Kp, Ki, Kd, t_end=60)
+    zf = r - W/Kp if Ki == 0 else r                    # true final value
+    M = step_metrics(t, Z, r, y_final=zf)              # Section 5.4
+    print(f"{name:4s} tr={M['tr']:.3f}  tp={M['tp']:.3f}  OS={M['OS']:.2f}%  "
+          f"ts={M['ts']:.2f}  ess={M['ess']:.4f}")
+    plt.plot(t, Z, label=name)
+plt.axhline(r, ls="--", color="grey"); plt.xlim(0, 20); plt.legend(); plt.show()
+\end{lstlisting}
+The printed output reproduces Table~\ref{tab:metrics} (the PI line reports a settling time of
+\texttt{nan} because it has not settled within \SI{60}{\second}).
+
+\subsection{Altitude hold with limits, gust and payload}
+\begin{lstlisting}
+gust_and_payload = lambda t: (-6.0 if 20 <= t < 22 else 0.0) + (-0.3*g if t >= 32 else 0.0)
+t, Z, V, U = simulate(6, 1.5, 3.7, t_end=45, umin=0.0, umax=Tmax,
+                      antiwindup=True, dist=gust_and_payload)
+\end{lstlisting}
+
+\section{Verification}\label{sec:verify}
+
+A simulation is only useful if it is right. The code was checked in four independent ways:
+\begin{enumerate}
+  \item \textbf{Exact second-order results.} For P and PD control the simulated peak time, overshoot and
+        final value agree with \eqref{eq:pss} and \eqref{eq:tpos} (Table~\ref{tab:metrics}); the final value
+        matches $r - mg/\Kp = \SI{7.5475}{\metre}$ to four decimals.
+  \item \textbf{Continuous reference.} The 3-state closed loop \eqref{eq:pidstate} was integrated with SciPy's
+        \texttt{solve\_ivp} (RK45, relative tolerance $10^{-10}$). The maximum altitude difference between
+        the \SI{500}{\hertz} discrete PID and the continuous loop is \SI{1.06}{\centi\metre}.
+  \item \textbf{Convergence in $h$.} Halving $h$ halves the difference (Figure~\ref{fig:stepsize}), as
+        expected for a controller whose sampling adds a delay of order $h$; the RK4 plant error, of
+        order $h^4$, is far smaller.
+  \item \textbf{Theorem checks.} The integral term settles at $mg = \SI{14.715}{\newton}$ (integral state
+        $mg/\Ki = \SI{9.81}{\metre\second}$), and the Routh limit $\Ki = 16.8$ gives poles at exactly
+        $\pm 2j$ and a sustained oscillation.
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{plot_stepsize.pdf}
+\caption{Maximum altitude difference between the discrete PID simulation and the continuous closed loop,
+for sample times from \SI{50}{\milli\second} down to \SI{1}{\milli\second}. The error is proportional to
+$h$ and is about \SI{1}{\centi\metre} at the \SI{500}{\hertz} rate used in this manual.}
+\label{fig:stepsize}
+\end{figure}
+
+%% =====================================================================
+\chapter{Worked Examples}\label{ch:worked}
+
+\begin{objectives}[In this chapter]
+Twelve step-by-step solved examples, from the steady-state error of P control under gravity
+(Beginner), through damping ratios, the integral-action proof, Routh limits and two controller steps by
+hand (Intermediate), to disturbances, the attitude loop, Ziegler--Nichols and a design to specification
+(Advanced). Unless stated otherwise the drone is the example quadcopter: $m = \SI{1.5}{\kilo\gram}$,
+$mg = \SI{14.715}{\newton}$, $c = \SI{0.5}{\newton\second\per\metre}$, $\Tmax = \SI{29.43}{\newton}$,
+$r = \SI{10}{\metre}$.
+\end{objectives}
+
+\section{Beginner Level}
+
+\begin{example}{W1: Steady-state error of P control under gravity}{w1}
+The drone uses P control with $\Kp = \SI{6}{\newton\per\metre}$. Find where it hovers, its steady-state
+error, and the thrust it produces in steady hover.
+
+\step{Step 1. Closed-loop ODE.} $m\ddot z + c\dot z + \Kp z = \Kp r - mg$ (equation \eqref{eq:pcl}).
+\step{Step 2. Steady state.} Set $\ddot z = \dot z = 0$: $\Kp\zinf = \Kp r - mg$, so
+$\zinf = 10 - 14.715/6 = 10 - 2.4525 = \SI{7.5475}{\metre}$.
+\step{Step 3. Error and thrust.} $\ess = r - \zinf = \SI{2.4525}{\metre}$; the thrust is
+$T = \Kp\ess = 6 \times 2.4525 = \SI{14.715}{\newton} = mg$.
+\answer{The drone hovers at \SI{7.55}{\metre}, \SI{2.45}{\metre} below the target. The error is exactly the
+spring stretch needed for the P term to carry the weight.}
+\end{example}
+
+\begin{example}{W2: How large must $\Kp$ be?}{w2}
+What proportional gain keeps the P-only steady-state error below \SI{0.5}{\metre}? What initial thrust
+would it demand for the \SI{10}{\metre} step?
+
+\step{Step 1.} $\ess = mg/\Kp \le 0.5 \Rightarrow \Kp \ge 14.715/0.5 = \SI{29.43}{\newton\per\metre}$.
+\step{Step 2.} At $t = 0$, $u = \Kp r \ge 294.3$~N, ten times $\Tmax$.
+\answer{$\Kp \ge \SI{29.43}{\newton\per\metre}$. Removing the offset by brute-force stiffness demands
+impossible thrust and, without much more damping, makes the drone ring ($\zeta = c/(2\sqrt{m\Kp}) = 0.038$).
+Integral action is the proper fix.}
+\end{example}
+
+\begin{example}{W3: Natural frequency, damping and metrics of the PD loop}{w3}
+Find $\omega_n$, $\zeta$, $t_p$, \OS, $t_s$ and $t_r$ for PD control with $\Kp = 6$, $\Kd = 3.7$.
+
+\step{Step 1.} $\omega_n = \sqrt{\Kp/m} = \sqrt{4} = \SI{2}{\radian\per\second}$;
+$\zeta = (c + \Kd)/(2\sqrt{m\Kp}) = 4.2/(2 \times 3) = 0.70$.
+\step{Step 2.} $\omega_d = 2\sqrt{1 - 0.49} = \SI{1.4283}{\radian\per\second}$; $t_p = \pi/1.4283 = \SI{2.200}{\second}$.
+\step{Step 3.} $\OS = 100\exp(-0.7\pi/\sqrt{0.51}) = 100\exp(-3.0794) = 4.60\,\%$ of the change
+$\zinf - 0 = \SI{7.5475}{\metre}$, i.e.\ a peak of $7.5475 \times 1.046 = \SI{7.895}{\metre}$.
+\step{Step 4.} $t_s \approx 4/(\zeta\omega_n) = 4/1.4 = \SI{2.86}{\second}$;
+$t_r \approx (1 - 0.4167 \times 0.7 + 2.917 \times 0.49)/2 = \SI{1.069}{\second}$.
+\answer{$\omega_n = 2$, $\zeta = 0.70$, $t_p = \SI{2.20}{\second}$, 4.6\,\% overshoot, $t_s \approx
+\SI{2.86}{\second}$, $t_r \approx \SI{1.07}{\second}$ (simulation: 2.196, 4.57\,\%, 2.98, 1.062).}
+\end{example}
+
+\begin{example}{W4: Critical damping}{w4}
+Find the derivative gain that makes the PD loop critically damped for $\Kp = 6$, and describe the response.
+
+\step{Step 1.} $\zeta = 1 \Rightarrow \Kd = 2\sqrt{m\Kp} - c = 6 - 0.5 = \SI{5.5}{\newton\second\per\metre}$.
+\step{Step 2.} The poles are a double root at $-\omega_n = -2$; the response is
+$z(t) = \zinf[1 - (1 + 2t)\e^{-2t}]$, the fastest possible without overshoot.
+\answer{$\Kd = \SI{5.5}{\newton\second\per\metre}$; no overshoot, but still the \SI{2.45}{\metre} offset.}
+\end{example}
+
+\section{Intermediate Level}
+
+\begin{example}{W5: Proving that integral action removes the gravity offset}{w5}
+Show that the baseline PID loop settles exactly at $r$ and find the steady value of the integral.
+
+\step{Step 1. State form.} $\dot z = v$, $m\dot v = \Kp(r - z) + \Ki I - \Kd v - mg - cv$, $\dot I = r - z$.
+\step{Step 2. Equilibrium.} $\dot I = 0 \Rightarrow z = r$; $\dot z = 0 \Rightarrow v = 0$; then
+$\dot v = 0 \Rightarrow \Ki I_\infty = mg$.
+\step{Step 3. Numbers.} $I_\infty = mg/\Ki = 14.715/1.5 = \SI{9.81}{\metre\second}$; the I term supplies
+$\Ki I_\infty = \SI{14.715}{\newton}$.
+\step{Step 4. Stability.} The equilibrium is reached only if the loop is stable:
+$(c + \Kd)\Kp = 25.2 > m\Ki = 2.25$. \checkmark
+\answer{$\ess = 0$ and $I_\infty = \SI{9.81}{\metre\second}$, confirmed by the simulation
+(Figure~\ref{fig:pidterms}: the I term settles at \SI{14.715}{\newton}).}
+\end{example}
+
+\begin{example}{W6: Stability limit on $\Ki$}{w6}
+For $\Kp = 6$ and $\Kd = 3.7$, find the largest stable $\Ki$ and the frequency of the oscillation at that
+limit. Repeat for PI control.
+
+\step{Step 1. PID.} $\Ki^{\mathrm{crit}} = (c + \Kd)\Kp/m = 4.2 \times 6/1.5 = 16.8$.
+\step{Step 2. Frequency.} At the limit $s = \pm j\sqrt{\Kp/m} = \pm 2j$: $\omega = \SI{2}{\radian\per\second}$,
+period $2\pi/2 = \SI{3.14}{\second}$.
+\step{Step 3. PI.} $\Ki^{\mathrm{crit}} = c\Kp/m = 0.5 \times 6/1.5 = 2$.
+\answer{PID: $\Ki < 16.8$, oscillation at \SI{2}{\radian\per\second} on the boundary. PI: $\Ki < 2$. The
+baseline $\Ki = 1.5$ has a safety factor of 11 with D, but only 1.33 without.}
+\end{example}
+
+\begin{example}{W7: Reading the metrics of a lightly damped response}{w7}
+For PD control with $\Kp = 6$, $\Kd = 2$ (Figure~\ref{fig:ill-metrics}), compute $\zeta$, $t_p$, \OS\ and the
+peak altitude, and compare with the simulated rise and settling times.
+
+\step{Step 1.} $\zeta = 2.5/6 = 0.4167$; $\omega_d = 2\sqrt{1 - 0.17361} = \SI{1.8181}{\radian\per\second}$.
+\step{Step 2.} $t_p = \pi/1.8181 = \SI{1.728}{\second}$; $\OS = 100\exp(-0.4167\pi/0.9091) = 23.69\,\%$.
+\step{Step 3.} Peak: $7.5475 \times 1.2369 = \SI{9.336}{\metre}$ (below the target, because of the offset!).
+\step{Step 4.} $t_s \approx 4/(0.4167 \times 2) = \SI{4.8}{\second}$; the simulation gives \SI{4.20}{\second}
+and $t_r = \SI{0.745}{\second}$.
+\answer{$t_p = \SI{1.73}{\second}$, 23.7\,\% overshoot, peak \SI{9.34}{\metre}, $t_s = \SI{4.20}{\second}$
+(the $4/(\zeta\omega_n)$ rule is conservative here because the envelope bound overestimates the error).}
+\end{example}
+
+\begin{example}{W8: Two controller steps by hand}{w8}
+Run the discrete algorithm by hand for two samples with $h = \SI{0.01}{\second}$, baseline gains and the
+thrust limits.
+
+\step{$k = 0$.} $z_0 = 0$, $e_0 = 10$, $S_0 = 0$, $\dot z_0 = 0$: $u_0 = 6 \times 10 = \SI{60}{\newton}$,
+saturated to $T_0 = \SI{29.43}{\newton}$.
+\step{Plant step.} Net acceleration $(29.43 - 14.715)/1.5 = \SI{9.81}{\metre\per\second\squared}$ (drag is
+zero at rest). One RK4 step gives $v_1 = \SI{0.097937}{\metre\per\second}$ (slightly below $9.81 \times 0.01$
+because drag grows during the step) and $z_1 = \SI{0.000490}{\metre}$.
+\step{Integral.} No anti-windup: $S_1 = S_0 + h e_0 = 0.1$~m\,s.
+\step{$k = 1$.} $e_1 = 10 - 0.00049 = 9.99951$; $\dot z_1 = 0.00049/0.01 = \SI{0.049}{\metre\per\second}$;
+$u_1 = 6(9.99951) + 1.5(0.1) - 3.7(0.049) = 59.997 + 0.150 - 0.181 = \SI{59.966}{\newton}$, saturated
+again to \SI{29.43}{\newton}.
+\answer{$T_0 = T_1 = \SI{29.43}{\newton}$ (full thrust); $z_1 = \SI{0.49}{\milli\metre}$. Note that the
+backward-difference derivative (\SI{0.049}{\metre\per\second}) is half the true velocity at $t_1$: it is
+the \emph{average} velocity over the step. This lag is the $O(h)$ error of Section~\ref{sec:verify}.}
+\end{example}
+
+\section{Advanced Level}
+
+\begin{example}{W9: Constant disturbances: gust and payload}{w9}
+A steady downdraft of \SI{6}{\newton} acts on the hovering drone. By how much does it sag under PD
+control ($\Kp = 6$)? Under PID? What about a \SI{0.3}{\kilo\gram} payload?
+
+\step{Step 1. PD.} The closed-loop equation gains a forcing $-F$:
+$m\ddot z + (c + \Kd)\dot z + \Kp z = \Kp r - mg - F$, so $\Delta\zinf = -F/\Kp = -6/6 = \SI{-1}{\metre}$.
+\step{Step 2. PID.} By Theorem~\ref{thm:iess}, $\zinf = r$ for any constant $F$; the integral grows by
+$F/\Ki = \SI{4}{\metre\second}$.
+\step{Step 3. Payload.} $F = 0.3 \times 9.81 = \SI{2.943}{\newton}$: PD sag $2.943/6 = \SI{0.4905}{\metre}$;
+PID none.
+\answer{PD: \SI{1}{\metre} (downdraft), \SI{0.49}{\metre} (payload); PID: zero. In Application~1 the
+PD drone moves from \SI{7.55}{\metre} to \SI{7.06}{\metre} after the payload, as predicted.}
+\end{example}
+
+\begin{example}{W10: Attitude loop}{w10}
+For $J\ddot\theta = \tau - b\dot\theta + \tau_d$ with $J = 0.02$, $b = 0.01$ and PD gains $\Kp = 0.8$,
+$\Kd = 0.17$, find $\omega_n$, $\zeta$, the offset caused by $\tau_d = \SI{-0.04}{\newton\metre}$, and the
+largest stable $\Ki$.
+
+\step{Step 1.} $\omega_n = \sqrt{0.8/0.02} = \sqrt{40} = \SI{6.325}{\radian\per\second}$;
+$\zeta = 0.18/(2\sqrt{0.016}) = 0.18/0.2530 = 0.711$.
+\step{Step 2.} Offset $\tau_d/\Kp = -0.04/0.8 = \SI{-0.05}{\radian} = -\ang{2.86}$.
+\step{Step 3.} $\Ki < (b + \Kd)\Kp/J = 0.18 \times 0.8/0.02 = 7.2$.
+\answer{$\omega_n = \SI{6.32}{\radian\per\second}$, $\zeta = 0.71$, the drone leans \ang{2.86} short of the
+command, $\Ki^{\mathrm{crit}} = 7.2$ (the chosen $\Ki = 1$ is well inside).}
+\end{example}
+
+\begin{example}{W11: Ziegler--Nichols with motor lag}{w11}
+The motors respond with lag $\tau_m = \SI{0.1}{\second}$. Find $K_u$, $P_u$ and the Z--N PID gains.
+
+\step{Step 1.} $\omega_u = \sqrt{c/(\tau_m m)} = \sqrt{0.5/0.15} = \SI{1.8257}{\radian\per\second}$;
+$P_u = 2\pi/\omega_u = \SI{3.4414}{\second}$.
+\step{Step 2.} $K_u = (m + c\tau_m)\omega_u^2 = 1.55 \times 3.3333 = \SI{5.1667}{\newton\per\metre}$.
+\step{Step 3.} $\Kp = 0.6K_u = 3.10$; $T_i = P_u/2 = \SI{1.7207}{\second}$, $\Ki = 3.10/1.7207 = 1.80$;
+$T_d = P_u/8 = \SI{0.4302}{\second}$, $\Kd = 3.10 \times 0.4302 = 1.334$.
+\answer{$K_u = 5.17$, $P_u = \SI{3.44}{\second}$; Z--N gains $(3.10, 1.80, 1.33)$. Simulated: 43\,\%
+overshoot and \SI{19.3}{\second} settling, so the gains need refining (Figure~\ref{fig:zn}).}
+\end{example}
+
+\begin{example}{W12: Designing the baseline gains to a specification}{w12}
+Design a PD loop with at most 5\,\% overshoot and a 2\,\% settling time of at most \SI{3}{\second}, then add
+integral action.
+
+\step{Step 1. Damping.} $\OS \le 5\,\% \Rightarrow \zeta \ge -\ln 0.05/\sqrt{\pi^2 + (\ln 0.05)^2} = 0.690$.
+Choose $\zeta = 0.7$.
+\step{Step 2. Speed.} $t_s \approx 4/(\zeta\omega_n) \le 3 \Rightarrow \omega_n \ge 4/(3 \times 0.7) = 1.905$.
+Choose $\omega_n = \SI{2}{\radian\per\second}$.
+\step{Step 3. Gains.} $\Kp = m\omega_n^2 = 1.5 \times 4 = 6$; $\Kd = 2\zeta\omega_n m - c = 2 \times 0.7 \times 2
+\times 1.5 - 0.5 = 3.7$.
+\step{Step 4. Integral.} Choose $\Ki$ so that the integral mode is slower than the PD dynamics and far
+from the Routh limit 16.8: $\Ki = 1.5$ puts the slow pole at $-0.31$ (about $\zeta\omega_n/4.5$).
+\answer{$\Kp = 6$, $\Kd = 3.7$, $\Ki = 1.5$: the baseline. The PD loop gives 4.6\,\% overshoot and
+$t_s = \SI{2.98}{\second}$; the PID loop 0.6\,\% and \SI{4.92}{\second} (the slow integral tail).}
+\end{example}
+
+%% =====================================================================
+\chapter{Laboratory Procedure}\label{ch:lab}
+
+\begin{objectives}[In this chapter]
+The step-by-step procedure for the lab session with the Colab notebook; observation tables to fill in;
+a mini-project; the result statement; precautions and sources of error; and viva-voce questions.
+\end{objectives}
+
+\section{Apparatus and Software}
+\begin{itemize}
+  \item A computer with a web browser and a Google account (for Google Colab), or a local Python~3
+        installation with NumPy, SciPy and Matplotlib.
+  \item The notebook \texttt{Practical8\_PID\_Altitude\_Hold\_Simulation.ipynb}.
+  \item A scientific calculator for the hand calculations (Examples~W1--W12).
+  \item Optional: a flight controller with a ground-control station (e.g.\ an open-source autopilot) to
+        inspect the altitude and attitude PID parameters of a real drone.
+\end{itemize}
+
+\section{Procedure}
+\begin{enumerate}[label=\textbf{\arabic*.}]
+  \item Open the notebook in Colab (\emph{File $\to$ Upload notebook}) and run the first cell to
+        import the libraries.
+  \item \textbf{Parameters:} run the parameter cell; note $m$, $c$, $mg$, $\Tmax$ and $h$ in
+        Table~\ref{tab:obs1}.
+  \item \textbf{Theory check:} compute $\omega_n$, $\zeta$, $\zinf$ and $\ess$ by hand for the P and PD
+        controllers (Table~\ref{tab:obs2}).
+  \item \textbf{Comparison:} run the P, PD, PI and PID simulations. Record $t_r$, $t_p$, \OS, $t_s$ and $\ess$
+        (Table~\ref{tab:obs3}) and save the step-response and thrust plots.
+  \item \textbf{Parameter sweeps:} run the $\Kp$, $\Kd$ and $\Ki$ sweeps; record overshoot and settling
+        time for each value (Table~\ref{tab:obs4}).
+  \item \textbf{Stability:} set $\Ki$ to 12, 16.8 and 20 and describe the response; compare with the
+        Routh limit.
+  \item \textbf{Saturation:} repeat the PID run with $0 \le T \le \Tmax$, without and with anti-windup,
+        for $r = 10$ and \SI{30}{\metre}.
+  \item \textbf{Altitude hold:} run Application~1 with the gust and the payload and note the altitude
+        dip and the final altitude for PD and PID.
+  \item \textbf{Mini-project} (Section~\ref{sec:miniproj}).
+\end{enumerate}
+
+\section{Observation Tables}
+
+\begin{table}[H]
+\centering
+\caption{Drone and controller parameters.}\label{tab:obs1}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}l c c c c c@{}}
+\toprule
+Quantity & $m$ [kg] & $c$ [N\,s/m] & $mg$ [N] & $\Tmax$ [N] & $h$ [s]\\
+\midrule
+Value & \hspace{12mm} & \hspace{12mm} & \hspace{12mm} & \hspace{12mm} & \hspace{12mm}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Hand calculation for P and PD control ($\Kp = 6$).}\label{tab:obs2}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}l c c c c c@{}}
+\toprule
+Controller & $\omega_n$ [rad/s] & $\zeta$ & $\zinf$ [m] & $\ess$ [m] & \OS\ (formula)\\
+\midrule
+P & & & & & \\
+PD ($\Kd = 3.7$) & & & & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Simulated metrics of the four controllers.}\label{tab:obs3}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}l c c c c c@{}}
+\toprule
+Controller & $t_r$ [s] & $t_p$ [s] & \OS & $t_s$ [s] & $\ess$ [m]\\
+\midrule
+P & \hspace{12mm} & \hspace{12mm} & \hspace{12mm} & \hspace{12mm} & \hspace{12mm}\\
+PD & & & & & \\
+PI & & & & & \\
+PID & & & & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Parameter sweeps (others at baseline).}\label{tab:obs4}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}c c c | c c c | c c c@{}}
+\toprule
+$\Kp$ & \OS & $t_s$ & $\Kd$ & \OS & $t_s$ & $\Ki$ & \OS & $t_s$\\
+\midrule
+2 & & & 0.5 & & & 0 & & \\
+4 & & & 1.5 & & & 0.5 & & \\
+6 & & & 3.7 & & & 1.5 & & \\
+10 & & & 7 & & & 3 & & \\
+16 & & & 12 & & & 6 & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Mini-Project: Tune Your Own Drone}\label{sec:miniproj}
+\begin{labsheet}{Mini-project}
+A heavier survey drone has $m = \SI{2.4}{\kilo\gram}$, $c = \SI{0.8}{\newton\second\per\metre}$ and
+$\Tmax = 1.8\,mg$. Its altitude loop must climb from the ground to \SI{15}{\metre} with less than 5\,\%
+overshoot, settle (2\,\%) within \SI{6}{\second}, hold the altitude with zero error, and lose less than
+\SI{1}{\metre} in a \SI{8}{\newton}, \SI{2}{\second} downdraft.
+\begin{enumerate}
+  \item Choose $\omega_n$ and $\zeta$, and compute $\Kp$ and $\Kd$ from \eqref{eq:wnzeta}.
+  \item Choose $\Ki$ and check the Routh condition.
+  \item Simulate with the thrust limits and anti-windup; adjust the gains until all specifications are met.
+  \item Report your gains, the metrics and the gust dip, with plots.
+\end{enumerate}
+\end{labsheet}
+
+\section{Result}
+The altitude of a quadcopter under P, PD, PI and PID control was modelled by closed-loop differential
+equations and simulated with a discrete PID controller and an RK4 plant. P and PD control left a
+steady-state error $mg/\Kp = \SI{2.45}{\metre}$; integral action removed it. With the baseline gains
+($\Kp = 6$, $\Ki = 1.5$, $\Kd = 3.7$) the drone climbed to \SI{10}{\metre} with $t_r = \SI{1.30}{\second}$,
+0.6\,\% overshoot, $t_s = \SI{4.92}{\second}$ and $\ess = 0$. The loop became unstable for
+$\Ki > 16.8$, in agreement with the Routh--Hurwitz condition.
+
+\section{Precautions and Sources of Error}
+\begin{itemize}
+  \item Use the true final value ($r - mg/\Kp$ for P and PD) when measuring overshoot and settling, and run
+        long enough for the response to settle.
+  \item Keep the sample time small ($h \le \SI{0.005}{\second}$); a coarse $h$ adds delay and changes the
+        metrics.
+  \item Remember that the linear (unlimited-thrust) results are idealisations; check every design with the
+        thrust limits.
+  \item The plant is a simplified 1D point-mass model with linear drag; it ignores motor dynamics (except in
+        Section~\ref{sec:zn}), ground effect, battery voltage sag and coupling with attitude.
+  \item The derivative of a noisy measurement is unreliable; filter it or use a velocity estimate.
+\end{itemize}
+
+\section{Viva-Voce Questions}
+\begin{enumerate}[label=\textbf{V\arabic*.}]
+  \item What is the difference between open-loop and closed-loop control? Give a drone example of each.
+  \item Define the error signal. Why is the feedback \emph{negative}?
+  \item Why does a P-controlled drone hover below its target? Derive the offset.
+  \item Which gain acts like a spring and which like a damper? Write $\omega_n$ and $\zeta$ in terms of the gains.
+  \item How does integral action remove the steady-state error? What is the steady value of the integral?
+  \item Why is PI control alone a poor choice for a drone's altitude?
+  \item State the Routh--Hurwitz condition for the PID altitude loop. What happens at the boundary?
+  \item Define rise time, peak time, percent overshoot, settling time and steady-state error.
+  \item What is derivative kick and how is it avoided?
+  \item What is integral windup? Describe one anti-windup method.
+  \item Why must the D term be filtered on a real drone?
+  \item Outline the Ziegler--Nichols ultimate-cycle method. Why does it need a lag in the drone model?
+  \item What is a cascaded controller? Why is the inner loop tuned first?
+\end{enumerate}
+
+%% =====================================================================
+\chapter{Practice Problem Bank}\label{ch:problems}
+
+\begin{objectives}[How to use this chapter]
+Problems are graded \textbf{Beginner} (B), \textbf{Intermediate} (I), \textbf{Advanced} (A) and
+\textbf{Tuning Scenarios} (T). Unless stated otherwise use $g = \SI{9.81}{\metre\per\second\squared}$ and
+the example drone ($m = \SI{1.5}{\kilo\gram}$, $c = \SI{0.5}{\newton\second\per\metre}$,
+$\Tmax = \SI{29.43}{\newton}$, baseline gains $\Kp = 6$, $\Ki = 1.5$, $\Kd = 3.7$, target
+$r = \SI{10}{\metre}$). Answers are in Chapter~\ref{ch:answers}.
+\end{objectives}
+
+\section{Beginner}
+\begin{enumerate}[label=\textbf{B\arabic*.}]
+  \item A \SI{2.0}{\kilo\gram} quadcopter hovers. What steady thrust must the altitude controller supply?
+  \item The example drone uses P control with $\Kp = \SI{8}{\newton\per\metre}$. Where does it hover, and
+        what is its steady-state error?
+  \item What $\Kp$ would reduce the P-only steady-state error of the example drone to \SI{0.25}{\metre}?
+  \item The drone is at $z = \SI{6.5}{\metre}$ with $r = \SI{10}{\metre}$. Find the error and the P term for
+        $\Kp = 6$.
+  \item Error samples taken every \SI{0.5}{\second} are $10, 8, 5, 3, 2$~m. Compute the rectangular
+        (left) and trapezoidal integrals over the record, and the backward-difference derivative at the last
+        sample.
+  \item Find $\zeta$ and the percent overshoot of the PD loop with $\Kp = 6$, $\Kd = 1$.
+  \item With $\Kp = 6$, what damping ratio does $\Kd = 7$ give? Describe the response.
+  \item An open-loop controller applies the hover thrust of a \SI{1.5}{\kilo\gram} drone to a drone that
+        actually weighs \SI{1.6}{\kilo\gram}. Find its initial vertical acceleration.
+\end{enumerate}
+
+\section{Intermediate}
+\begin{enumerate}[label=\textbf{I\arabic*.}]
+  \item For PD control with $\Kp = 10$, $\Kd = 4$, find $\omega_n$, $\zeta$, $t_p$, \OS\ and $t_s$ (2\,\%).
+  \item With $\Kp = 10$, which $\Kd$ gives $\zeta = 0.8$?
+  \item Find the largest stable $\Ki$ for PI control with $\Kp = 8$.
+  \item Find the largest stable $\Ki$ for PID control with $\Kp = 6$, $\Kd = 2$.
+  \item Find the steady value of the error integral $\int e\,\dd\tau$ for $\Ki = 1.5$ and for $\Ki = 3$.
+  \item Write the characteristic polynomial of the baseline PID loop and find its roots numerically.
+  \item A \SI{0.5}{\kilo\gram} payload is attached to the PD-controlled ($\Kp = 6$) drone in hover. How much
+        lower does it settle?
+  \item In the discrete controller with $h = \SI{0.01}{\second}$ the drone is at $z_k = \SI{4.00}{\metre}$,
+        $z_{k-1} = \SI{3.95}{\metre}$, with error integral $S_k = \SI{5.0}{\metre\second}$. Compute $u_k$ with
+        the baseline gains. Is it saturated?
+\end{enumerate}
+
+\section{Advanced}
+\begin{enumerate}[label=\textbf{A\arabic*.}]
+  \item A permanent disturbance force $d$ acts on the PID-controlled drone. Show that $\ess = 0$ and find the
+        steady integral for $d = \SI{-2.943}{\newton}$.
+  \item At the Routh limit of the baseline PID loop, find the frequency and period of the sustained
+        oscillation, and the third (real) pole.
+  \item Repeat Example~W11 for a faster motor, $\tau_m = \SI{0.05}{\second}$: find $K_u$, $P_u$ and the
+        Z--N PID gains.
+  \item A larger drone has pitch inertia $J = \SI{0.03}{\kilo\gram\metre\squared}$ and $b = 0.01$. Design PD
+        attitude gains for $\zeta = 0.7$, $\omega_n = \SI{8}{\radian\per\second}$, and find the Routh limit on
+        $\Ki$.
+  \item With $\Tmax = 2mg$ and no drag, find the maximum climb acceleration and the minimum time to climb
+        \SI{10}{\metre} from rest and stop there (accelerate at full thrust, then brake with zero thrust).
+  \item Compare the 10--90\,\% rise time of the baseline PD loop predicted by Nise's formula with the
+        simulated value.
+\end{enumerate}
+
+\section{Tuning Scenarios}
+\begin{enumerate}[label=\textbf{T\arabic*.}]
+  \item A student's drone (P-only, $\Kp = 6$) bounces up and down for twenty seconds before settling. Which
+        gain should be added, and what value gives $\zeta = 0.7$?
+  \item After the fix of T1 the drone hovers steadily but \SI{2.45}{\metre} low. What should be added, and in
+        what range must the new gain lie?
+  \item A cautious student sets $\Kd = 12$ (with $\Kp = 6$, $\Ki = 1.5$). Describe and quantify the response,
+        and recommend a change.
+  \item After a \SI{30}{\metre} survey climb the drone overshoots to \SI{43}{\metre} before settling, although
+        the \SI{10}{\metre} climb was fine. Diagnose and fix.
+  \item The motors buzz and get hot in hover although the altitude looks fine. The barometer noise is about
+        \SI{2}{\centi\metre}. Diagnose and fix; give the filter cut-off frequency for $\tau_f = \SI{0.1}{\second}$.
+  \item To make the climb faster a student raises $\Kp$ from 6 to 16 with $\Kd = 3.7$. Find the new $\zeta$
+        and PD overshoot, and the $\Kd$ that restores $\zeta = 0.7$.
+\end{enumerate}
+
+%% =====================================================================
+\chapter{Answer Key}\label{ch:answers}
+
+All numerical answers were recomputed in Python (\texttt{scripts/verify\_answers.py}).
+
+\section{Beginner}
+\begin{enumerate}[label=\textbf{B\arabic*.}]
+  \item $T = mg = 2.0 \times 9.81 = \SI{19.62}{\newton}$.
+  \item $\ess = 14.715/8 = \SI{1.839}{\metre}$; it hovers at $\zinf = \SI{8.161}{\metre}$.
+  \item $\Kp = mg/\ess = 14.715/0.25 = \SI{58.86}{\newton\per\metre}$.
+  \item $e = \SI{3.5}{\metre}$; $u_P = 6 \times 3.5 = \SI{21}{\newton}$.
+  \item Rectangular: $0.5(10 + 8 + 5 + 3) = \SI{13.0}{\metre\second}$; trapezoidal:
+        $0.5(5 + 8 + 5 + 3 + 1) = \SI{11.0}{\metre\second}$; derivative $(2 - 3)/0.5 = \SI{-2}{\metre\per\second}$.
+  \item $\zeta = 1.5/6 = 0.25$; $\OS = 44.4\,\%$.
+  \item $\zeta = 7.5/6 = 1.25$: overdamped, no overshoot, slower rise; still \SI{2.45}{\metre} offset.
+  \item $a = (14.715 - 1.6 \times 9.81)/1.6 = \SI{-0.613}{\metre\per\second\squared}$: it sinks.
+\end{enumerate}
+
+\section{Intermediate}
+\begin{enumerate}[label=\textbf{I\arabic*.}]
+  \item $\omega_n = \sqrt{10/1.5} = \SI{2.582}{\radian\per\second}$; $\zeta = 4.5/(2\sqrt{15}) = 0.581$;
+        $\omega_d = \SI{2.102}{\radian\per\second}$; $t_p = \SI{1.495}{\second}$; $\OS = 10.6\,\%$;
+        $t_s \approx 4/1.5 = \SI{2.67}{\second}$.
+  \item $\Kd = 2(0.8)\sqrt{15} - 0.5 = \SI{5.697}{\newton\second\per\metre}$.
+  \item $\Ki < c\Kp/m = 0.5 \times 8/1.5 = 2.667$.
+  \item $\Ki < (0.5 + 2) \times 6/1.5 = 10$.
+  \item $I_\infty = mg/\Ki$: \SI{9.81}{\metre\second} ($\Ki = 1.5$), \SI{4.905}{\metre\second} ($\Ki = 3$).
+  \item $1.5s^3 + 4.2s^2 + 6s + 1.5 = 0$; roots $-1.2451 \pm 1.2955j$ and $-0.3097$ (stable).
+  \item $\Delta z = 0.5 \times 9.81/6 = \SI{0.8175}{\metre}$ lower.
+  \item $e = 6$, $\dot z = 0.05/0.01 = \SI{5}{\metre\per\second}$; $u = 36 + 7.5 - 18.5 = \SI{25.0}{\newton}$; not
+        saturated ($< \SI{29.43}{\newton}$).
+\end{enumerate}
+
+\section{Advanced}
+\begin{enumerate}[label=\textbf{A\arabic*.}]
+  \item At equilibrium $\dot I = 0 \Rightarrow z = r$; then $\Ki I_\infty = mg - d$, so
+        $I_\infty = (14.715 + 2.943)/1.5 = \SI{11.772}{\metre\second}$.
+  \item $\omega = \sqrt{\Kp/m} = \SI{2}{\radian\per\second}$, period $\pi = \SI{3.14}{\second}$; third pole
+        $-(c + \Kd)/m = -2.8$.
+  \item $\omega_u = \sqrt{0.5/0.075} = \SI{2.582}{\radian\per\second}$; $K_u = 1.525 \times 6.667 = 10.17$;
+        $P_u = \SI{2.433}{\second}$; Z--N: $\Kp = 6.10$, $\Ki = 5.01$, $\Kd = 1.86$.
+  \item $\Kp = J\omega_n^2 = 1.92$; $\Kd = 2\zeta\omega_nJ - b = 0.326$; $\Ki < (b + \Kd)\Kp/J = 0.336 \times
+        1.92/0.03 = 21.5$.
+  \item $a_{\max} = (\Tmax - mg)/m = g = \SI{9.81}{\metre\per\second\squared}$; braking at $T = 0$ also gives
+        $g$, so accelerate for half the distance: $t = 2\sqrt{10/9.81} = \SI{2.02}{\second}$. (The PID drone
+        takes \SI{1.82}{\second} just to rise from 10 to 90\,\%.)
+  \item $t_r \approx (1 - 0.4167 \times 0.7 + 2.917 \times 0.49)/2 = \SI{1.069}{\second}$; simulated
+        \SI{1.062}{\second} (0.6\,\% difference).
+\end{enumerate}
+
+\section{Tuning Scenarios}
+\begin{enumerate}[label=\textbf{T\arabic*.}]
+  \item $\zeta = 0.083$; add derivative action: $\Kd = 2(0.7)(3) - 0.5 = \SI{3.7}{\newton\second\per\metre}$.
+  \item Add integral action: $0 < \Ki < 16.8$; $\Ki = 1.5$ removes the offset in about \SI{5}{\second}.
+  \item $\zeta_{PD} = 12.5/6 = 2.08$ (heavily overdamped): rise time \SI{3.13}{\second}, a late 13.4\,\%
+        overshoot as the integral catches up, settling \SI{14.2}{\second}. Reduce $\Kd$ to about 3.7
+        (settling \SI{4.92}{\second}).
+  \item Integral windup during the long saturated climb (integral 5.6 times its steady value). Add clamping
+        anti-windup: overshoot falls from 43\,\% to 0.2\,\%, settling from \SI{12.8}{\second} to \SI{3.4}{\second}.
+  \item Noise amplified by the D term (thrust saturated 79\,\% of the time). Low-pass filter the D term (or use
+        the estimator's climb rate): $f_c = 1/(2\pi \times 0.1) = \SI{1.59}{\hertz}$; thrust noise falls from
+        \SI{13.6}{\newton} to \SI{0.84}{\newton}.
+  \item $\zeta = 4.2/(2\sqrt{24}) = 0.429$, PD overshoot 22.5\,\%; restore with
+        $\Kd = 1.4\sqrt{24} - 0.5 = 6.36$.
+\end{enumerate}
+
+%% =====================================================================
+\appendix
+\chapter{Quick Reference}\label{app:ref}
+\section{Formula sheet}
+\begin{center}
+\renewcommand{\arraystretch}{1.45}
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+Plant & $m\ddot z = T - mg - c\dot z + d(t)$, \ $0 \le T \le \Tmax$\\
+PID law & $u = \Kp e + \Ki\int_0^t e\,\dd\tau + \Kd\dot e$; on measurement: $-\Kd\dot z$; $\Ki = \Kp/T_i$, $\Kd = \Kp T_d$\\
+P / PD loop & $m\ddot z + (c + \Kd)\dot z + \Kp z = \Kp r - mg$; \ $\ess = mg/\Kp$\\
+PI / PID loop & $m\dddot z + (c + \Kd)\ddot z + \Kp\dot z + \Ki z = \Ki r$; \ $\ess = 0$, $\Ki I_\infty = mg$\\
+Second order & $\omega_n = \sqrt{\Kp/m}$, $\zeta = (c + \Kd)/(2\sqrt{m\Kp})$, $\omega_d = \omega_n\sqrt{1 - \zeta^2}$\\
+Metrics & $t_p = \pi/\omega_d$; $\OS = 100\e^{-\zeta\pi/\sqrt{1-\zeta^2}}$; $t_s \approx 4/(\zeta\omega_n)$;
+          $t_r \approx (1 - 0.4167\zeta + 2.917\zeta^2)/\omega_n$\\
+Routh (cubic) & $a_2a_1 > a_3a_0$; \ PID altitude: $\Ki < (c + \Kd)\Kp/m$; \ PI: $\Ki < c\Kp/m$\\
+Disturbance & PD: $\Delta\zinf = d/\Kp$; \ PID: $\Delta\zinf = 0$\\
+Ziegler--Nichols & PID: $\Kp = 0.6K_u$, $T_i = P_u/2$, $T_d = P_u/8$; motor lag: $K_u = c(m + c\tau_m)/(\tau_m m)$\\
+Discrete PID & $u_k = \Kp e_k + \Ki S_k - \Kd(z_k - z_{k-1})/h$, \ $S_{k+1} = S_k + he_k$\\
+D filter & $u^f_{D,k} = u^f_{D,k-1} + \frac{h}{\tau_f + h}(u_{D,k} - u^f_{D,k-1})$, \ $f_c = 1/(2\pi\tau_f)$\\
+Attitude & $J\ddot\theta = \tau - b\dot\theta + \tau_d$: replace $m \to J$, $c \to b$, $-mg \to \tau_d$\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Symbols and units}
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}l l l@{}}
+\toprule
+Symbol & Meaning & Unit\\
+\midrule
+$z$, $v = \dot z$ & altitude, climb rate & \si{\metre}, \si{\metre\per\second}\\
+$r$, $e = r - z$ & set-point, error & \si{\metre}\\
+$u$, $T$, $\Tmax$ & controller output, thrust, maximum thrust & \si{\newton}\\
+$m$, $g$, $c$ & mass, gravity, linear vertical drag & \si{\kilo\gram}, \si{\metre\per\second\squared}, \si{\newton\second\per\metre}\\
+$d$ & disturbance force & \si{\newton}\\
+$\Kp$, $\Ki$, $\Kd$ & proportional, integral, derivative gains & \si{\newton\per\metre}, \si{\newton\per(\metre\second)}, \si{\newton\second\per\metre}\\
+$T_i$, $T_d$ & integral time, derivative time & \si{\second}\\
+$S$, $I$ & running integral of the error & \si{\metre\second}\\
+$\omega_n$, $\omega_d$, $\zeta$ & natural and damped frequency, damping ratio & \si{\radian\per\second}, ---\\
+$t_r$, $t_p$, $t_s$, \OS, $\ess$ & rise, peak, settling time, overshoot, steady-state error & \si{\second}, \%, \si{\metre}\\
+$K_u$, $P_u$ & ultimate gain, ultimate period & \si{\newton\per\metre}, \si{\second}\\
+$\tau_m$, $\tau_f$ & motor lag, D-filter time constant & \si{\second}\\
+$h$ & controller sample time & \si{\second}\\
+$J$, $b$, $\theta$, $\tau$ & pitch inertia, damping, angle, torque & \si{\kilo\gram\metre\squared}, \si{\newton\metre\second}, \si{\radian}, \si{\newton\metre}\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+%% =====================================================================
+\backmatter
+\begin{thebibliography}{99}
+\addcontentsline{toc}{chapter}{Bibliography}
+\markboth{Bibliography}{Bibliography}
+
+\bibitem{ogata2010}
+K.~Ogata,
+\emph{Modern Control Engineering}, 5th ed.
+Upper Saddle River, NJ: Prentice Hall, 2010.
+
+\bibitem{nise2015}
+N.~S. Nise,
+\emph{Control Systems Engineering}, 7th ed.
+Hoboken, NJ: Wiley, 2015.
+
+\bibitem{astrom2021}
+K.~J. {\AA}str{\"o}m and R.~M. Murray,
+\emph{Feedback Systems: An Introduction for Scientists and Engineers}, 2nd ed.
+Princeton, NJ: Princeton University Press, 2021.
+
+\bibitem{quan2017}
+Q.~Quan,
+\emph{Introduction to Multicopter Design and Control}.
+Singapore: Springer, 2017.
+
+\bibitem{franklin2019}
+G.~F. Franklin, J.~D. Powell and A.~Emami-Naeini,
+\emph{Feedback Control of Dynamic Systems}, 8th ed.
+New York: Pearson, 2019.
+
+\bibitem{dorf2017}
+R.~C. Dorf and R.~H. Bishop,
+\emph{Modern Control Systems}, 13th ed.
+Hoboken, NJ: Pearson, 2017.
+
+\bibitem{astrom2006}
+K.~J. {\AA}str{\"o}m and T.~H{\"a}gglund,
+\emph{Advanced PID Control}.
+Research Triangle Park, NC: ISA -- The Instrumentation, Systems, and Automation Society, 2006.
+
+\bibitem{astrom1995}
+K.~J. {\AA}str{\"o}m and T.~H{\"a}gglund,
+\emph{PID Controllers: Theory, Design, and Tuning}, 2nd ed.
+Research Triangle Park, NC: Instrument Society of America, 1995.
+
+\bibitem{zn1942}
+J.~G. Ziegler and N.~B. Nichols,
+``Optimum settings for automatic controllers,''
+\emph{Transactions of the ASME}, vol.~64, pp.~759--768, 1942.
+
+\bibitem{beard2012}
+R.~W. Beard and T.~W. McLain,
+\emph{Small Unmanned Aircraft: Theory and Practice}.
+Princeton, NJ: Princeton University Press, 2012.
+
+\bibitem{mahony2012}
+R.~Mahony, V.~Kumar and P.~Corke,
+``Multirotor aerial vehicles: Modeling, estimation, and control of quadrotor,''
+\emph{IEEE Robotics \& Automation Magazine}, vol.~19, no.~3, pp.~20--32, 2012.
+
+\bibitem{boyce2017}
+W.~E. Boyce, R.~C. DiPrima and D.~B. Meade,
+\emph{Elementary Differential Equations and Boundary Value Problems}, 11th ed.
+Hoboken, NJ: Wiley, 2017.
+
+\bibitem{kreyszig2011}
+E.~Kreyszig,
+\emph{Advanced Engineering Mathematics}, 10th ed.
+Hoboken, NJ: Wiley, 2011.
+
+\bibitem{chapra2015}
+S.~C. Chapra and R.~P. Canale,
+\emph{Numerical Methods for Engineers}, 7th ed.
+New York: McGraw-Hill Education, 2015.
+
+\bibitem{scipy2020}
+P.~Virtanen \emph{et al.},
+``SciPy 1.0: Fundamental algorithms for scientific computing in Python,''
+\emph{Nature Methods}, vol.~17, pp.~261--272, 2020.
+
+\bibitem{grewal}
+B.~S. Grewal,
+\emph{Higher Engineering Mathematics}, 44th ed.
+New Delhi: Khanna Publishers, 2017.
+\end{thebibliography}
+
+\paragraph{Suggested reading by chapter.}
+Chapter~\ref{ch:prereq}: second-order ODEs and damping \cite[Ch.~3]{boyce2017}, \cite{kreyszig2011,grewal};
+RK4 \cite{chapra2015}.
+Chapters~\ref{ch:loop}--\ref{ch:pidlaw}: feedback loops and the PID law
+\cite{astrom2021,ogata2010,nise2015,franklin2019,dorf2017}.
+Chapters~\ref{ch:closed}--\ref{ch:metrics}: closed-loop response and time-domain specifications
+\cite[Ch.~4--5]{nise2015}, \cite{ogata2010,dorf2017}.
+Chapter~\ref{ch:stability}: Routh--Hurwitz \cite{nise2015,ogata2010}; tuning, windup and derivative filtering
+\cite{astrom1995,astrom2006,astrom2021}; the original Ziegler--Nichols rules \cite{zn1942}.
+Chapter~\ref{ch:apps}: multirotor dynamics and autopilot loops \cite{quan2017,beard2012,mahony2012}.
+Chapter~\ref{ch:algorithm}: numerical verification \cite{chapra2015,scipy2020}.
+
+\end{document}

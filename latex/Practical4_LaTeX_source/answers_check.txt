@@ -1,0 +1,210 @@
+================================================================================================
+CHAPTER 2 PREREQUISITE EXAMPLES
+================================================================================================
+P1 roots of r^2+5r+6                                           [-3. -2.]
+P1 roots of r^2+4r+4                                           [-2. -2.]
+P1 roots of r^2+2r+5                                           [-1.+2.j -1.-2.j]
+P2 e^{-t/tau} at t=tau, 2tau, 3tau, 4tau, 5tau                 [0.3679 0.1353 0.0498 0.0183 0.0067]
+P2 half-life ln2*tau with tau=0.5 s                            0.346574
+P3 hover torque check, 15 deg in rad                           0.261799
+================================================================================================
+WORKED EXAMPLES
+================================================================================================
+W1a m=1, c=2, k=10: wn, zeta, regime                           3.1623, 0.3162, underdamped
+W1b m=2, c=8, k=8: wn, zeta, regime                            2.0000, 1.0000, critically damped
+W1c m=0.5, c=6, k=4: wn, zeta, regime                          2.8284, 2.1213, overdamped
+W1a omega_d                                                    3
+W1c roots                                                      [-11.29150262  -0.70849738]
+W2 x''+2x'+5x=0, x0=1, v0=0                                    (sin(2*t)/2 + cos(2*t))*exp(-t)   [OK]
+W2 hand form                                                   (sin(2*t)/2 + cos(2*t))*exp(-t)   [OK]
+W2 envelope amplitude sqrt(1+1/4)                              1.11803
+W2 phase atan2(-0.5,1) (rad)                                   -0.463648
+W2 x(pi/2)= -e^{-pi/2}                                         -0.20788
+W2 first zero crossing t (tan2t=-2)                            1.01722
+W3 x''+6x'+9x=0, x0=2, v0=0                                    (6*t + 2)*exp(-3*t)   [OK]
+W3b x0=2, v0=-10                                               (2 - 4*t)*exp(-3*t)   [OK]
+W3b zero crossing t                                            0.5
+W3b time of minimum (s) 10/12                                  0.833333
+W3b minimum value (2-4t)e^{-3t} at t=5/6                       -0.109447
+W4 x''+5x'+4x=0, x0=1, v0=0                                    (4*exp(3*t) - 1)*exp(-4*t)/3   [OK]
+W4 hand form                                                   4*exp(-t)/3 - exp(-4*t)/3   [OK]
+W4 zeta                                                        1.25
+W4 x(1)                                                        0.484401
+W5 delta = ln(12/7.5)                                          0.470004
+W5 zeta                                                        0.074595
+W5 zeta approx delta/2pi                                       0.0748034
+W5 omega_d (rad/s)                                             7.85398
+W5 omega_n (rad/s)                                             7.87592
+W5 with J=0.030: k = J wn^2                                    1.86091
+W5 c = 2 zeta J wn                                             0.0352503
+W5 Q = 1/(2 zeta)                                              6.70286
+W6 zeta=0.02: Q                                                25
+W6 delta                                                       0.125689
+W6 fraction of energy lost per cycle                           0.222271
+W6 2pi / fraction                                              28.2681
+W6 cycles until amplitude 1/e  = 1/delta                       7.95616
+W7 c_crit (N s/m)                                              120
+W7 omega_n (rad/s)                                             100
+W7 zeta with c = 60                                            0.5
+W8 omega_n                                                     6
+W8 c for zeta=0.2                                              0.072
+W8 c for zeta=1.0                                              0.36
+W8 c for zeta=2.0                                              0.72
+W8 omega_d                                                     5.87878
+W8 damped period Td                                            1.06879
+W8 time of first undershoot pi/wd                              0.534396
+W8 first undershoot angle (deg)                                -7.89931
+W8 overshoot ratio                                             0.526621
+W8 second peak (deg) at Td                                     4.15994
+W8 envelope estimate 4/(zeta wn)                               3.33333
+W8 exact 2% settling (s)                                       3.26698
+W8 closed form at pi/wd vs formula (deg)                       -7.899309 vs -7.899309  [OK]
+W8 peak pitch rate (deg/s)                                     68.0521
+W9 critical 2% settling (s)                                    0.97232
+W9 critical closed form (deg)                                  (90*t + 15)*exp(-6*t)   [OK]
+W9 root (1+6t)e^{-6t}=0.02                                     0.97232
+W9 critical peak rate (deg/s) = 15 wn/e                        33.1091
+W9 overdamped roots                                            [ -1.60769515 -22.39230485]
+W9 dominant time constant (s)                                  0.622008
+W9 overdamped C1, C2 (deg)                                     16.160254, -1.160254
+W9 overdamped closed form                                      -5*sqrt(3)*(2 - sqrt(3))*exp(t*(-12 - 6*sqrt(3)))/2 + 5*sqrt(3)*(sqrt(3) + 2)*exp(t*(-12 + 6*sqrt(3)))/2   [OK]
+W9 overdamped 2% settling (s)                                  2.47965
+W9 overdamped peak rate (deg/s)                                19.6705
+W9 critical theta at t=0.5 (deg)                               2.98722
+W9 overdamped theta at t=0.5 (deg)                             7.23337
+W9 underdamped theta at t=0.5 (deg)                            -7.72698
+W10 omega_n                                                    15.8114
+W10 Kd                                                         0.0447214
+W10 poles                                                      [-11.18033989+11.18033989j -11.18033989-11.18033989j]
+W10 overshoot %                                                4.32139
+W10 omega_d                                                    11.1803
+W10 peak time pi/wd                                            0.280993
+W10 estimate 4/(zeta wn)                                       0.357771
+W10 exact 2% settling (release from rest)                      0.377107
+W10 Kd for zeta=1                                              0.0632456
+W10 exact 2% settling zeta=1                                   0.36897
+W11 undamped peak compression |v0|/wn (m)                      0.015
+W11 undamped peak force k|v0|/wn (N)                           90
+W11 zeta=0.2: c, max compression (mm), peak force (N)          24, 11.3420, 73.8827
+W11 zeta=0.3: c, max compression (mm), peak force (N)          36, 10.0732, 73.2063
+W11 zeta=0.5: c, max compression (mm), peak force (N)          60, 8.1944, 90.0000
+W11 zeta=1.0: c, max compression (mm), peak force (N)          120, 5.5182, 180.0000
+W11 zeta=2.0: c, max compression (mm), peak force (N)          240, 3.2784, 360.0000
+W11 zeta minimising peak force                                 0.264947
+W11 min peak force (N)                                         72.9112
+W11 c at optimum                                               31.7937
+W11 compression at optimum (mm)                                10.4869
+W11 critical: initial damper force c|v0| (N)                   180
+W12 omega_n, zeta                                              5.0, 0.6
+W12 m=2: k, c                                                  50.0, 12.0
+W12 omega_d, overshoot %                                       4.0, 9.4780
+W13 E0 (J)                                                     0.037011
+W13 delta for zeta=0.2                                         1.28255
+W13 E after one damped period (J)                              0.00284657
+W13 fraction remaining                                         0.0769115
+W13 c (N m s/rad)                                              0.072
+W13 peak dissipation power (W)                                 0.101571
+W13 integral c v^2 over one period (J)                         0.0341644
+W13 energy balance E0 - E(Td) vs integral                      0.034164443 vs 0.034164443  [OK]
+W14 zeta giving fastest 2% settling (grid 0.0005)              0.78
+W14 wn*ts at that zeta                                         3.60464
+W14 wn*ts at zeta=1                                            5.83392
+W14 wn*ts at zeta=0.5                                          8.07635
+W14 wn*ts at zeta=0.7071                                       5.96258
+W14 wn*ts at zeta=2                                            14.8779
+W14 overshoot at optimum %                                     1.99241
+W14 pitch (wn=6) optimum settling (s)                          0.600773
+================================================================================================
+ANSWER KEY: BEGINNER
+================================================================================================
+B1 roots / wn / zeta / regime                                  [-2.+3.j -2.-3.j], 3.6056, 0.5547, underdamped
+B2 roots / wn / zeta / regime                                  [-4. -4.], 4.0000, 1.0000, critically damped
+B3 roots / wn / zeta / regime                                  [-5. -2.], 3.1623, 1.1068, overdamped
+B4 c_crit m=2,k=50                                             20
+B5 wn, zeta, wd                                                3.0, 0.1000, 2.9850
+B6 Q for zeta=0.025                                            20
+B7 general (C1=1,C2=1 instance)                                (t + 1)*exp(-t)   [OK]
+B8                                                             exp(-t) - exp(-3*t)   [OK]
+B9 tau = 1/(zeta wn) for zeta=0.1, wn=10                       1
+B10 delta for zeta=0.1                                         0.631484
+B11 zeta for c=3, m=0.5, k=18                                  0.5
+B12 15 deg in rad; 0.5 rad in deg                              0.261799, 28.6479
+================================================================================================
+ANSWER KEY: INTERMEDIATE
+================================================================================================
+I1                                                             (sin(3*t)/3 + cos(3*t))*exp(-t)   [OK]
+I2 delta, zeta                                                 0.356675, 0.056675
+I3 delta, zeta                                                 0.321888, 0.051163
+I4 roll wn, c_crit                                             6.324555, 0.252982
+I5 overshoot % zeta=0.5                                        16.3034
+I6                                                             (1/10 - t)*exp(-10*t)   [OK]
+I6 min value at t=0.2                                          -0.0135335
+I7 roots, dominant tau                                         [ -1.52786405 -10.47213595], 0.654508
+I8 E0, E at next positive peak                                 0.5, 0.141407
+I9 power c v^2 (c=2, v=0.5)                                    0.5
+I10 critical c for J=0.03,k=1.08 ; time to 2% (s)              0.3600, 0.9723
+I11 theta at t=1 s, zeta=0.2 (deg)                             3.7906
+I12 Q from half-power? Q=wn/(2 zeta wn): zeta from Q=8         0.0625
+================================================================================================
+ANSWER KEY: ADVANCED
+================================================================================================
+A1 zeta from delta = 1                                         0.157177
+A2 wn, Kd, overshoot %, peak time                              15.8114, 0.05692, 9.4780, 0.24836
+A3 c_crit, c(zeta=0.5)                                         100.0, 50.0
+A3 max compression (mm), peak force (N)                        10.9259, 100.0000
+A3 undamped compression (mm)                                   20
+A4 Kp, Kd, zeta, wn                                            1.25, 0.4, 0.8, 5
+A5 = W14 (fastest settling zeta)                               0.78
+A6 c where poles meet (m=1,k=16)                               8
+A6 poles at c=20                                               [-19.16515139  -0.83484861]
+A6 poles at c=4                                                [-2.+3.46410162j -2.-3.46410162j]
+A7 RK4 h=0.01 x(5)                                             -0.336852
+A7 exact x(5)                                                  -0.336852
+A7 max |error| on [0,5]                                        4.75915e-09
+A7 error ratio h=0.02/h=0.01 (expect ~16)                      16.0351
+A8 dE/dt simplified                                            -c*Derivative(x(t), t)**2
+================================================================================================
+TABLE: Q-factor table in Chapter 4 (zeta, Q, delta, e^-delta, overshoot %, wd/wn)
+================================================================================================
+zeta=0.0100                                                    Q=50.0000  delta=0.0628  e^-d=0.9391  OS=96.91%  wd/wn=0.99995
+zeta=0.0500                                                    Q=10.0000  delta=0.3146  e^-d=0.7301  OS=85.45%  wd/wn=0.99875
+zeta=0.1000                                                    Q=5.0000  delta=0.6315  e^-d=0.5318  OS=72.92%  wd/wn=0.99499
+zeta=0.2000                                                    Q=2.5000  delta=1.2825  e^-d=0.2773  OS=52.66%  wd/wn=0.97980
+zeta=0.5000                                                    Q=1.0000  delta=3.6276  e^-d=0.02658  OS=16.30%  wd/wn=0.86603
+zeta=0.7071                                                    Q=0.7071  delta=6.2832  e^-d=0.001867  OS=4.32%  wd/wn=0.70711
+SymPy listing: c=2,6,10 with m=1,k=9,x0=1,v0=0                 
+   c=2                                                         (sqrt(2)*sin(2*sqrt(2)*t)/4 + cos(2*sqrt(2)*t))*exp(-t)
+   c=6                                                         (3*t + 1)*exp(-3*t)
+   c=10                                                        (9*exp(8*t) - 1)*exp(-9*t)/8
+================================================================================================
+CHAPTER 5 VERIFICATION TEXT: RK4 h=0.01 max error (deg) for pitch cases
+================================================================================================
+zeta=0.2                                                       3.01029e-06
+zeta=1.0                                                       1.99135e-06
+zeta=2.0                                                       1.07193e-05
+================================================================================================
+CHAPTER 6 APPLICATION NUMBERS
+================================================================================================
+roll wn, zeta with c=0.36, ts, c_crit                          7.3485, 1.2247, 1.1104, 0.2939
+overshoot at zeta=0.3 (%)                                      37.2326
+gimbal zeta=0.1000: Kd (mN m s/rad), OS %, ts                  6.32, 72.92, 2.4276
+gimbal zeta=0.4000: Kd (mN m s/rad), OS %, ts                  25.30, 25.38, 0.5319
+gimbal zeta=0.7071: Kd (mN m s/rad), OS %, ts                  44.72, 4.32, 0.3771
+gimbal zeta=1.0000: Kd (mN m s/rad), OS %, ts                  63.25, 0.00, 0.3690
+gimbal zeta=2.0000: Kd (mN m s/rad), OS %, ts                  126.49, 0.00, 0.9410
+gimbal Kd at zeta=0.78 (mN m s/rad)                            49.3315
+logdec synthetic: zeta, wd, wn, true wn                        0.05725, 7.5701, 7.5825, 7.5398
+logdec errors: zeta %, wn %                                    4.59, 0.57
+================================================================================================
+CROSS-CHECKS: closed form vs solve_ivp (max abs difference)
+================================================================================================
+m=1, c=2, k=5                                                  1.68e-12  [OK]
+m=1, c=6, k=9                                                  1.22e-12  [OK]
+m=1, c=5, k=4                                                  4.88e-13  [OK]
+m=1, c=6, k=9                                                  1.48e-12  [OK]
+m=0.03, c=0.072, k=1.08                                        8.56e-13  [OK]
+m=0.03, c=0.36, k=1.08                                         1.63e-13  [OK]
+m=0.03, c=0.72, k=1.08                                         3.22e-13  [OK]
+m=0.6, c=60, k=6000                                            2.34e-14  [OK]
+
+ALL CHECKS PASSED

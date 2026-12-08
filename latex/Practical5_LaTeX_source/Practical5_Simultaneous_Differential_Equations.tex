@@ -1,0 +1,2714 @@
+%% ======================================================================
+%%  Practical 5 -- Solution of Simultaneous Differential Equations
+%%  Solving Coupled Linear Systems & Application to Simplified
+%%  Multivariable Drone Dynamics
+%%  B.Sc. Drone Science, Semester IV, Minor-6 (Practical)
+%%  BDSFP4P02 : Differential Equations
+%%  Compile with:  latexmk -pdf Practical5_Simultaneous_Differential_Equations.tex
+%%  (needs dronemanual.sty v1.4 and the figures/ folder next to this file)
+%% ======================================================================
+\documentclass[11pt,a4paper,openany]{book}
+\usepackage{dronemanual}
+\usepackage{needspace}
+
+\manualsetup{
+  course     = {B.Sc. Drone Science},
+  semester   = {Semester IV \,\textbullet\, Minor-6 : Practical},
+  subject    = {Differential Equations},
+  code       = {BDSFP4P02},
+  practical  = {Practical 5},
+  title      = {Simultaneous Differential Equations},
+  subtitle   = {Solving Coupled Linear Systems \& Application to\\
+                Simplified Multivariable Drone Dynamics},
+  instructor = {Amogh Lanjewar},
+  year       = {Academic Year 2026--27},
+  emblem     = {$A$},
+  coverart   = {phase},
+}
+
+\graphicspath{{figures/}}
+\allowdisplaybreaks
+\raggedbottom
+\newcommand{\iu}{\mathrm{i}}
+\newcommand{\vb}[1]{\mathbf{#1}}
+\newcommand{\X}{\mathbf{X}}
+\newcommand{\Xd}{\dot{\mathbf{X}}}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\T}{^{\mathsf T}}
+\renewcommand{\Re}{\operatorname{Re}}
+\renewcommand{\Im}{\operatorname{Im}}
+\newcommand{\mat}[1]{\begin{bmatrix}#1\end{bmatrix}}
+\newcommand{\smat}[1]{\left[\begin{smallmatrix}#1\end{smallmatrix}\right]}
+\pretocmd{\section}{\Needspace{8\baselineskip}}{}{}
+\pretocmd{\subsection}{\Needspace{5\baselineskip}}{}{}
+\makeatletter
+\renewcommand\mainmatter{\clearpage\@mainmattertrue\pagenumbering{arabic}}
+\def\theHtcb@cnt@definition{\thechapter.\arabic{tcb@cnt@definition}}
+\def\theHtcb@cnt@droneapp{\thechapter.\arabic{tcb@cnt@droneapp}}
+\makeatother
+\tikzset{
+  blk/.style={draw=dmNavy,fill=dmSky,thick,rounded corners=3pt,minimum height=11mm,minimum width=26mm,
+              align=center,font=\sffamily\small},
+  sum/.style={draw=dmNavy,fill=white,thick,circle,minimum size=6mm,inner sep=0pt},
+  sig/.style={-{Stealth[length=2.6mm]},thick,dmNavy},
+  cpl/.style={-{Stealth[length=2.6mm]},very thick,dmOrange},
+  fstart/.style={draw=dmTeal,fill=dmTeal!12,thick,rounded corners=8pt,minimum width=44mm,minimum height=9mm,
+                 align=center,font=\sffamily\small},
+  fproc/.style={draw=dmNavy,fill=dmSky,thick,minimum width=60mm,minimum height=9mm,align=center,
+                font=\sffamily\small},
+  fdec/.style={draw=dmOrange,fill=orange!8,thick,diamond,aspect=2.4,inner sep=1pt,align=center,
+               font=\sffamily\small},
+  fout/.style={draw=dmGreen,fill=green!6,thick,rounded corners=3pt,minimum height=9mm,align=center,
+               font=\sffamily\footnotesize},
+  farr/.style={-{Stealth[length=2.4mm]},thick,dmGrey},
+}
+
+\begin{document}
+\frontmatter
+\makemanualtitle
+
+%% ---------------------------------------------------------------------
+\chapter*{Preface}
+\addcontentsline{toc}{chapter}{Preface}
+\markboth{Preface}{Preface}
+
+Practicals~1 to~4 each studied \emph{one} quantity at a time: a battery's temperature, a
+motor's speed, a gimbal's angle, a drone's pitch. Each obeyed a single differential
+equation. A real aircraft is never that polite. Tip a quadcopter's nose down and it
+starts to move forward; moving forward creates drag and makes the flight controller pitch
+the nose back up; that changes the speed again. Push current into a drone motor and the
+rotor speeds up; a faster rotor generates a back-voltage that pushes the current down.
+In both cases two quantities are \textbf{coupled}: the rate of change of each depends on
+the other. Neither can be solved alone.
+
+The mathematical object that describes such behaviour is a \textbf{system of simultaneous
+(coupled) linear differential equations},
+\[
+  \frac{\dd\X}{\dd t} = A\X + B\,\vb u(t),
+\]
+in which the state vector $\X$ collects all the coupled quantities, the matrix $A$ records
+who affects whom, and $B\vb u$ collects the external inputs such as battery voltage, wind
+or pilot commands. This is the \textbf{state-space} form used by every modern flight
+controller, autopilot and drone-simulation package.
+
+This manual accompanies Practical~5 of \emph{BDSFP4P02: Differential Equations}. It starts
+with the matrix algebra you need (determinants, eigenvalues and eigenvectors), then teaches
+two solution methods: the \textbf{method of elimination}, which turns a $2\times2$ system
+back into a single second-order equation of the kind you solved in Practical~4, and the
+\textbf{eigenvalue--eigenvector method}, which works for any size of system and reveals its
+structure. We treat the three eigenvalue cases (distinct real, complex conjugate and
+repeated), classify the equilibrium in the \textbf{phase plane} (nodes, saddles, spirals
+and centres), and finish the theory with non-homogeneous systems, including the
+\textbf{matrix exponential} $\e^{At}$.
+
+The second half applies all of this to three simplified multivariable drone models: the
+\textbf{longitudinal} coupling of forward speed and pitch, the \textbf{vertical} and
+\textbf{lateral} (roll--sway) dynamics, and the \textbf{electromechanical} coupling of
+current and speed inside a brushless drone motor. A bank of worked examples, graded
+exercises with a complete answer key, and a Google Colab notebook complete the practical.
+
+\paragraph{How to use this manual.}
+\begin{itemize}
+  \item \textbf{Before the lab session:} read Chapters~\ref{ch:prereq}--\ref{ch:eigen} and try
+        Examples~W1--W4 of Chapter~\ref{ch:worked} with a calculator.
+  \item \textbf{During the lab session:} follow the procedure in Chapter~\ref{ch:lab}, run the
+        accompanying Google Colab notebook \texttt{Practical5\_Coupled\_Systems\_Drone\_Dynamics.ipynb}
+        and fill in the observation tables.
+  \item \textbf{After the lab session:} work through the problem bank
+        (Chapter~\ref{ch:problems}), check your answers in Chapter~\ref{ch:answers}, and
+        prepare the viva-voce questions at the end of Chapter~\ref{ch:lab}.
+\end{itemize}
+
+\paragraph{Conventions.}
+The colour coding of Practicals~1--4 is kept: \textcolor{dmNavy}{\textbf{blue}} boxes
+hold definitions, \textcolor{dmRed}{\textbf{red}} boxes theorems,
+\textcolor{dmTeal}{\textbf{teal}} boxes worked examples, \textcolor{dmOrange}{\textbf{orange}}
+boxes drone applications and \textcolor{dmGreen}{\textbf{green}} boxes tips. Vectors and
+matrices are bold or capital ($\X$, $\vb v$, $A$); $\X\T$ is the transpose. Dots and primes
+both denote time derivatives. SI units are used throughout. Angles inside formulas are in
+radians; angles quoted for drones are in degrees for readability.
+
+\paragraph{About the numbers.}
+The drone and motor parameters used in this manual (for example a motor resistance
+$R = \SI{0.20}{\ohm}$, inductance $L = \SI{0.50}{\milli\henry}$, torque constant
+$K = \SI{0.010}{\newton\metre\per\ampere}$ and a speed-hold gain of
+$\SI{0.05}{\radian}$ per \si{\metre\per\second}) are \textbf{illustrative example values}
+chosen to be representative of a small quadcopter of about \SI{1.5}{\kilo\gram} with
+2212-class outrunner motors; they are not measurements of any particular aircraft or
+product. Several hand-calculation examples use deliberately rounded ``scaled'' numbers
+(for instance $g \approx \SI{10}{\metre\per\second\squared}$) so that the eigenvalues come out
+as integers; this is stated wherever it is done.
+
+\paragraph{About the illustrations.}
+The three explanatory illustrations
+(Figures~\ref{fig:ill-coupled}, \ref{fig:ill-motor} and~\ref{fig:ill-poster}) were therefore
+drawn programmatically in Python with Matplotlib, directly from the model equations. The block diagrams, the motor
+circuit and the flowcharts are drawn in Ti\textit{k}Z, and every graph is plotted from the
+code described in Chapter~\ref{ch:lab}. Every closed-form solution in the worked examples
+and the answer key has been checked with SymPy by substitution into the system and the
+initial conditions, and every numerical value recomputed with NumPy/SciPy
+(\texttt{scripts/verify\_answers.py}; the output is in \texttt{answers\_check.txt}).
+
+\bigskip
+\hfill\begin{tabular}{r}
+\textbf{Amogh Lanjewar}\\
+\emph{Course Instructor, BDSFP4P02}
+\end{tabular}
+
+%% ---------------------------------------------------------------------
+\chapter*{Learning Outcomes}
+\addcontentsline{toc}{chapter}{Learning Outcomes}
+\markboth{Learning Outcomes}{Learning Outcomes}
+
+\begin{objectives}[Aim of Practical 5]
+To formulate systems of simultaneous linear first-order differential equations in scalar
+and matrix state-space form $\dot\X = A\X + B\vb u(t)$; to solve them analytically by the
+method of elimination and by the eigenvalue--eigenvector method (distinct real, complex and
+repeated eigenvalues), and numerically with SciPy; to classify the equilibrium in the
+phase plane; to solve simple non-homogeneous systems; and to apply the results to the
+coupled longitudinal, vertical and lateral dynamics of a UAV and to the coupled
+electrical--mechanical dynamics of a drone motor.
+\end{objectives}
+
+\noindent After completing this practical you should be able to:
+\begin{enumerate}[label=\textbf{LO\arabic*.},leftmargin=3.2em]
+  \item \textbf{Compute} determinants, matrix products, inverses, eigenvalues and eigenvectors
+        of $2\times2$ (and simple $3\times3$) matrices.
+  \item \textbf{Write} a set of coupled linear ODEs, or a single higher-order ODE, in matrix
+        state-space form $\dot\X = A\X + B\vb u$, and \textbf{identify} the coupling terms.
+  \item \textbf{Solve} a $2\times2$ system by the method of elimination.
+  \item \textbf{Solve} homogeneous systems $\dot\X = A\X$ by the eigenvalue--eigenvector
+        method in all three cases, and fit the constants to initial conditions.
+  \item \textbf{Classify} the origin as a stable or unstable node, saddle, spiral or centre
+        from the eigenvalues or from the trace and determinant, and \textbf{sketch} the phase
+        portrait.
+  \item \textbf{Solve} non-homogeneous systems with constant or sinusoidal input by
+        undetermined coefficients, and \textbf{use} the matrix exponential $\e^{At}$.
+  \item \textbf{Implement} the solution in Python (NumPy \texttt{eig}, SciPy
+        \texttt{solve\_ivp} and \texttt{expm}, Matplotlib quiver plots) and verify the
+        analytical results numerically.
+  \item \textbf{Model and interpret} coupled drone dynamics: speed--pitch, altitude--climb
+        rate, sway--roll, and motor current--speed.
+\end{enumerate}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{@{}l X c@{}}
+\toprule
+\textbf{Chapter} & \textbf{Content} & \textbf{Level}\\
+\midrule
+\ref{ch:prereq}   & Prerequisites: matrices, determinants, products, eigenvalues and eigenvectors, single linear ODEs & Beginner\\
+\ref{ch:model}    & Coupled systems: scalar and state-space form, coupling in drones, block diagrams & Beginner\\
+\ref{ch:elim}     & The method of elimination & Beginner\\
+\ref{ch:eigen}    & The eigenvalue--eigenvector method: real, complex and repeated eigenvalues & Core\\
+\ref{ch:phase}    & Phase plane and stability classification & Core\\
+\ref{ch:nonhom}   & Non-homogeneous systems and the matrix exponential & Advanced\\
+\ref{ch:apps}     & Drone applications: longitudinal, vertical, lateral and motor dynamics & Applied\\
+\ref{ch:numerics} & Algorithm, flowchart and numerical solution & Advanced\\
+\ref{ch:worked}   & Worked examples & All levels\\
+\ref{ch:lab}      & Laboratory procedure, Python code, observations, viva & Practical\\
+\ref{ch:problems} & Graded practice problem bank & All levels\\
+\ref{ch:answers}  & Answer key & ---\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\tableofcontents
+
+%% =====================================================================
+\mainmatter
+\chapter{Prerequisites: The Toolkit You Need}\label{ch:prereq}
+
+\begin{objectives}[In this chapter]
+Vectors and matrices; matrix multiplication; determinants and the inverse of a $2\times2$
+matrix; linear systems of algebraic equations; eigenvalues and eigenvectors, including
+complex ones; and a review of the single first-order linear ODE from Practical~1 and the
+second-order ODE from Practical~4.
+\end{objectives}
+
+\section{Vectors and Matrices}\label{sec:matrices}
+
+A \textbf{column vector} with $n$ entries is written
+\[
+  \X = \mat{x_1\\ x_2\\ \vdots\\ x_n},\qquad \X\T = \mat{x_1 & x_2 & \cdots & x_n}.
+\]
+In this practical the entries of $\X$ will be physical quantities that change with time,
+for example a drone's forward speed $u$ and pitch angle $\theta$, so we write
+$\X(t) = (u(t), \theta(t))\T$. A \textbf{matrix} is a rectangular table of numbers; an
+$m\times n$ matrix has $m$ rows and $n$ columns. For most of this practical the matrices are
+square, $2\times2$:
+\[
+  A = \mat{a & b\\ c & d}.
+\]
+
+\begin{definition}{Basic matrix vocabulary}{vocab}
+\begin{itemize}
+  \item The \textbf{main diagonal} of a square matrix holds the entries $a_{11}, a_{22}, \dots$
+        (here $a$ and $d$). The \textbf{trace} is their sum: $\tr A = a + d$.
+  \item The entries \textbf{off} the main diagonal ($b$ and $c$) will turn out to be the
+        \textbf{coupling} terms of a differential system.
+  \item The \textbf{identity} $I = \smat{1&0\\0&1}$ satisfies $IA = AI = A$ and $I\X = \X$.
+  \item A \textbf{diagonal} matrix has zeros off the diagonal; a \textbf{triangular} matrix
+        has zeros above (lower triangular) or below (upper triangular) the diagonal.
+  \item The \textbf{transpose} $A\T$ swaps rows and columns; $A$ is \textbf{symmetric} if $A\T = A$.
+\end{itemize}
+\end{definition}
+
+Matrices of the same size are added entry by entry, and a scalar multiplies every entry:
+\[
+  \mat{1&2\\3&4} + \mat{0&-1\\5&2} = \mat{1&1\\8&6},\qquad
+  3\mat{1&2\\3&4} = \mat{3&6\\9&12}.
+\]
+
+\section{Matrix Multiplication}\label{sec:matmul}
+
+The product of an $m\times n$ matrix $A$ and an $n\times p$ matrix $B$ is the $m\times p$
+matrix whose $(i,j)$ entry is the \textbf{dot product of row $i$ of $A$ with column $j$ of
+$B$}:
+\[
+  (AB)_{ij} = \sum_{k=1}^{n} a_{ik}\,b_{kj}.
+\]
+The most important special case for us is a matrix times a vector:
+\begin{equation}\label{eq:Ax}
+  A\X = \mat{a&b\\c&d}\mat{x\\y} = \mat{ax + by\\ cx + dy}.
+\end{equation}
+Read~\eqref{eq:Ax} carefully: the first entry of $A\X$ mixes $x$ \emph{and} $y$ unless
+$b = 0$, and the second mixes them unless $c = 0$. That mixing is exactly what ``coupled''
+will mean.
+
+\begin{example}{Products}{prod}
+\[
+  \mat{1&2\\0&1}\mat{3&-1\\2&5} = \mat{1\cdot3 + 2\cdot2 & 1\cdot(-1) + 2\cdot5\\
+                                       0\cdot3 + 1\cdot2 & 0\cdot(-1) + 1\cdot5}
+  = \mat{7&9\\2&5},\qquad
+  \mat{-1&-10\\0.5&-3}\mat{2\\0} = \mat{-2\\1}.
+\]
+\end{example}
+
+\begin{warning}[Order matters]
+In general $AB \ne BA$. For instance
+$\smat{0&1\\0&0}\smat{0&0\\1&0} = \smat{1&0\\0&0}$ but
+$\smat{0&0\\1&0}\smat{0&1\\0&0} = \smat{0&0\\0&1}$. Always keep matrices in the order in which
+they appear. A product $AB$ exists only if the number of columns of $A$ equals the number of
+rows of $B$.
+\end{warning}
+
+\section{Determinants and the Inverse}\label{sec:det}
+
+\begin{definition}{Determinant}{det}
+The determinant of a $2\times2$ matrix is
+\[
+  \det A = \begin{vmatrix} a&b\\ c&d\end{vmatrix} = ad - bc .
+\]
+For a $3\times3$ matrix, expand along the first row:
+\[
+  \begin{vmatrix} a_{11}&a_{12}&a_{13}\\ a_{21}&a_{22}&a_{23}\\ a_{31}&a_{32}&a_{33}\end{vmatrix}
+  = a_{11}\begin{vmatrix} a_{22}&a_{23}\\ a_{32}&a_{33}\end{vmatrix}
+  - a_{12}\begin{vmatrix} a_{21}&a_{23}\\ a_{31}&a_{33}\end{vmatrix}
+  + a_{13}\begin{vmatrix} a_{21}&a_{22}\\ a_{31}&a_{32}\end{vmatrix}.
+\]
+\end{definition}
+
+Geometrically, $|\det A|$ is the factor by which $A$ scales areas, and the sign says
+whether $A$ preserves or flips orientation. The determinant of a triangular matrix is the
+product of its diagonal entries.
+
+\begin{theorem}{Inverse of a $2\times2$ matrix}{inverse}
+If $\det A = ad - bc \neq 0$, then $A$ is invertible and
+\[
+  A^{-1} = \frac{1}{ad - bc}\mat{d & -b\\ -c & a},\qquad AA^{-1} = A^{-1}A = I .
+\]
+If $\det A = 0$, $A$ is \textbf{singular}: it has no inverse, and the equation $A\vb v = \vb 0$
+has non-zero solutions $\vb v$.
+\end{theorem}
+
+\begin{example}{Determinant and inverse}{inv}
+For $A = \smat{-10&-5\\4&-1}$ (the scaled motor matrix of Chapter~\ref{ch:apps}):
+$\det A = (-10)(-1) - (-5)(4) = 10 + 20 = 30$ and
+\[
+  A^{-1} = \frac{1}{30}\mat{-1 & 5\\ -4 & -10}.
+\]
+Check: $\smat{-10&-5\\4&-1}\smat{-1&5\\-4&-10} = \smat{10+20 & -50+50\\ -4+4 & 20+10} = 30I$. \checkmark
+\end{example}
+
+\section{Linear Algebraic Systems}\label{sec:linsys}
+
+The pair of equations $ax + by = p$, $cx + dy = q$ is the matrix equation $A\X = \vb p$.
+If $\det A \ne 0$ it has exactly one solution $\X = A^{-1}\vb p$ (equivalently, by Cramer's
+rule, $x = (pd - bq)/\det A$, $y = (aq - pc)/\det A$). If $\det A = 0$ there are either no
+solutions or infinitely many. Two situations will recur:
+\begin{itemize}
+  \item \textbf{Fitting initial conditions:} the constants $c_1, c_2$ of a general solution
+        satisfy $c_1\vb v_1 + c_2\vb v_2 = \X_0$, a $2\times2$ system with matrix
+        $[\vb v_1\ \vb v_2]$.
+  \item \textbf{Finding an eigenvector:} $(A - \lambda I)\vb v = \vb 0$ with
+        $\det(A - \lambda I) = 0$, which has infinitely many solutions (all multiples of one
+        vector). Its two equations are then multiples of each other, so \emph{one} of them is
+        enough.
+\end{itemize}
+
+\section{Eigenvalues and Eigenvectors}\label{sec:eig}
+
+Most vectors change direction when multiplied by a matrix. A few special directions do not.
+
+\begin{definition}{Eigenvalue and eigenvector}{eigdef}
+A number $\lambda$ is an \textbf{eigenvalue} of the square matrix $A$, and the non-zero vector
+$\vb v$ a corresponding \textbf{eigenvector}, if
+\[
+  A\vb v = \lambda\vb v .
+\]
+Along an eigenvector, $A$ acts like multiplication by the single number $\lambda$.
+\end{definition}
+
+Rewrite $A\vb v = \lambda\vb v$ as $(A - \lambda I)\vb v = \vb 0$. A non-zero solution
+exists only if $A - \lambda I$ is singular, so
+\begin{equation}\label{eq:chareq}
+  \det(A - \lambda I) = 0 .
+\end{equation}
+For a $2\times 2$ matrix this \textbf{characteristic equation} is a quadratic:
+\begin{equation}\label{eq:char2}
+  \begin{vmatrix} a-\lambda & b\\ c & d-\lambda\end{vmatrix}
+  = \lambda^2 - (a + d)\lambda + (ad - bc) = \lambda^2 - \tau\lambda + \Delta = 0,
+\end{equation}
+where $\tau = \tr A$ and $\Delta = \det A$. Hence
+\begin{equation}\label{eq:eigformula}
+  \boxed{\;\lambda_{1,2} = \frac{\tau \pm \sqrt{\tau^2 - 4\Delta}}{2},\qquad
+  \lambda_1 + \lambda_2 = \tau,\qquad \lambda_1\lambda_2 = \Delta\;}
+\end{equation}
+The \textbf{discriminant} $\tau^2 - 4\Delta$ plays the role it played in Practical~4: positive
+gives two real eigenvalues, zero a repeated one, and negative a complex-conjugate pair.
+
+\begin{keypoint}[Recipe for a $2\times2$ eigenproblem]
+\begin{enumerate}
+  \item Compute $\tau = a + d$ and $\Delta = ad - bc$, then $\lambda$ from~\eqref{eq:eigformula}.
+  \item For each $\lambda$, write \emph{one} row of $(A - \lambda I)\vb v = \vb 0$, e.g.\
+        $(a - \lambda)v_1 + b v_2 = 0$, and pick a convenient solution, e.g.\
+        $\vb v = (b,\ \lambda - a)\T$ (if $b \ne 0$).
+  \item Check: $A\vb v$ should equal $\lambda\vb v$.
+\end{enumerate}
+\end{keypoint}
+
+\begin{example}{Eigenvalues and eigenvectors of a symmetric matrix}{eigsym}
+$A = \smat{2&1\\1&2}$: $\tau = 4$, $\Delta = 3$, $\lambda^2 - 4\lambda + 3 = (\lambda-1)(\lambda-3) = 0$.
+
+\step{$\lambda_1 = 3$:} $(2-3)v_1 + v_2 = 0 \Rightarrow v_2 = v_1$, so $\vb v_1 = (1, 1)\T$.
+Check: $A\vb v_1 = (3, 3)\T = 3\vb v_1$. \checkmark
+
+\step{$\lambda_2 = 1$:} $(2-1)v_1 + v_2 = 0 \Rightarrow v_2 = -v_1$, so $\vb v_2 = (1, -1)\T$.
+Check: $A\vb v_2 = (1, -1)\T$. \checkmark
+
+\noindent Figure~\ref{fig:eiggeom} shows what this means: the two eigen-directions are only
+stretched, while every other vector is also turned.
+\end{example}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.62\textwidth]{plot_eigen_geometry.pdf}
+\caption{Geometric meaning of eigenvectors. $A = \smat{2&1\\1&2}$ maps the unit circle (dotted)
+to an ellipse (dashed). The eigenvectors $(1,1)$ and $(1,-1)$ (green, teal) are stretched by 3
+and 1 without turning; the ordinary vector $(1,0)$ (red) is stretched \emph{and} rotated.}
+\label{fig:eiggeom}
+\end{figure}
+
+\subsection{Complex eigenvalues}
+If $\tau^2 < 4\Delta$ the eigenvalues are $\lambda = \alpha \pm \iu\beta$ with
+$\alpha = \tau/2$, $\beta = \sqrt{4\Delta - \tau^2}/2$. The eigenvectors are then complex too,
+and come in conjugate pairs: if $\vb v = \vb a + \iu\vb b$ belongs to $\alpha + \iu\beta$,
+then $\bar{\vb v} = \vb a - \iu\vb b$ belongs to $\alpha - \iu\beta$. Recall from
+Practical~3 Euler's formula $\e^{\iu\beta t} = \cos\beta t + \iu\sin\beta t$; it will turn a complex
+exponential solution into real sines and cosines in Section~\ref{sec:complexeig}.
+
+\begin{example}{A complex eigenpair}{eigcx}
+$A = \smat{-1&-10\\0.5&-3}$: $\tau = -4$, $\Delta = 3 + 5 = 8$, $\tau^2 - 4\Delta = -16$, so
+$\lambda = (-4 \pm 4\iu)/2 = -2 \pm 2\iu$. For $\lambda = -2 + 2\iu$ the first row gives
+$(-1 + 2 - 2\iu)v_1 - 10v_2 = 0$, i.e.\ $v_2 = \tfrac{1 - 2\iu}{10}v_1$. Taking $v_1 = 10$:
+\[
+  \vb v = \mat{10\\ 1 - 2\iu} = \underbrace{\mat{10\\1}}_{\vb a} + \iu\underbrace{\mat{0\\-2}}_{\vb b}.
+\]
+\end{example}
+
+\subsection{Repeated eigenvalues}
+If $\tau^2 = 4\Delta$ there is a single eigenvalue $\lambda = \tau/2$ of algebraic
+multiplicity two. Either $A = \lambda I$ (every vector is an eigenvector), or there is only
+\emph{one} independent eigenvector. In the second case we shall need a
+\textbf{generalised eigenvector} $\vb w$, defined by $(A - \lambda I)\vb w = \vb v$.
+
+\begin{example}{Repeated eigenvalue}{eigrep}
+$A = \smat{0&1\\-4&-4}$: $\tau = -4$, $\Delta = 4$, $\tau^2 - 4\Delta = 0$, $\lambda = -2$ (double).
+$(A + 2I)\vb v = \smat{2&1\\-4&-2}\vb v = \vb 0$ gives $\vb v = (1, -2)\T$ only. Solving
+$(A + 2I)\vb w = \vb v$: $2w_1 + w_2 = 1$; take $w_1 = 0$, $w_2 = 1$, so $\vb w = (0, 1)\T$.
+\end{example}
+
+\subsection{Larger matrices}
+For an $n\times n$ matrix $\det(A - \lambda I)$ is a polynomial of degree $n$ with $n$ roots
+(counting multiplicity); the sum of the eigenvalues is $\tr A$ and their product is
+$\det A$. For a \textbf{triangular} matrix the eigenvalues are simply the diagonal entries.
+By hand we shall go no further than triangular or easily factorised $3\times3$ examples;
+\texttt{numpy.linalg.eig} handles the rest.
+
+\section{Review: One Linear ODE}\label{sec:onelinear}
+
+\subsection{First order (Practical 1)}
+The equation $\dot x = ax$ has solution $x(t) = x_0\e^{at}$: decay if $a < 0$, growth if
+$a > 0$. With a constant input, $\dot x = ax + f$ ($a \ne 0$), the solution is
+\begin{equation}\label{eq:firstorder}
+  x(t) = x_{ss} + (x_0 - x_{ss})\e^{at},\qquad x_{ss} = -\frac{f}{a},
+\end{equation}
+with time constant $1/|a|$ when $a < 0$ (Figure~\ref{fig:singleode}). The vector version of
+this formula, $\X(t) = \X_{ss} + \e^{At}(\X_0 - \X_{ss})$, will appear in
+Chapter~\ref{ch:nonhom}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{plot_single_ode.pdf}
+\caption{Single first-order linear ODEs. Left: $\e^{at}$ decays for $a < 0$ and grows for
+$a > 0$; the sign of $a$ decides stability. Right: a constant input moves the equilibrium to
+$x_{ss} = -f/a$. In a coupled system the eigenvalues of $A$ take over the role of $a$.}
+\label{fig:singleode}
+\end{figure}
+
+\subsection{Second order (Practicals 3 and 4)}
+The equation $\ddot x + p\dot x + qx = 0$ was solved by trying $x = \e^{rt}$, giving
+$r^2 + pr + q = 0$. Its roots gave the underdamped, critically damped and overdamped
+responses. Section~\ref{sec:higherorder} shows that this equation \emph{is} a $2\times2$
+system, and that its characteristic equation is exactly the eigenvalue equation of the
+system matrix.
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[width=0.78\textwidth,height=48mm,xlabel={$t$},ylabel={$x(t)$},
+  axis lines=left,ymin=-0.6,ymax=1.1,xmin=0,xmax=6,legend style={draw=none,font=\footnotesize,at={(0.98,0.95)},anchor=north east},
+  grid=major,grid style={gray!20}]
+  \addplot[dmRed,very thick,domain=0:6,samples=200]{exp(-0.4*x)*cos(deg(2*x))};
+  \addplot[dmGreen,very thick,domain=0:6,samples=100]{(1+2*x)*exp(-2*x)};
+  \addplot[dmPurple,very thick,domain=0:6,samples=100]{(4*exp(-x)-exp(-4*x))/3};
+  \legend{complex roots (spiral later),repeated root,real distinct roots}
+\end{axis}
+\end{tikzpicture}
+\end{center}
+\noindent\textit{A pgfplots reminder of the three responses of Practical~4. In this practical
+the same three shapes reappear as the three eigenvalue cases of a $2\times2$ system.}
+
+\section{Self-Check}
+\begin{enumerate}
+  \item Compute $\smat{3&-1\\2&5}\smat{1\\-2}$ and $\det\smat{3&-1\\2&5}$. \hfill(\textit{Ans.} $(5,-8)\T$, 17)
+  \item Find the eigenvalues of $\smat{4&-2\\1&1}$. \hfill(\textit{Ans.} 2 and 3)
+  \item Without computing, state the eigenvalues of $\smat{-1&0&0\\1&-2&0\\0&1&-3}$. \hfill(\textit{Ans.} $-1,-2,-3$)
+  \item For which $k$ does $\smat{1&k\\2&4}$ have no inverse? \hfill(\textit{Ans.} $k = 2$)
+  \item Solve $\dot x = -3x + 6$, $x(0) = 0$. \hfill(\textit{Ans.} $x = 2(1 - \e^{-3t})$)
+\end{enumerate}
+
+%% =====================================================================
+\chapter{Coupled Systems and the State-Space Form}\label{ch:model}
+
+\begin{objectives}[In this chapter]
+What makes differential equations ``simultaneous'' or ``coupled''; how to write them in
+scalar form and in matrix state-space form $\dot\X = A\X + B\vb u$; how any higher-order
+linear ODE becomes a first-order system; and where coupling appears in a quadcopter and in
+its motors.
+\end{objectives}
+
+\section{What Does ``Coupled'' Mean?}\label{sec:coupled}
+
+Consider two quantities $x(t)$ and $y(t)$. The equations
+\[
+  \dot x = -2x,\qquad \dot y = -5y
+\]
+are \textbf{uncoupled}: each can be solved on its own ($x = x_0\e^{-2t}$, $y = y_0\e^{-5t}$).
+The equations
+\begin{equation}\label{eq:coupledex}
+  \dot x = 4x - 2y,\qquad \dot y = x + y
+\end{equation}
+are \textbf{coupled}: the rate of change of $x$ depends on $y$ and vice versa, so neither can
+be solved without the other. They must be solved \textbf{simultaneously}.
+
+\begin{definition}{Linear first-order system}{linsys}
+A system of $n$ linear first-order differential equations with constant coefficients is
+\[
+\begin{aligned}
+  \dot x_1 &= a_{11}x_1 + a_{12}x_2 + \cdots + a_{1n}x_n + f_1(t),\\
+  \dot x_2 &= a_{21}x_1 + a_{22}x_2 + \cdots + a_{2n}x_n + f_2(t),\\
+  &\ \ \vdots\\
+  \dot x_n &= a_{n1}x_1 + a_{n2}x_2 + \cdots + a_{nn}x_n + f_n(t).
+\end{aligned}
+\]
+It is \textbf{homogeneous} if every $f_i \equiv 0$. The term $a_{ij}x_j$ with $i \ne j$ is a
+\textbf{coupling term}: it says that state $x_j$ drives the rate of change of state $x_i$.
+\end{definition}
+
+\section{Matrix State-Space Form}\label{sec:statespace}
+
+Collect the unknowns in a \textbf{state vector} and the coefficients in a matrix. The
+system becomes one vector equation.
+
+\begin{definition}{State-space form}{ssform}
+\begin{equation}\label{eq:ss}
+  \boxed{\;\frac{\dd\X}{\dd t} = A\X + B\,\vb u(t),\qquad \X(0) = \X_0\;}
+\end{equation}
+\begin{itemize}
+  \item $\X(t)\in\mathbb R^n$ is the \textbf{state}: the smallest set of numbers that, together
+        with future inputs, determines the future of the system.
+  \item $A$ ($n\times n$) is the \textbf{system} (or state) matrix: it describes how the system
+        evolves on its own. Off-diagonal entries are couplings.
+  \item $\vb u(t)\in\mathbb R^m$ is the \textbf{input} vector (voltage, wind, commands).
+  \item $B$ ($n\times m$) is the \textbf{input matrix}: it says which states each input pushes.
+\end{itemize}
+Often an \textbf{output equation} $\vb y = C\X + D\vb u$ is added to describe what a sensor
+measures. When $\vb u \equiv \vb 0$ we have the homogeneous system $\dot\X = A\X$.
+\end{definition}
+
+\begin{example}{From scalar to matrix form}{scal2mat}
+The system $\dot x = 3x - y + t$, $\dot y = 2x + 5y$ is
+\[
+  \frac{\dd}{\dd t}\mat{x\\y} = \mat{3&-1\\2&5}\mat{x\\y} + \mat{1\\0}t,
+  \qquad A = \mat{3&-1\\2&5},\quad B = \mat{1\\0},\quad u(t) = t.
+\]
+The coupling terms are $-y$ in the first equation ($a_{12} = -1$) and $2x$ in the second
+($a_{21} = 2$).
+\end{example}
+
+\section{Higher-Order Equations as Systems}\label{sec:higherorder}
+
+Every linear ODE of order $n$ can be written as $n$ coupled first-order equations. For the
+damped oscillator of Practical~4, $\ddot x + p\dot x + qx = f(t)$, choose the states
+$x_1 = x$ (position) and $x_2 = \dot x$ (velocity). Then $\dot x_1 = x_2$ and
+$\dot x_2 = \ddot x = -qx_1 - px_2 + f$:
+\begin{equation}\label{eq:companion}
+  \frac{\dd}{\dd t}\mat{x_1\\x_2} = \underbrace{\mat{0&1\\-q&-p}}_{\text{companion matrix}}\mat{x_1\\x_2}
+  + \mat{0\\1}f(t).
+\end{equation}
+The characteristic equation of this matrix is
+$\det\smat{-\lambda&1\\-q&-p-\lambda} = \lambda^2 + p\lambda + q = 0$, \emph{exactly} the
+characteristic equation $r^2 + pr + q = 0$ of Practical~4. So the eigenvalues of $A$ are the
+characteristic roots you already know, and everything in Practical~4 is a special case of
+this practical.
+
+\begin{note}[Why first-order systems?]
+Numerical solvers (Euler, RK4 from Practical~2, SciPy's \texttt{solve\_ivp}) all integrate
+first-order systems $\dot\X = \vb f(t, \X)$. Writing every model in state-space form lets one
+solver handle all of them, which is exactly what flight-control software does.
+\end{note}
+
+\section{Coupling in a Quadcopter}\label{sec:quadcoupling}
+
+A quadcopter has no wings and no elevator. To fly forward it \textbf{pitches} its whole body
+nose-down so that part of the thrust points forward. For small pitch angle $\theta$
+(positive nose-up) and hover thrust $T \approx mg$, the horizontal force is
+$-T\sin\theta \approx -mg\,\theta$, so
+\begin{equation}\label{eq:udot}
+  \dot u = X_u\,u - g\,\theta ,
+\end{equation}
+where $u$ is the forward-speed deviation and $X_u < 0$ (\si{\per\second}) models
+aerodynamic drag. Pitch therefore drives speed. Speed in turn drives pitch, because a
+\textbf{speed-hold} outer loop in the flight controller commands nose-up pitch when the
+drone moves forward too fast, and the inner attitude loop makes $\theta$ follow that
+command. A first-order model of that loop is
+\begin{equation}\label{eq:thetadot}
+  \dot\theta = k_1\,u - k_2\,\theta .
+\end{equation}
+Equations~\eqref{eq:udot}--\eqref{eq:thetadot} form a coupled loop
+(Figure~\ref{fig:ill-coupled}); with the rounded illustrative values $X_u = -1$,
+$g \approx 10$, $k_1 = 0.5$, $k_2 = 3$:
+\begin{equation}\label{eq:long2}
+  \frac{\dd}{\dd t}\mat{u\\ \theta} = \mat{-1 & -10\\ 0.5 & -3}\mat{u\\ \theta}.
+\end{equation}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{ill_coupled_quad.png}
+\caption{\textbf{Illustration (a)}: conceptual view of \emph{coupled variables} in a
+quadcopter. Tilting the pitch angle $\theta$ tilts the thrust vector, whose horizontal part
+immediately drives the forward velocity $u$; the velocity creates aerodynamic drag and,
+through the speed-hold controller, a nose-up pitch command, which closes the loop. The
+off-diagonal entries $-10$ and $0.5$ of $A$ are the two arrows that cross between the
+variables. The inset time histories are the exact solution of~\eqref{eq:long2} for a
+\SI{2}{\metre\per\second} gust (Example~\ref{ex:eigcomplex}). \emph{Drawn programmatically with
+Python/Matplotlib from the model equations.}}
+\label{fig:ill-coupled}
+\end{figure}
+
+\begin{droneapp}{Reading the matrix}{readA}
+In~\eqref{eq:long2}:
+\begin{itemize}
+  \item $a_{11} = -1$: on its own, a speed error decays through drag (time constant \SI{1}{\second}).
+  \item $a_{12} = -10$: a nose-up pitch of \SI{0.1}{\radian} (\ang{5.7}) decelerates the drone
+        at about \SI{1}{\metre\per\second\squared}. \emph{Pitch drives speed.}
+  \item $a_{21} = +0.5$: every \si{\metre\per\second} of excess speed makes the controller raise
+        the nose at \SI{0.5}{\radian\per\second}. \emph{Speed drives pitch.}
+  \item $a_{22} = -3$: the attitude loop pulls the pitch back towards its command (time
+        constant \SI{0.33}{\second}).
+\end{itemize}
+If the off-diagonal terms were zero the eigenvalues would be $-1$ and $-3$ (two separate
+decays). With coupling they become $-2 \pm 2\iu$: the drone and its controller
+\emph{oscillate together} while settling.
+\end{droneapp}
+
+\subsection{A block diagram of state coupling}
+Block diagrams show the same information graphically. Each state is the output of an
+integrator ($1/s$ in control notation, or $\int\dd t$); arrows that cross from one
+state's loop into the other's are couplings (Figure~\ref{fig:blockcoupling}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1mm,y=1mm]
+  \node[sum] (s1) at (0,0) {};
+  \node[blk] (i1) at (30,0) {$\displaystyle\int\dd t$};
+  \node[font=\sffamily\bfseries,dmNavy] (u) at (72,0) {$u$};
+  \node[sum] (s2) at (0,-34) {};
+  \node[blk] (i2) at (30,-34) {$\displaystyle\int\dd t$};
+  \node[font=\sffamily\bfseries,dmPurple] (th) at (72,-34) {$\theta$};
+  \node[align=center,font=\sffamily\small,anchor=east] (w) at (-14,0) {wind / thrust\\input $b_1u_1$};
+  \node[align=center,font=\sffamily\small,anchor=east] (c) at (-14,-34) {pilot command\\$b_2u_2$};
+  \draw[sig] (w) -- (s1); \draw[sig] (c) -- (s2);
+  \draw[sig] (s1) -- node[above,font=\small]{$\dot u$} (i1);
+  \draw[sig] (i1) -- (u);
+  \draw[sig] (s2) -- node[above,font=\small]{$\dot\theta$} (i2);
+  \draw[sig] (i2) -- (th);
+  % self loops (diagonal terms)
+  \draw[sig] (52,0) -- (52,12) -- node[above,font=\small]{$a_{11} = X_u$ (drag)} (0,12) -- (s1.north);
+  \draw[sig] (52,-34) -- (52,-46) -- node[below,font=\small]{$a_{22} = -k_2$ (attitude loop)} (0,-46) -- (s2.south);
+  % couplings (off-diagonal terms)
+  \draw[cpl] (62,-34) -- (62,-12) -- node[above,font=\small,text=dmOrange,pos=0.45]{$a_{12} = -g$: pitch drives speed} (2,-12) -- (2,-3);
+  \draw[cpl] (58,0) -- (58,-22) -- node[below,font=\small,text=dmOrange,pos=0.55]{$a_{21} = k_1$: speed drives pitch} (-2,-22) -- (-2,-31);
+  \fill[dmOrange] (62,-34) circle (0.8); \fill[dmOrange] (58,0) circle (0.8);
+  \fill[dmNavy] (52,0) circle (0.8); \fill[dmNavy] (52,-34) circle (0.8);
+\end{tikzpicture}
+\caption{Block diagram of the two-state longitudinal system. Each state is integrated from
+its rate. Navy loops are the diagonal terms (each state acting on itself); the
+\textcolor{dmOrange}{orange} cross links are the off-diagonal \textbf{coupling} terms. Remove
+the orange links and the system splits into two independent first-order equations.}
+\label{fig:blockcoupling}
+\end{figure}
+
+\section{Coupling in a Drone Motor}\label{sec:motorcoupling}
+
+Every propeller on a quadcopter is spun by a brushless DC (BLDC) outrunner motor. Its
+electronic speed controller switches the coils so that, averaged over a revolution, the
+motor behaves like a classic DC motor. Two quantities describe it: the \textbf{armature
+current} $i(t)$ (electrical) and the \textbf{rotor angular speed} $\omega(t)$ (mechanical).
+They are coupled in both directions (Figure~\ref{fig:ill-motor}):
+\begin{itemize}
+  \item current produces torque, $\tau_m = K_t\,i$, which accelerates the rotor;
+  \item rotation produces a \textbf{back-EMF}, $e = K_e\,\omega$, which opposes the supply
+        voltage and reduces the current.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{ill_motor_cutaway.png}
+\caption{\textbf{Illustration (b)}: educational cutaway of an outrunner (BLDC) drone motor.
+The copper stator coils carry the current $i$ (\emph{electrical domain}); the permanent
+magnets on the rotating bell, with inertia $J$ and drag $b$, carry the speed $\omega$
+(\emph{mechanical domain}). Current makes torque $K_t i$; speed makes back-EMF $K_e\omega$.
+These two cross-domain arrows are the off-diagonal terms of the motor matrix~\eqref{eq:motorA}.
+Schematic, not to scale. \emph{Drawn programmatically with Python/Matplotlib from the model
+equations.}}
+\label{fig:ill-motor}
+\end{figure}
+
+Kirchhoff's voltage law around the winding (resistance $R$, inductance $L$) and Newton's
+second law for the rotor (inertia $J$, viscous drag $b$, load torque $\tau_L$) give
+\begin{align}
+  L\frac{\dd i}{\dd t} &= V - R\,i - K_e\,\omega, \label{eq:motorE}\\
+  J\frac{\dd \omega}{\dd t} &= K_t\,i - b\,\omega - \tau_L. \label{eq:motorM}
+\end{align}
+In SI units $K_t$ (\si{\newton\metre\per\ampere}) and $K_e$ (\si{\volt\second\per\radian}) are
+numerically equal, so we write $K = K_t = K_e$. In state-space form, with
+$\X = (i, \omega)\T$ and $\vb u = (V, \tau_L)\T$,
+\begin{equation}\label{eq:motorA}
+  \frac{\dd}{\dd t}\mat{i\\ \omega}
+  = \underbrace{\mat{-R/L & -K/L\\ K/J & -b/J}}_{A}\mat{i\\ \omega}
+  + \underbrace{\mat{1/L & 0\\ 0 & -1/J}}_{B}\mat{V\\ \tau_L}.
+\end{equation}
+
+\begin{figure}[H]
+\centering
+\begin{circuitikz}[american,scale=0.95,transform shape]
+  \draw (0,0) to[battery1,l_=$V$,invert] (0,3)
+        to[R,l=$R$,i>^=$i$] (3,3)
+        to[L,l=$L$] (5.5,3)
+        to[short] (6.5,3)
+        to[V,l_={$e = K\omega$},fill=dmSky] (6.5,0) -- (0,0);
+  \draw[dmNavy,very thick] (9.2,1.5) circle (1.05);
+  \node[font=\sffamily\small,dmNavy,align=center] at (9.2,1.5) {rotor\\$J,\ b$};
+  \draw[dmNavy,thick,-{Stealth}] (9.2,2.85) arc (90:20:1.35);
+  \node[dmNavy] at (10.6,2.9) {$\omega$};
+  \draw[cpl] (6.9,2.2) to[bend left=15] node[above,font=\small,text=dmOrange]{$\tau_m = K i$} (8.15,1.9);
+  \draw[cpl] (8.15,1.0) to[bend left=15] node[below,font=\small,text=dmOrange]{$e = K\omega$} (6.9,0.8);
+  \draw[thick,-{Stealth}] (10.25,1.5) -- node[above,font=\small]{$\tau_L$} (11.7,1.5);
+  \node[font=\sffamily\bfseries\small,dmRed] at (3,4) {ELECTRICAL: $L\,\dot i = V - Ri - K\omega$};
+  \node[font=\sffamily\bfseries\small,dmNavy] at (9.4,-0.25) {MECHANICAL: $J\dot\omega = Ki - b\omega - \tau_L$};
+\end{circuitikz}
+\caption{Electromechanical equivalent circuit of a DC/BLDC drone motor. The armature circuit
+(left) and the rotor (right) exchange energy through the two \textcolor{dmOrange}{coupling
+paths}: motor torque $Ki$ and back-EMF $K\omega$.}
+\label{fig:motorcircuit}
+\end{figure}
+
+\begin{droneapp}{Typical numbers}{motornumbers}
+For the illustrative 2212-class motor of this manual, $R = \SI{0.20}{\ohm}$,
+$L = \SI{0.50}{\milli\henry}$, $K = \SI{0.010}{\newton\metre\per\ampere}$,
+$J = \SI{2.0e-5}{\kilo\gram\metre\squared}$ (rotor plus propeller) and a linearised
+propeller drag $b = \SI{1.0e-5}{\newton\metre\second\per\radian}$, so
+\[
+  A = \mat{-400 & -20\\ 500 & -0.5}\ \si{\per\second}.
+\]
+The diagonal entries are very different: the electrical time constant $L/R = \SI{2.5}{\milli\second}$
+is far shorter than the mechanical one. Section~\ref{sec:motorapp} shows that the eigenvalues
+are $\lambda_1 = \SI{-27.33}{\per\second}$ and $\lambda_2 = \SI{-373.17}{\per\second}$: one
+slow and one fast mode.
+\end{droneapp}
+
+\section{The Superposition Principle}\label{sec:superposition}
+
+\begin{theorem}{Superposition and the general solution}{superpos}
+If $\X_1(t)$ and $\X_2(t)$ solve the homogeneous system $\dot\X = A\X$, so does every linear
+combination $c_1\X_1 + c_2\X_2$. If $A$ is $n\times n$ and $\X_1, \dots, \X_n$ are
+\textbf{linearly independent} solutions (a \emph{fundamental set}), then every solution is
+\[
+  \X(t) = c_1\X_1(t) + c_2\X_2(t) + \cdots + c_n\X_n(t).
+\]
+Solutions are independent if their \textbf{Wronskian}
+$W(t) = \det[\X_1(t)\ \cdots\ \X_n(t)]$ is non-zero (it is then non-zero for all $t$).
+\end{theorem}
+
+\begin{theorem}{Existence and uniqueness}{exuniq}
+For any constant matrix $A$, any continuous input $\vb u(t)$ and any initial state $\X_0$,
+the initial value problem~\eqref{eq:ss} has exactly one solution, defined for all $t$.
+\end{theorem}
+
+Superposition is the reason a system of $n$ equations needs $n$ arbitrary constants, and
+$n$ initial values to fix them. For non-homogeneous systems,
+$\X = \X_h + \X_p$: the general homogeneous solution plus \emph{any one} particular
+solution (Chapter~\ref{ch:nonhom}).
+
+\section{Equilibrium Points}\label{sec:equilibrium}
+An \textbf{equilibrium} (fixed point) of $\dot\X = A\X + B\vb u$ with constant input is a
+state where nothing changes: $A\X^* + B\vb u = \vb 0$. If $\det A \ne 0$ it is unique,
+\[
+  \X^* = -A^{-1}B\vb u .
+\]
+For the homogeneous system the equilibrium is the origin. Writing $\X = \X^* + \tilde\X$
+gives $\dot{\tilde\X} = A\tilde\X$: the deviation from equilibrium always obeys the
+\emph{homogeneous} system. That is why most of the theory concentrates on $\dot\X = A\X$.
+
+\section{Assumptions of the Models}
+\begin{itemize}
+  \item \textbf{Linearity.} All the drone models are \emph{linearised} about hover (small
+        angles, $\sin\theta \approx \theta$, small speed changes). They are accurate for
+        small disturbances only.
+  \item \textbf{Constant coefficients.} Mass, inertia, gains and motor constants do not change
+        during the manoeuvre (battery voltage sag, heating and changing propeller drag are ignored).
+  \item \textbf{Decoupled axes.} The longitudinal, lateral and vertical motions are studied
+        separately. For a symmetric quadcopter near hover this is a good approximation
+        \cite{beard2012,quan2017}.
+  \item \textbf{Averaged motor.} The BLDC motor's switched three-phase behaviour is replaced
+        by its averaged DC-motor equivalent.
+\end{itemize}
+%% =====================================================================
+\chapter{The Method of Elimination}\label{ch:elim}
+
+\begin{objectives}[In this chapter]
+The beginner's method for $2\times2$ systems: eliminate one unknown to obtain a single
+second-order equation, solve it with the techniques of Practical~4, and recover the other
+unknown. Both operator notation and direct substitution are shown.
+\end{objectives}
+
+\section{The Idea}\label{sec:elimidea}
+
+A $2\times2$ system contains two unknowns. If we can express one unknown, and its
+derivative, in terms of the other, we can \emph{eliminate} it and are left with one
+second-order ODE in one unknown, which we already know how to solve.
+
+\begin{keypoint}[Elimination in five steps (for $\dot x = ax + by$, $\dot y = cx + dy$, $b \ne 0$)]
+\begin{enumerate}
+  \item From the first equation, express $y = (\dot x - ax)/b$.
+  \item Differentiate: $\dot y = (\ddot x - a\dot x)/b$.
+  \item Substitute both into the second equation and simplify:
+        \[
+          \ddot x - (a + d)\dot x + (ad - bc)x = 0 \quad\Longleftrightarrow\quad
+          \ddot x - \tau\dot x + \Delta x = 0 .
+        \]
+  \item Solve this constant-coefficient equation (characteristic roots $r^2 - \tau r + \Delta = 0$).
+  \item Recover $y = (\dot x - ax)/b$ \textbf{by differentiation, not by solving again}, so
+        that no extra constants appear.
+\end{enumerate}
+If $b = 0$ the first equation contains only $x$; solve it first, then substitute into the
+second (a ``triangular'' system).
+\end{keypoint}
+
+Notice that the characteristic equation of the eliminated ODE is again
+$r^2 - \tau r + \Delta = 0$, the eigenvalue equation~\eqref{eq:char2}. Elimination and the
+eigenvalue method are two routes to the same numbers.
+
+\section{Operator Notation}\label{sec:operator}
+
+Writing $D = \dd/\dd t$, the system $\dot x = ax + by$, $\dot y = cx + dy$ becomes
+\[
+  (D - a)x - b\,y = 0,\qquad -c\,x + (D - d)y = 0 .
+\]
+Operate on the first with $(D - d)$, multiply the second by $b$, and add:
+\[
+  \big[(D - a)(D - d) - bc\big]x = 0 \quad\Longleftrightarrow\quad
+  \big[D^2 - (a + d)D + (ad - bc)\big]x = 0 .
+\]
+This is the same as treating the operator system like an algebraic one and using
+Cramer's rule with the \textbf{operator determinant}
+\[
+  \begin{vmatrix} D - a & -b\\ -c & D - d\end{vmatrix} = (D-a)(D-d) - bc .
+\]
+Operator notation is particularly handy when the right-hand sides contain forcing terms or
+when the equations contain derivatives of both unknowns.
+
+\begin{warning}[Too many constants]
+A $2\times2$ first-order system has exactly \textbf{two} arbitrary constants. A frequent error
+is to solve the eliminated equation for $x$ (constants $C_1, C_2$) and then solve another
+eliminated equation for $y$ (introducing $C_3, C_4$). The four constants are \emph{not}
+independent, and the pair $(x, y)$ obtained this way usually does not satisfy the original
+system. Always obtain the second unknown from the first by the relation in Step~5.
+\end{warning}
+
+\section{A Complete Example}\label{sec:elimex}
+
+\begin{example}{Elimination with distinct real roots}{elim1}
+Solve $\dot x = 4x - 2y$, $\dot y = x + y$ with $x(0) = 1$, $y(0) = 2$.
+
+\begin{solutionbox}
+\step{1. Express $y$.} From the first equation $2y = 4x - \dot x$, so $y = 2x - \tfrac12\dot x$.
+
+\step{2. Differentiate.} $\dot y = 2\dot x - \tfrac12\ddot x$.
+
+\step{3. Substitute.} Into $\dot y = x + y$:
+$2\dot x - \tfrac12\ddot x = x + 2x - \tfrac12\dot x$. Multiply by $-2$:
+\[
+  \ddot x - 5\dot x + 6x = 0 .
+\]
+Check with the shortcut: $\tau = 4 + 1 = 5$, $\Delta = 4\cdot1 - (-2)\cdot1 = 6$. \checkmark
+
+\step{4. Solve.} $r^2 - 5r + 6 = (r-2)(r-3) = 0$, so $x = C_1\e^{2t} + C_2\e^{3t}$.
+
+\step{5. Recover $y$.} $\dot x = 2C_1\e^{2t} + 3C_2\e^{3t}$ and
+\[
+  y = 2x - \tfrac12\dot x = 2C_1\e^{2t} + 2C_2\e^{3t} - C_1\e^{2t} - \tfrac32C_2\e^{3t}
+    = C_1\e^{2t} + \tfrac12C_2\e^{3t}.
+\]
+
+\step{6. Initial conditions.} $x(0) = C_1 + C_2 = 1$ and $y(0) = C_1 + \tfrac12C_2 = 2$.
+Subtracting, $\tfrac12C_2 = -1$, so $C_2 = -2$ and $C_1 = 3$:
+\[
+  \boxed{\,x(t) = 3\e^{2t} - 2\e^{3t},\qquad y(t) = 3\e^{2t} - \e^{3t}\,}
+\]
+\step{Check.} $\dot x = 6\e^{2t} - 6\e^{3t}$ and $4x - 2y = 12\e^{2t} - 8\e^{3t} - 6\e^{2t} + 2\e^{3t}
+= 6\e^{2t} - 6\e^{3t}$. \checkmark
+\end{solutionbox}
+\end{example}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{plot_w2.pdf}
+\caption{Solution of Example~\ref{ex:elim1}. Both eigenvalues (2 and 3) are positive, so
+both states eventually grow; the faster mode $\e^{3t}$ with negative coefficients takes over
+and drives both negative. Markers: SciPy's \texttt{solve\_ivp}, which agrees with the formula.}
+\label{fig:w2}
+\end{figure}
+
+\section{Elimination with Complex Roots}\label{sec:elimcx}
+
+\begin{example}{The speed-hold drone by elimination}{elimcx}
+Solve the longitudinal system~\eqref{eq:long2}, $\dot u = -u - 10\theta$,
+$\dot\theta = 0.5u - 3\theta$, for a gust that leaves $u(0) = \SI{2}{\metre\per\second}$,
+$\theta(0) = 0$.
+
+\begin{solutionbox}
+Here it is easier to eliminate $u$. From the second equation $u = 2\dot\theta + 6\theta$,
+so $\dot u = 2\ddot\theta + 6\dot\theta$. Substituting into the first,
+\[
+  2\ddot\theta + 6\dot\theta = -(2\dot\theta + 6\theta) - 10\theta
+  \;\Longrightarrow\; \ddot\theta + 4\dot\theta + 8\theta = 0 .
+\]
+$r^2 + 4r + 8 = 0$ gives $r = -2 \pm 2\iu$, so
+$\theta = \e^{-2t}(C_1\cos2t + C_2\sin2t)$. From $\theta(0) = 0$, $C_1 = 0$. Then
+$\dot\theta = C_2\e^{-2t}(2\cos2t - 2\sin2t)$ and
+\[
+  u = 2\dot\theta + 6\theta = C_2\e^{-2t}(4\cos2t + 2\sin2t).
+\]
+$u(0) = 4C_2 = 2$ gives $C_2 = \tfrac12$:
+\[
+  \boxed{\,u(t) = \e^{-2t}(2\cos2t + \sin2t),\qquad \theta(t) = \tfrac12\e^{-2t}\sin2t\,}
+\]
+The pitch rises to a maximum of $\tfrac12\e^{-\pi/4}\sin\frac{\pi}{4} \approx \SI{0.161}{\radian} = \ang{9.2}$ at $t = \pi/8 \approx \SI{0.39}{\second}$
+(where $\tan 2t = 1$) as the controller brakes the drone, then both states decay with an
+envelope $\e^{-2t}$ (time constant \SI{0.5}{\second}).
+\end{solutionbox}
+\end{example}
+
+\section{Strengths and Limits of Elimination}
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{@{}X X@{}}
+\toprule
+\textbf{Strengths} & \textbf{Limitations}\\
+\midrule
+Uses only the single-ODE techniques you already know. &
+Becomes very messy for three or more equations.\\
+Handles forcing terms naturally (Chapter~\ref{ch:nonhom}). &
+Hides the geometry: which \emph{directions} decay fast or slow is not visible.\\
+No matrix algebra needed. &
+Not how software solves systems; does not generalise to computation.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+The eigenvalue method of the next chapter removes these limitations.
+
+%% =====================================================================
+\chapter{The Eigenvalue--Eigenvector Method}\label{ch:eigen}
+
+\begin{objectives}[In this chapter]
+Why exponential solutions $\X = \vb v\e^{\lambda t}$ lead to the eigenvalue problem; the
+general solution of $\dot\X = A\X$ when the eigenvalues are (1) real and distinct,
+(2) complex conjugate, (3) repeated; fitting initial conditions; and modal decomposition.
+\end{objectives}
+
+\section{The Key Idea: Try an Exponential}\label{sec:tryexp}
+
+For one equation $\dot x = ax$ the solution is $x = c\e^{at}$. For a system we try a
+solution of the same shape whose \emph{direction} is fixed:
+\[
+  \X(t) = \vb v\,\e^{\lambda t},\qquad \vb v \ne \vb 0 \text{ constant}.
+\]
+Then $\dot\X = \lambda\vb v\e^{\lambda t}$ and $A\X = A\vb v\e^{\lambda t}$. Since
+$\e^{\lambda t} \ne 0$,
+\[
+  \dot\X = A\X \iff A\vb v = \lambda\vb v .
+\]
+
+\begin{theorem}{Eigen-solutions}{eigsol}
+$\X(t) = \vb v\e^{\lambda t}$ is a solution of $\dot\X = A\X$ if and only if $\lambda$ is an
+eigenvalue of $A$ and $\vb v$ a corresponding eigenvector. Along the eigen-direction
+$\vb v$ the state simply grows ($\lambda > 0$) or decays ($\lambda < 0$) without turning.
+\end{theorem}
+
+This is the central idea of the practical. A coupled system, viewed along its eigenvectors,
+is a set of \emph{uncoupled} scalar equations. The eigenvectors are the ``natural
+coordinates'' or \textbf{modes} of the system, and the eigenvalues are their rates.
+
+\section{Case 1: Real, Distinct Eigenvalues}\label{sec:realdistinct}
+
+If $A$ ($2\times2$) has real eigenvalues $\lambda_1 \ne \lambda_2$ with eigenvectors
+$\vb v_1, \vb v_2$, these eigenvectors are independent, and
+\begin{equation}\label{eq:gendistinct}
+  \boxed{\;\X(t) = c_1\,\vb v_1\e^{\lambda_1 t} + c_2\,\vb v_2\e^{\lambda_2 t}\;}
+\end{equation}
+The constants follow from $\X(0) = c_1\vb v_1 + c_2\vb v_2 = \X_0$, i.e.\
+$V\vb c = \X_0$ with $V = [\vb v_1\ \vb v_2]$.
+
+\begin{example}{Example~\ref{ex:elim1} by eigenvectors}{eigdistinct}
+$A = \smat{4&-2\\1&1}$, $\X_0 = (1, 2)\T$.
+
+\begin{solutionbox}
+\step{Eigenvalues.} $\tau = 5$, $\Delta = 6$, $\lambda^2 - 5\lambda + 6 = 0$, so $\lambda_1 = 2$, $\lambda_2 = 3$.
+
+\step{Eigenvectors.} $\lambda_1 = 2$: $(4-2)v_1 - 2v_2 = 0 \Rightarrow v_2 = v_1$, $\vb v_1 = (1, 1)\T$.
+$\lambda_2 = 3$: $(4-3)v_1 - 2v_2 = 0 \Rightarrow v_1 = 2v_2$, $\vb v_2 = (2, 1)\T$.
+
+\step{General solution.} $\X = c_1\smat{1\\1}\e^{2t} + c_2\smat{2\\1}\e^{3t}$.
+
+\step{Constants.} $c_1 + 2c_2 = 1$, $c_1 + c_2 = 2$, so $c_2 = -1$, $c_1 = 3$:
+\[
+  \X(t) = 3\mat{1\\1}\e^{2t} - \mat{2\\1}\e^{3t} = \mat{3\e^{2t} - 2\e^{3t}\\ 3\e^{2t} - \e^{3t}},
+\]
+the same answer as by elimination. \checkmark
+\end{solutionbox}
+\end{example}
+
+\subsection{Geometry of distinct real eigenvalues}
+The eigenvectors are straight-line solutions. All other trajectories are combinations of
+the two, and the term with the larger $\lambda$ eventually dominates:
+\begin{itemize}
+  \item both $\lambda < 0$: everything decays to the origin, approaching it tangent to the
+        \textbf{slow} eigenvector (the one with $\lambda$ closer to zero): a \textbf{stable node};
+  \item both $\lambda > 0$: everything leaves, eventually parallel to the \textbf{fast} eigenvector:
+        an \textbf{unstable node};
+  \item opposite signs: a \textbf{saddle}; only states exactly on the stable eigenvector decay.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_distinct_real.pdf}
+\caption{Phase portraits for distinct real eigenvalues, with the direction field (arrows,
+darker = faster) and eigenvector lines (dashed; red = growing, green = decaying). Left:
+Example~\ref{ex:eigdistinct}, $\lambda = 2, 3$, an unstable node. Right: the scaled motor
+matrix $\smat{-10&-5\\4&-1}$, $\lambda = -5, -6$, a stable node; trajectories arrive along the
+slow eigenvector $(1, -1)$.}
+\label{fig:distinctreal}
+\end{figure}
+
+\subsection{Modal decomposition and decoupling}
+Let $V = [\vb v_1\ \vb v_2]$ and $\Lambda = \operatorname{diag}(\lambda_1, \lambda_2)$. The
+eigen-equations $A\vb v_k = \lambda_k\vb v_k$ say $AV = V\Lambda$, i.e.\
+\begin{equation}\label{eq:diag}
+  A = V\Lambda V^{-1}.
+\end{equation}
+Substituting $\X = V\vb z$ into $\dot\X = A\X$ gives $V\dot{\vb z} = V\Lambda\vb z$, so
+\[
+  \dot z_1 = \lambda_1 z_1,\qquad \dot z_2 = \lambda_2 z_2 .
+\]
+In \textbf{modal coordinates} $\vb z = V^{-1}\X$ the system is completely uncoupled. This is
+the deepest reason the eigenvalue method works, and it is the basis of modal analysis of
+airframes, gimbals and vibrating structures.
+
+\section{Case 2: Complex Conjugate Eigenvalues}\label{sec:complexeig}
+
+If $\lambda = \alpha \pm \iu\beta$ ($\beta > 0$) with eigenvector
+$\vb v = \vb a + \iu\vb b$ for $\alpha + \iu\beta$, the complex solution
+$\vb v\e^{(\alpha + \iu\beta)t}$ expands, by Euler's formula, into
+\[
+  (\vb a + \iu\vb b)\e^{\alpha t}(\cos\beta t + \iu\sin\beta t)
+  = \e^{\alpha t}\big(\vb a\cos\beta t - \vb b\sin\beta t\big)
+  + \iu\,\e^{\alpha t}\big(\vb a\sin\beta t + \vb b\cos\beta t\big).
+\]
+Because $A$ is real, the real and imaginary parts are \emph{separately} real solutions.
+
+\begin{theorem}{Real solution for complex eigenvalues}{complexsol}
+\begin{equation}\label{eq:gencomplex}
+  \boxed{\;\X(t) = \e^{\alpha t}\Big[c_1\big(\vb a\cos\beta t - \vb b\sin\beta t\big)
+  + c_2\big(\vb a\sin\beta t + \vb b\cos\beta t\big)\Big]\;}
+\end{equation}
+At $t = 0$: $\X(0) = c_1\vb a + c_2\vb b$. The motion is an oscillation of angular frequency
+$\beta$ inside an envelope $\e^{\alpha t}$: decaying if $\alpha < 0$, growing if $\alpha > 0$,
+constant if $\alpha = 0$.
+\end{theorem}
+
+\begin{example}{The speed-hold drone by eigenvectors}{eigcomplex}
+$A = \smat{-1&-10\\0.5&-3}$, $\X_0 = (2, 0)\T$.
+
+\begin{solutionbox}
+\step{Eigen-data.} From Example~\ref{ex:eigcx}: $\lambda = -2 \pm 2\iu$ ($\alpha = -2$,
+$\beta = 2$), $\vb a = (10, 1)\T$, $\vb b = (0, -2)\T$.
+
+\step{Real solutions.}
+\[
+  \X_1 = \e^{-2t}\mat{10\cos2t\\ \cos2t + 2\sin2t},\qquad
+  \X_2 = \e^{-2t}\mat{10\sin2t\\ \sin2t - 2\cos2t}.
+\]
+\step{Constants.} $c_1\vb a + c_2\vb b = (10c_1,\ c_1 - 2c_2)\T = (2, 0)\T$, so
+$c_1 = \tfrac15$, $c_2 = \tfrac1{10}$.
+
+\step{Solution.}
+\[
+  u = \e^{-2t}(2\cos2t + \sin2t),\qquad
+  \begin{aligned}[t]
+  \theta &= \e^{-2t}\Big[\tfrac15(\cos2t + 2\sin2t) + \tfrac1{10}(\sin2t - 2\cos2t)\Big]\\
+          &= \tfrac12\e^{-2t}\sin2t,
+  \end{aligned}
+\]
+identical to Example~\ref{ex:elimcx}. \checkmark
+\end{solutionbox}
+\end{example}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_complex.pdf}
+\caption{Complex eigenvalues $-2 \pm 2\iu$. Left: speed and pitch oscillate together (damped
+frequency \SI{2}{\radian\per\second}, period $\pi \approx \SI{3.14}{\second}$) inside the
+envelope $\sqrt5\,\e^{-2t}$; the pitch lags the speed. Right: in the $(u, \theta)$ phase plane
+every trajectory spirals into the origin, a stable spiral.}
+\label{fig:complex}
+\end{figure}
+
+\begin{note}[Direction of rotation]
+For a spiral or a centre, the sense of rotation can be read from a single arrow: at the point
+$(1, 0)$ the velocity is $A(1,0)\T = (a, c)\T$. If $c > 0$ the motion there is upwards, i.e.\
+counter-clockwise; if $c < 0$, clockwise. For~\eqref{eq:long2}, $c = 0.5 > 0$:
+counter-clockwise in the $(u, \theta)$ plane.
+\end{note}
+
+\section{Case 3: Repeated Eigenvalues}\label{sec:repeated}
+
+Suppose $\lambda$ is a double eigenvalue.
+\begin{itemize}
+  \item If $A = \lambda I$, every vector is an eigenvector and $\X = \X_0\e^{\lambda t}$ (a
+        \textbf{star} or proper node).
+  \item Otherwise there is only one eigenvector $\vb v$, giving only one solution
+        $\vb v\e^{\lambda t}$. A second is found, as in the critically damped case of
+        Practical~4, by allowing a factor $t$.
+\end{itemize}
+Try $\X = (\vb v t + \vb w)\e^{\lambda t}$. Then
+$\dot\X = \vb v\e^{\lambda t} + \lambda(\vb vt + \vb w)\e^{\lambda t}$ and
+$A\X = (\lambda\vb vt + A\vb w)\e^{\lambda t}$. Equating gives
+$\vb v + \lambda\vb w = A\vb w$:
+\begin{equation}\label{eq:genev}
+  (A - \lambda I)\vb w = \vb v .
+\end{equation}
+
+\begin{theorem}{Repeated eigenvalue with one eigenvector}{repeatedsol}
+\begin{equation}\label{eq:genrepeated}
+  \boxed{\;\X(t) = c_1\vb v\e^{\lambda t} + c_2(\vb v t + \vb w)\e^{\lambda t}\;}
+\end{equation}
+where $\vb v$ is the eigenvector and $\vb w$ any solution of~\eqref{eq:genev} (a
+generalised eigenvector). At $t = 0$, $\X(0) = c_1\vb v + c_2\vb w$.
+\end{theorem}
+
+\begin{example}{Altitude hold with a repeated eigenvalue}{eigrepeated}
+A \SI{1.5}{\kilo\gram} quadcopter holds altitude with a PD controller of gains
+$k_p = \SI{6}{\newton\per\metre}$ and $k_d = \SI{6}{\newton\second\per\metre}$. With $z$ the
+altitude error and $w = \dot z$ the climb rate, $m\ddot z = -k_pz - k_d\dot z$, i.e.\
+\[
+  \frac{\dd}{\dd t}\mat{z\\w} = \mat{0 & 1\\ -4 & -4}\mat{z\\w}.
+\]
+Find the response to a \SI{1}{\metre} altitude error with zero climb rate.
+
+\begin{solutionbox}
+\step{Eigen-data.} Example~\ref{ex:eigrep}: $\lambda = -2$ (double), $\vb v = (1, -2)\T$,
+$\vb w = (0, 1)\T$.
+
+\step{General solution.}
+$\X = c_1\smat{1\\-2}\e^{-2t} + c_2\Big(\smat{1\\-2}t + \smat{0\\1}\Big)\e^{-2t}$.
+
+\step{Constants.} $\X(0) = (c_1,\ -2c_1 + c_2)\T = (1, 0)\T$, so $c_1 = 1$, $c_2 = 2$.
+
+\step{Solution.}
+\[
+  z(t) = (1 + 2t)\e^{-2t},\qquad w(t) = (-2 - 4t + 2)\e^{-2t} = -4t\,\e^{-2t}.
+\]
+This is the critically damped response of Practical~4 ($\zeta = 1$, $\omega_n = 2$): the
+fastest return without overshoot. The largest descent rate is $|w| = 2/\e \approx
+\SI{0.74}{\metre\per\second}$ at $t = \SI{0.5}{\second}$.
+\end{solutionbox}
+\end{example}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_repeated.pdf}
+\caption{Repeated eigenvalue $\lambda = -2$. Left: altitude error and climb rate. Right: the
+improper (degenerate) node; there is only \emph{one} eigen-direction $(1, -2)$, and every
+trajectory enters the origin tangent to it.}
+\label{fig:repeated}
+\end{figure}
+
+\section{Summary of the Three Cases}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.4}
+\begin{tabularx}{\textwidth}{@{}l X X@{}}
+\toprule
+\textbf{Eigenvalues} & \textbf{General solution} & \textbf{Behaviour}\\
+\midrule
+real, $\lambda_1 \ne \lambda_2$ & $c_1\vb v_1\e^{\lambda_1t} + c_2\vb v_2\e^{\lambda_2t}$ &
+two straight-line modes; node or saddle\\
+$\alpha \pm \iu\beta$ & $\e^{\alpha t}[c_1(\vb a\cos\beta t - \vb b\sin\beta t) + c_2(\vb a\sin\beta t + \vb b\cos\beta t)]$ &
+rotation at $\beta$, envelope $\e^{\alpha t}$; spiral or centre\\
+$\lambda$ double, one $\vb v$ & $c_1\vb v\e^{\lambda t} + c_2(\vb vt + \vb w)\e^{\lambda t}$ &
+one straight-line mode; improper node\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{keypoint}[The stability rule]
+The origin of $\dot\X = A\X$ is \textbf{asymptotically stable} (every solution tends to
+$\vb 0$) if and only if \textbf{every eigenvalue of $A$ has negative real part}. It is
+unstable if any eigenvalue has positive real part. This rule holds for systems of any size
+and is the basis of all flight-controller tuning.
+\end{keypoint}
+
+\section{Systems of Three or More Equations}\label{sec:nbyn}
+For $n \times n$ systems with $n$ independent eigenvectors the general solution is
+\[
+  \X(t) = \sum_{k=1}^{n} c_k\vb v_k\e^{\lambda_k t},
+\]
+with complex pairs and repeated eigenvalues handled as above.
+
+\begin{example}{A cascade of three first-order stages}{threebythree}
+$\dot x_1 = -x_1$, $\dot x_2 = x_1 - 2x_2$, $\dot x_3 = x_2 - 3x_3$, $\X(0) = (1, 0, 0)\T$
+(for instance, heat flowing from a motor to its mount to the arm).
+
+\begin{solutionbox}
+$A = \smat{-1&0&0\\1&-2&0\\0&1&-3}$ is lower triangular, so $\lambda = -1, -2, -3$ (all
+negative: stable). Solving successively (each equation is a Practical~1 problem):
+$x_1 = \e^{-t}$; $\dot x_2 + 2x_2 = \e^{-t}$ gives $x_2 = \e^{-t} - \e^{-2t}$;
+$\dot x_3 + 3x_3 = \e^{-t} - \e^{-2t}$ gives
+\[
+  x_3 = \tfrac12\e^{-t} - \e^{-2t} + \tfrac12\e^{-3t}.
+\]
+Eigenvectors: $\vb v_1 = (2, 2, 1)\T$, $\vb v_2 = (0, 1, 1)\T$, $\vb v_3 = (0, 0, 1)\T$,
+and indeed $\X = \tfrac12\vb v_1\e^{-t} - \vb v_2\e^{-2t} + \tfrac12\vb v_3\e^{-3t}$. \checkmark
+\end{solutionbox}
+\end{example}
+
+In practice $3\times3$ and larger eigenproblems are solved numerically:
+\begin{lstlisting}
+import numpy as np
+A = np.array([[-0.30, -9.81,  0.0],     # longitudinal model of Section 7.2
+              [ 0.00,  0.00,  1.0],
+              [ 1.80, -36.0, -8.4]])
+lam, V = np.linalg.eig(A)                 # eigenvalues, eigenvectors (columns)
+print(lam)   # [-0.904+0.j  -3.898+4.035j  -3.898-4.035j]
+\end{lstlisting}
+%% =====================================================================
+\chapter{The Phase Plane and Stability Classification}\label{ch:phase}
+
+\begin{objectives}[In this chapter]
+Phase portraits and direction fields; the five generic equilibrium types (stable and
+unstable nodes, saddles, stable and unstable spirals, centres) and the degenerate cases;
+the trace--determinant plane; and how to sketch a portrait by hand.
+\end{objectives}
+
+\section{Phase Portraits and Direction Fields}\label{sec:portraits}
+
+For a $2\times2$ system $\dot\X = A\X$, the state $\X(t) = (x(t), y(t))$ traces a curve, a
+\textbf{trajectory}, in the $(x, y)$ \textbf{phase plane}. Time is not shown explicitly; it
+is the parameter along the curve. At every point $\X$ the vector $A\X$ is the velocity of
+the trajectory passing through it, so a grid of small arrows of $A\X$, the
+\textbf{direction field} or \textbf{quiver plot}, shows at a glance how every initial state
+will move. A \textbf{phase portrait} is the direction field plus a representative set of
+trajectories.
+
+\begin{note}
+Because solutions are unique (Theorem~\ref{thm:exuniq}), two trajectories can never cross.
+Trajectories can only meet at an equilibrium, which they approach as $t\to\pm\infty$.
+\end{note}
+
+\section{The Reference Poster}\label{sec:poster}
+
+The type of the equilibrium at the origin depends only on the eigenvalues of $A$.
+Figure~\ref{fig:ill-poster} summarises the four portraits you must be able to recognise;
+Figure~\ref{fig:gallery} shows all six generic types computed with the quiver method used in
+the notebook.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{ill_phase_poster.png}
+\caption{\textbf{Illustration (c)}: visual reference poster of phase-plane stability
+portraits: stable node, saddle point, stable spiral and centre, each with its eigenvalue
+positions in the complex plane, its trace and determinant, and a drone interpretation. The
+streamlines are computed from $\dot\X = A\X$ for the matrix shown. \emph{Drawn
+programmatically with Python/Matplotlib from the model equations.}}
+\label{fig:ill-poster}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_phase_gallery.pdf}
+\caption{Quiver plots (arrows normalised, colour = speed) and trajectories (orange dots =
+initial states) for the six generic equilibrium types. Dashed lines are the real
+eigenvector directions.}
+\label{fig:gallery}
+\end{figure}
+
+\section{The Classification}\label{sec:classify}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\textwidth}{@{}l l X l@{}}
+\toprule
+\textbf{Eigenvalues} & \textbf{Type} & \textbf{Trajectories} & \textbf{Stability}\\
+\midrule
+real, $\lambda_2 < \lambda_1 < 0$ & stable node & straight in, tangent to slow eigenvector & asymptotically stable\\
+real, $0 < \lambda_1 < \lambda_2$ & unstable node & straight out, parallel to fast eigenvector & unstable\\
+real, $\lambda_1 < 0 < \lambda_2$ & saddle point & in along stable, out along unstable eigenvector & unstable\\
+$\alpha \pm \iu\beta$, $\alpha < 0$ & stable spiral (focus) & spiral in & asymptotically stable\\
+$\alpha \pm \iu\beta$, $\alpha > 0$ & unstable spiral & spiral out & unstable\\
+$\pm\iu\beta$ & centre & closed ellipses & stable, not asymptotically\\
+real, $\lambda_1 = \lambda_2$ & proper or improper node & star, or tangent to the single eigenvector & sign of $\lambda$\\
+one $\lambda = 0$ & degenerate & a line of equilibria & marginal\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{definition}{Stability of an equilibrium}{stability}
+The equilibrium $\X^* = \vb 0$ of $\dot\X = A\X$ is
+\begin{itemize}
+  \item \textbf{stable} (Lyapunov stable) if solutions starting close to it stay close for all $t > 0$;
+  \item \textbf{asymptotically stable} if, in addition, every solution tends to it as $t\to\infty$;
+  \item \textbf{unstable} if it is not stable.
+\end{itemize}
+A centre is stable but not asymptotically stable: a disturbance neither grows nor dies.
+\end{definition}
+
+\section{The Trace--Determinant Plane}\label{sec:tracedet}
+
+Since $\lambda_{1,2} = \tfrac12\big(\tau \pm \sqrt{\tau^2 - 4\Delta}\big)$, the type of a
+$2\times2$ system can be read from just two numbers, without computing the eigenvalues.
+
+\begin{theorem}{Trace--determinant test}{tracedet}
+Let $\tau = \tr A$, $\Delta = \det A$ and $D = \tau^2 - 4\Delta$.
+\begin{enumerate}
+  \item $\Delta < 0$: \textbf{saddle} (eigenvalues real with opposite signs, since $\lambda_1\lambda_2 = \Delta < 0$).
+  \item $\Delta > 0$, $D \ge 0$: \textbf{node}; stable if $\tau < 0$, unstable if $\tau > 0$.
+  \item $\Delta > 0$, $D < 0$: \textbf{spiral}; stable if $\tau < 0$, unstable if $\tau > 0$;
+        \textbf{centre} if $\tau = 0$.
+  \item $\Delta = 0$: at least one zero eigenvalue (degenerate).
+\end{enumerate}
+In particular, \textbf{a $2\times2$ system is asymptotically stable if and only if
+$\tau < 0$ and $\Delta > 0$.}
+\end{theorem}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{plot_trace_det.pdf}
+\caption{The trace--determinant plane. The parabola $\Delta = \tau^2/4$ separates nodes (below)
+from spirals (above); the positive $\Delta$-axis holds the centres, and the whole half-plane
+$\Delta < 0$ the saddles. The examples of this manual are marked; the stable ones all lie in
+the upper-left quadrant.}
+\label{fig:tracedet}
+\end{figure}
+
+\begin{example}{Classify without solving}{classify}
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}l c c c l@{}}
+\toprule
+$A$ & $\tau$ & $\Delta$ & $\tau^2 - 4\Delta$ & type\\
+\midrule
+$\smat{-1&-10\\0.5&-3}$ (speed hold) & $-4$ & 8 & $-16$ & stable spiral\\
+$\smat{-1&-10\\-0.5&-3}$ (sign error) & $-4$ & $-2$ & 24 & saddle\\
+$\smat{0&1\\-4&-4}$ (altitude) & $-4$ & 4 & 0 & stable improper node\\
+$\smat{-0.3&9.81\\-0.5&-5}$ (lateral) & $-5.3$ & 6.405 & 2.47 & stable node\\
+$\smat{0&1\\-9&0}$ (undamped gimbal) & 0 & 9 & $-36$ & centre\\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{example}
+
+\section{Sketching a Phase Portrait by Hand}\label{sec:sketch}
+\begin{enumerate}
+  \item Compute $\tau$, $\Delta$ and classify (Theorem~\ref{thm:tracedet}).
+  \item For real eigenvalues, draw the eigenvector lines and mark arrows: inwards for
+        $\lambda < 0$, outwards for $\lambda > 0$.
+  \item For a node, curve the other trajectories so that they become tangent to the slow
+        eigenvector near the origin and parallel to the fast one far away.
+  \item For a saddle, draw hyperbola-like curves that come in along the stable line and leave
+        along the unstable one.
+  \item For spirals and centres, find the sense of rotation from the velocity at $(1, 0)$
+        (sign of $c$), and spiral in ($\tau < 0$) or out ($\tau > 0$).
+  \item Check a couple of arrows of the direction field at points such as $(1, 0)$, $(0, 1)$,
+        $(1, 1)$.
+  \item Mark the \textbf{nullclines}: $\dot x = 0$ (where trajectories are vertical) is the line
+        $ax + by = 0$; $\dot y = 0$ (horizontal) is $cx + dy = 0$.
+\end{enumerate}
+
+\begin{droneapp}{Why the saddle is dangerous}{saddle}
+Changing the sign of a single gain in the speed-hold loop, from $+0.5$ to $-0.5$, turns the
+stable spiral into a saddle with eigenvalues $-2 \pm \sqrt6$, i.e.\ $+0.449$ and
+$\SI{-4.449}{\per\second}$ (Figure~\ref{fig:long2}). Only the initial states lying exactly
+on the stable eigenvector return; every other disturbance eventually grows like
+$\e^{0.449t}$, doubling every $\ln 2/0.449 = \SI{1.54}{\second}$. In flight this looks like a
+drone that slowly accelerates away while tilting further and further: a classic symptom of a
+reversed sensor axis or a gain with the wrong sign.
+\end{droneapp}
+
+\section{Linearisation: Why Linear Portraits Matter}
+Real drone dynamics are nonlinear, $\dot\X = \vb f(\X)$. Near an equilibrium $\X^*$
+($\vb f(\X^*) = \vb 0$), a Taylor expansion gives $\dot{\tilde\X} \approx J\tilde\X$, where
+$J = \partial\vb f/\partial\X$ at $\X^*$ is the \textbf{Jacobian matrix}. The
+Hartman--Grobman theorem \cite{strogatz2015} guarantees that if no eigenvalue of $J$ has zero
+real part, the nonlinear portrait near $\X^*$ looks like the linear one: nodes stay nodes,
+saddles saddles, spirals spirals. (Centres are the delicate exception: nonlinear terms may
+turn them into slow spirals.) Hence the linear classification of this chapter is what
+engineers use to judge the stability of a hovering drone.
+
+%% =====================================================================
+\chapter{Non-Homogeneous Systems and the Matrix Exponential}\label{ch:nonhom}
+
+\begin{objectives}[In this chapter]
+The structure $\X = \X_h + \X_p$; constant inputs and the steady state; undetermined
+coefficients for exponential and sinusoidal inputs; the matrix exponential $\e^{At}$, how to
+compute it from eigenvectors, and the variation-of-parameters formula for any input.
+\end{objectives}
+
+\section{Structure of the Solution}\label{sec:structure}
+
+\begin{theorem}{General solution of a non-homogeneous system}{nonhomgen}
+If $\X_p(t)$ is any one solution of $\dot\X = A\X + \vb f(t)$, then every solution is
+\[
+  \X(t) = \X_h(t) + \X_p(t),
+\]
+where $\X_h$ is the general solution of the homogeneous system $\dot\X = A\X$. The
+constants in $\X_h$ are fitted to the initial condition \emph{after} adding $\X_p$.
+\end{theorem}
+
+Here $\vb f(t) = B\vb u(t)$. If $A$ is stable, $\X_h \to \vb 0$: the \textbf{transient}
+dies out and the \textbf{forced} or \textbf{steady-state} response $\X_p$ remains.
+
+\section{Constant Input: Steady State}\label{sec:constinput}
+
+For constant $\vb f$, try a constant $\X_p$. Then $\vb 0 = A\X_p + \vb f$, so
+\begin{equation}\label{eq:xss}
+  \boxed{\;\X_p = \X_{ss} = -A^{-1}\vb f\qquad(\det A \ne 0)\;}
+\end{equation}
+This is the equilibrium of Section~\ref{sec:equilibrium}.
+
+\begin{example}{Scaled motor switched on}{motorstep}
+A motor model in scaled units is $\dot i = -10i - 5\omega + 10u$, $\dot\omega = 4i - \omega$.
+At $t = 0$ a unit voltage $u = 1$ is applied to the motor at rest. Find $i(t)$ and $\omega(t)$.
+
+\begin{solutionbox}
+\step{Steady state.} $\vb f = (10, 0)\T$ and $A^{-1} = \tfrac1{30}\smat{-1&5\\-4&-10}$
+(Example~\ref{ex:inv}), so
+\[
+  \X_{ss} = -\tfrac1{30}\mat{-1&5\\-4&-10}\mat{10\\0} = \mat{1/3\\ 4/3}.
+\]
+\step{Homogeneous part.} $\tau = -11$, $\Delta = 30$: $\lambda^2 + 11\lambda + 30 = 0$, so
+$\lambda_1 = -5$, $\lambda_2 = -6$. For $\lambda_1 = -5$: $-5v_1 - 5v_2 = 0$, $\vb v_1 = (1, -1)\T$.
+For $\lambda_2 = -6$: $-4v_1 - 5v_2 = 0$, $\vb v_2 = (5, -4)\T$.
+
+\step{Fit $\X(0) = \vb 0$.} $\X = \X_{ss} + c_1\vb v_1\e^{-5t} + c_2\vb v_2\e^{-6t}$:
+$c_1 + 5c_2 = -\tfrac13$, $-c_1 - 4c_2 = -\tfrac43$. Adding: $c_2 = -\tfrac53$, then $c_1 = 8$.
+\[
+  \boxed{\,i(t) = \tfrac13 + 8\e^{-5t} - \tfrac{25}{3}\e^{-6t},\qquad
+  \omega(t) = \tfrac43 - 8\e^{-5t} + \tfrac{20}{3}\e^{-6t}\,}
+\]
+The current jumps up first (it peaks at $t = \ln(50/40) = \ln 1.25 \approx 0.223$, where
+$\dot i = -40\e^{-5t} + 50\e^{-6t} = 0$, at $i \approx 0.770$), then falls to $\tfrac13$ as the
+back-EMF builds; the speed rises monotonically to $\tfrac43$ (Figure~\ref{fig:motorscaled}).
+\end{solutionbox}
+\end{example}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{plot_motor_scaled.pdf}
+\caption{Example~\ref{ex:motorstep}: the current overshoots its final value because the back-EMF
+needs time to build up; the speed rises smoothly. Dotted lines: steady state $\X_{ss}$.}
+\label{fig:motorscaled}
+\end{figure}
+
+\section{Undetermined Coefficients}\label{sec:undet}
+
+For inputs that are exponentials, polynomials, sines and cosines, guess an $\X_p$ of the same
+form with \emph{vector} coefficients.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}l l@{}}
+\toprule
+Input $\vb f(t)$ & Trial $\X_p(t)$\\
+\midrule
+constant $\vb g$ & constant $\vb a$\\
+$\vb g\,t$ & $\vb a t + \vb b$\\
+$\vb g\,\e^{kt}$ ($k$ not an eigenvalue) & $\vb a\e^{kt}$, with $\vb a = -(A - kI)^{-1}\vb g$\\
+$\vb g\cos\Omega t$ or $\vb g\sin\Omega t$ ($\iu\Omega$ not an eigenvalue) & $\vb a\cos\Omega t + \vb b\sin\Omega t$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{warning}[Resonance and repeated forms]
+If $k$ (or $\iu\Omega$) \emph{is} an eigenvalue, the simple trial fails, just as in the single
+equation case. Unlike the scalar case, the corrected trial needs \emph{both} terms,
+$\vb a t\e^{kt} + \vb b\e^{kt}$. For such cases variation of parameters
+(Section~\ref{sec:varparam}) is safer.
+\end{warning}
+
+\begin{example}{Altitude hold in a periodic gust}{gust}
+The altitude-hold drone of Example~\ref{ex:eigrepeated} flies through periodic turbulence
+that adds a vertical acceleration $\cos2t$:
+\[
+  \dot z = w,\qquad \dot w = -4z - 4w + \cos 2t .
+\]
+Find the steady periodic response.
+
+\begin{solutionbox}
+Try $z_p = P\cos2t + Q\sin2t$, $w_p = \dot z_p = -2P\sin2t + 2Q\cos2t$ (the first equation
+forces this). The second equation is equivalent to $\ddot z_p + 4\dot z_p + 4z_p = \cos2t$:
+\[
+  (-4P + 8Q + 4P)\cos2t + (-4Q - 8P + 4Q)\sin2t = \cos2t
+  \;\Longrightarrow\; Q = \tfrac18,\ P = 0 .
+\]
+So $z_p = \tfrac18\sin2t$, $w_p = \tfrac14\cos2t$. The altitude oscillates with amplitude
+\SI{12.5}{\centi\metre}, a quarter period behind the gust, whatever the initial state
+(Figure~\ref{fig:forced}). For a general gust frequency $\Omega$ the amplitude is
+$1/(4 + \Omega^2)$: slow gusts are tracked with larger altitude error than fast ones.
+\end{solutionbox}
+\end{example}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{plot_forced.pdf}
+\caption{Example~\ref{ex:gust} with $z(0) = \SI{0.5}{\metre}$: the full solution (navy) is the
+particular solution (orange dashed) plus a transient (grey dotted) that dies out like
+$t\e^{-2t}$.}
+\label{fig:forced}
+\end{figure}
+
+\section{The Matrix Exponential}\label{sec:expm}
+
+For a scalar, $\dot x = ax$ has solution $\e^{at}x_0$ with
+$\e^{at} = 1 + at + (at)^2/2! + \cdots$. The same series defines a matrix function.
+
+\begin{definition}{Matrix exponential}{expmdef}
+\[
+  \e^{At} = I + At + \frac{(At)^2}{2!} + \frac{(At)^3}{3!} + \cdots
+\]
+The series converges for every square matrix $A$ and every $t$.
+\end{definition}
+
+\begin{theorem}{Properties of $\e^{At}$}{expmprops}
+\begin{enumerate}
+  \item $\dfrac{\dd}{\dd t}\e^{At} = A\e^{At}$ and $\e^{A\cdot0} = I$; hence
+        $\boxed{\X(t) = \e^{At}\X_0}$ solves $\dot\X = A\X$, $\X(0) = \X_0$.
+  \item $\e^{A(t+s)} = \e^{At}\e^{As}$ and $(\e^{At})^{-1} = \e^{-At}$.
+  \item If $A = V\Lambda V^{-1}$, then $\e^{At} = V\e^{\Lambda t}V^{-1}$ with
+        $\e^{\Lambda t} = \operatorname{diag}(\e^{\lambda_1 t}, \dots, \e^{\lambda_n t})$.
+  \item In general $\e^{(A+B)t} \ne \e^{At}\e^{Bt}$ unless $AB = BA$.
+\end{enumerate}
+\end{theorem}
+
+\begin{example}{Computing $\e^{At}$ by diagonalisation}{expm}
+Compute $\e^{At}$ for $A = \smat{0&1\\-2&-3}$ (the state-space form of $\ddot x + 3\dot x + 2x = 0$).
+
+\begin{solutionbox}
+$\lambda^2 + 3\lambda + 2 = 0$: $\lambda_1 = -1$, $\vb v_1 = (1, -1)\T$; $\lambda_2 = -2$,
+$\vb v_2 = (1, -2)\T$. So $V = \smat{1&1\\-1&-2}$, $V^{-1} = \smat{2&1\\-1&-1}$, and
+\[
+  \e^{At} = \mat{1&1\\-1&-2}\mat{\e^{-t}&0\\0&\e^{-2t}}\mat{2&1\\-1&-1}
+  = \mat{2\e^{-t} - \e^{-2t} & \e^{-t} - \e^{-2t}\\ -2\e^{-t} + 2\e^{-2t} & -\e^{-t} + 2\e^{-2t}}.
+\]
+Check: at $t = 0$ this is $I$. \checkmark\ At $t = 1$ it is
+$\smat{0.60042&0.23254\\-0.46509&-0.09721}$, matching \texttt{scipy.linalg.expm}.
+\end{solutionbox}
+\end{example}
+
+\begin{note}[Three ways to get $\e^{At}$]
+(i) Diagonalisation (above), when $A$ has $n$ independent eigenvectors. (ii) For a
+$2\times2$ matrix with a repeated eigenvalue $\lambda$:
+$\e^{At} = \e^{\lambda t}\big[I + (A - \lambda I)t\big]$, because $(A - \lambda I)^2 = 0$.
+(iii) Numerically: \texttt{scipy.linalg.expm(A*t)}, which uses a scaling-and-squaring Pad\'e
+method and is accurate for any $A$.
+\end{note}
+
+\section{Variation of Parameters}\label{sec:varparam}
+
+\begin{theorem}{Solution formula for any input}{voc}
+The solution of $\dot\X = A\X + \vb f(t)$, $\X(0) = \X_0$, is
+\begin{equation}\label{eq:voc}
+  \boxed{\;\X(t) = \e^{At}\X_0 + \int_0^t \e^{A(t - s)}\,\vb f(s)\,\dd s\;}
+\end{equation}
+The first term is the \textbf{zero-input} (free) response, the second the \textbf{zero-state}
+(forced) response.
+\end{theorem}
+
+\begin{proof}[Derivation]
+Multiply $\dot\X - A\X = \vb f$ by the ``matrix integrating factor'' $\e^{-At}$ (compare
+Practical~1): $\frac{\dd}{\dd t}\big(\e^{-At}\X\big) = \e^{-At}\vb f$. Integrate from 0 to
+$t$ and multiply by $\e^{At}$.
+\end{proof}
+
+\begin{example}{Step response by variation of parameters}{voc}
+Solve $\dot\X = \smat{0&1\\-2&-3}\X + \smat{0\\1}$ with $\X(0) = \vb 0$.
+
+\begin{solutionbox}
+Only the second column of $\e^{A(t-s)}$ multiplies $\vb f = (0, 1)\T$. With $\sigma = t - s$,
+\[
+  \X(t) = \int_0^t \mat{\e^{-\sigma} - \e^{-2\sigma}\\ -\e^{-\sigma} + 2\e^{-2\sigma}}\dd\sigma
+  = \mat{\tfrac12 - \e^{-t} + \tfrac12\e^{-2t}\\ \e^{-t} - \e^{-2t}}.
+\]
+As $t\to\infty$, $\X \to (\tfrac12, 0)\T = -A^{-1}\vb f$, in agreement with~\eqref{eq:xss}. \checkmark
+\end{solutionbox}
+\end{example}
+
+\begin{droneapp}{What the formula means for a flight controller}{vocdrone}
+Equation~\eqref{eq:voc} says that the state at time $t$ is the free decay of the initial
+disturbance plus a weighted memory of every past input, with weight $\e^{A(t-s)}$. If $A$ is
+stable, old inputs are forgotten exponentially, at rates set by the eigenvalues. Model
+predictive controllers on advanced drones evaluate exactly this formula over a short
+prediction horizon, using the discrete-time matrix $\e^{A\,\Delta t}$ once per control step.
+\end{droneapp}
+
+\section{Elimination for Forced Systems}
+Elimination also works with forcing terms. For example, $\dot x = y$,
+$\dot y = -4x - 4y + \cos2t$ gives $\ddot x + 4\dot x + 4x = \cos2t$ directly, which is how
+Example~\ref{ex:gust} was solved. For a general system $\dot x = ax + by + f_1$,
+$\dot y = cx + dy + f_2$, eliminating $y$ gives
+\[
+  \ddot x - \tau\dot x + \Delta x = \dot f_1 - d f_1 + b f_2 ,
+\]
+a single forced second-order equation for $x$.
+%% =====================================================================
+\chapter{Drone Applications}\label{ch:apps}
+
+\begin{objectives}[In this chapter]
+Four simplified multivariable drone models, each analysed with the tools of
+Chapters~\ref{ch:eigen}--\ref{ch:nonhom}: the coupled current and speed of a drone motor,
+the coupled forward speed and pitch (two-state and three-state longitudinal models), the
+coupled altitude and climb rate, and the coupled sway and roll of lateral motion.
+\end{objectives}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{@{}l l X l@{}}
+\toprule
+\textbf{Model} & \textbf{State} $\X$ & \textbf{Coupling} & \textbf{Eigenvalues (\si{\per\second})}\\
+\midrule
+Motor & $(i, \omega)$ & torque $Ki$, back-EMF $K\omega$ & $-27.33$, $-373.17$\\
+Longitudinal (2-state) & $(u, \theta)$ & thrust tilt, speed hold & $-2 \pm 2\iu$\\
+Longitudinal (3-state) & $(u, \theta, q)$ & thrust tilt, speed hold, attitude loop & $-0.904$, $-3.90 \pm 4.03\iu$\\
+Vertical & $(z, w)$ & $\dot z = w$, PD feedback & $-2$ (double)\\
+Lateral & $(v, \phi)$ & thrust tilt, sway hold & $-1.864$, $-3.436$\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+%% ---------------------------------------------------------------------
+\section{Application 1: Coupled Motor Current and Speed}\label{sec:motorapp}
+
+\subsection{The model}
+From~\eqref{eq:motorA} with the illustrative parameters of Drone
+Application~\ref{app:motornumbers} ($R = \SI{0.20}{\ohm}$, $L = \SI{0.50}{\milli\henry}$,
+$K = \SI{0.010}{\newton\metre\per\ampere}$, $J = \SI{2.0e-5}{\kilo\gram\metre\squared}$,
+$b = \SI{1.0e-5}{\newton\metre\second\per\radian}$) and a 3S battery, $V = \SI{11.1}{\volt}$:
+\[
+  \frac{\dd}{\dd t}\mat{i\\ \omega} = \mat{-400 & -20\\ 500 & -0.5}\mat{i\\ \omega}
+  + \mat{2000\\0}V + \mat{0\\-50000}\tau_L .
+\]
+
+\subsection{Eigenvalues: two time scales}
+$\tau = -400.5$, $\Delta = (-400)(-0.5) - (-20)(500) = 200 + 10000 = 10200$, and
+$\tau^2 - 4\Delta = 160400.25 - 40800 = 119600.25 > 0$, so
+\[
+  \lambda_{1,2} = \frac{-400.5 \pm 345.83}{2} = \SI{-27.33}{\per\second},\ \SI{-373.17}{\per\second}.
+\]
+Both are real and negative: a \textbf{stable node}. The time constants are
+$1/27.33 = \SI{36.6}{\milli\second}$ (the \textbf{mechanical} mode: the rotor spinning up)
+and $1/373.17 = \SI{2.68}{\milli\second}$ (the \textbf{electrical} mode: the current
+settling). Note that neither equals the ``uncoupled'' values $L/R = \SI{2.5}{\milli\second}$
+or $J/b = \SI{2}{\second}$; the coupling through $K$ changes both, and in particular makes the
+mechanical response about fifty times faster than friction alone would. The mechanical
+time constant is approximately $JR/K^2 = \SI{40}{\milli\second}$, the classic ``motor
+time constant''.
+
+\subsection{Steady state}
+With $\tau_L = 0$, $\X_{ss} = -A^{-1}B\vb u$. Solving
+$Ri + K\omega = V$, $Ki = b\omega$ by hand:
+\[
+  \omega_{ss} = \frac{KV}{Rb + K^2} = \frac{0.111}{1.02\times10^{-4}} = \SI{1088.2}{\radian\per\second}
+  \ (\approx \SI{10392}{rpm}),\qquad
+  i_{ss} = \frac{b\,\omega_{ss}}{K} = \SI{1.088}{\ampere}.
+\]
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{plot_motor_response.pdf}
+\caption{Simulated start-up of the illustrative drone motor from rest at \SI{11.1}{\volt},
+followed by a load-torque step of \SI{0.02}{\newton\metre} at \SI{300}{\milli\second}. The
+current spikes to \SI{48.5}{\ampere} within \SI{7.6}{\milli\second} (the fast electrical
+mode), then decays as back-EMF builds up; the speed follows the slow mechanical mode and
+reaches 95\,\% of its final value after \SI{112}{\milli\second}. The load step costs about
+375~rpm and raises the current to \SI{3.05}{\ampere}.}
+\label{fig:motorresp}
+\end{figure}
+
+\subsection{Reading the response}
+\begin{itemize}
+  \item \textbf{Inrush current.} At switch-on $\omega = 0$, so there is no back-EMF; only the
+        inductance limits $\dot i = V/L = \SI{22200}{\ampere\per\second}$. The current would
+        approach $V/R = \SI{55.5}{\ampere}$ if the rotor stayed still, but it peaks at
+        \SI{48.5}{\ampere} because the rotor starts to turn. This is why electronic speed
+        controllers ramp the voltage and limit current at start-up.
+  \item \textbf{Load disturbance.} A larger propeller load $\tau_L = \SI{0.02}{\newton\metre}$
+        gives a new equilibrium $i = \SI{3.049}{\ampere}$, $\omega = \SI{1049.0}{\radian\per\second}$
+        (\num{10017}~rpm). The motor responds by drawing more current: the coupling acts as
+        a built-in speed regulator.
+  \item \textbf{Phase plane.} Figure~\ref{fig:motorphase} shows the stable node in the
+        $(i, \omega)$ plane. Trajectories first move almost horizontally (current changes fast,
+        speed hardly at all), then slide along the slow eigen-direction to the equilibrium.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.66\textwidth]{plot_motor_phase.pdf}
+\caption{Phase plane of the motor at \SI{11.1}{\volt}. The direction field (arrows normalised
+in scaled axes) and seven trajectories show the two-time-scale node: a fast horizontal
+transient in current followed by slow motion along the mechanical eigenvector to the
+equilibrium (red star).}
+\label{fig:motorphase}
+\end{figure}
+
+\begin{droneapp}{Why motors matter for stability}{motorbandwidth}
+A flight controller can change thrust only as fast as the motors change speed. The slow
+mechanical eigenvalue, about \SI{-27}{\per\second} here, therefore limits the bandwidth of
+the attitude loop: attitude gains that ask for responses much faster than about
+\SI{37}{\milli\second} will be limited by the motors, not by the controller. Lighter propellers
+(smaller $J$) and motors with larger $K$ move this eigenvalue to the left.
+\end{droneapp}
+
+%% ---------------------------------------------------------------------
+\section{Application 2: Longitudinal Dynamics (Speed and Pitch)}\label{sec:longapp}
+
+\subsection{Two-state model}
+The model~\eqref{eq:long2} was solved completely in Examples~\ref{ex:elimcx}
+and~\ref{ex:eigcomplex}: eigenvalues $-2 \pm 2\iu$, a stable spiral, with a gust response
+that settles with time constant \SI{0.5}{\second} while pitch and speed rock together at
+\SI{2}{\radian\per\second}. Figure~\ref{fig:long2} contrasts it with the sign error of Drone
+Application~\ref{app:saddle}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_long2.pdf}
+\caption{Two-state longitudinal model. Left: correct speed-hold gain, stable spiral. Right:
+the same model with the sign of $a_{21}$ reversed; eigenvalues $+0.449$ and $-4.449$, a
+saddle. Trajectories approach along the stable eigenvector (green) and are then carried away
+along the unstable one (red).}
+\label{fig:long2}
+\end{figure}
+
+\subsection{Three-state model with pitch rate}
+A more faithful model keeps the pitch rate $q = \dot\theta$ as a state, so that the attitude
+loop is a second-order system of natural frequency $\omega_a$ and damping ratio $\zeta_a$
+(Practical~4). The speed-hold loop commands $\theta_c = k_u u$. With $g = \SI{9.81}{\metre\per\second\squared}$:
+\begin{equation}\label{eq:long3}
+  \frac{\dd}{\dd t}\mat{u\\ \theta\\ q}
+  = \mat{X_u & -g & 0\\ 0 & 0 & 1\\ \omega_a^2k_u & -\omega_a^2 & -2\zeta_a\omega_a}
+    \mat{u\\ \theta\\ q}
+  = \mat{-0.30 & -9.81 & 0\\ 0 & 0 & 1\\ 1.8 & -36 & -8.4}\mat{u\\ \theta\\ q},
+\end{equation}
+for the illustrative values $X_u = \SI{-0.30}{\per\second}$, $\omega_a = \SI{6}{\radian\per\second}$,
+$\zeta_a = 0.7$ and $k_u = \SI{0.05}{\radian\second\per\metre}$.
+
+\paragraph{Eigenvalues.} \texttt{numpy.linalg.eig} gives
+\[
+  \lambda_1 = -0.904,\qquad \lambda_{2,3} = -3.898 \pm 4.035\iu\ \ \si{\per\second}.
+\]
+All real parts are negative: stable. The complex pair is the attitude (``short-period'')
+mode, a fast damped oscillation of pitch; the real eigenvalue is the slow \textbf{speed mode}:
+after the fast transient, the speed error decays like $\e^{-0.904t}$ (time constant
+\SI{1.1}{\second}). Check: the simulated ratio $u(2)/u(1) = 0.5693/1.4106 = 0.404$ matches
+$\e^{-0.904} = 0.405$.
+
+\paragraph{Effect of the coupling gain.} Without speed feedback ($k_u = 0$) the matrix
+becomes block triangular, and the eigenvalues are $X_u = -0.30$ and $-4.2 \pm 4.285\iu$ (the
+roots of $\lambda^2 + 8.4\lambda + 36$). The speed then decays only through drag, three times
+more slowly (Figure~\ref{fig:long3}, dashed). The coupling term $\omega_a^2k_u$ moves the slow
+eigenvalue from $-0.30$ to $-0.90$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_long3.pdf}
+\caption{Three-state longitudinal model after a \SI{3}{\metre\per\second} headwind gust. With
+speed feedback (solid) the drone pitches up to \ang{7.5} at \SI{0.56}{\second} to brake, and the
+speed error decays with the slow eigenvalue $-0.904$. With attitude hold only (dashed) it stays
+level and drifts, decaying only with the drag eigenvalue $-0.30$.}
+\label{fig:long3}
+\end{figure}
+
+%% ---------------------------------------------------------------------
+\section{Application 3: Coupled Altitude and Vertical Velocity}\label{sec:altapp}
+
+The vertical axis of a quadcopter is the simplest coupling of all: $\dot z = w$ (altitude
+changes because of climb rate) and $m\dot w = -k_pz - k_dw$ (climb rate changes because of the
+PD controller's thrust correction). In state-space form
+\[
+  \frac{\dd}{\dd t}\mat{z\\w} = \mat{0 & 1\\ -k_p/m & -k_d/m}\mat{z\\w} + \mat{0\\ 1/m}F_{\text{dist}} .
+\]
+This is the companion form~\eqref{eq:companion}, so the eigenvalues are the roots of
+$\lambda^2 + (k_d/m)\lambda + k_p/m = 0$. With $m = \SI{1.5}{\kilo\gram}$ and
+$k_p = \SI{6}{\newton\per\metre}$, the derivative gain $k_d$ moves the eigenvalues
+(Figure~\ref{fig:altfamily}):
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}c c c l@{}}
+\toprule
+$k_d$ (\si{\newton\second\per\metre}) & $\tau = -k_d/m$ & eigenvalues & portrait\\
+\midrule
+2 & $-1.333$ & $-0.667 \pm 1.886\iu$ & stable spiral (bouncy)\\
+6 & $-4$ & $-2$, $-2$ & improper node (critical)\\
+12 & $-8$ & $-0.536$, $-7.464$ & stable node (sluggish)\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{plot_altitude_family.pdf}
+\caption{Altitude hold from a \SI{1}{\metre} error for three derivative gains. The repeated
+eigenvalue $k_d = 6$ gives the fastest return without overshoot; too much $k_d$ creates one slow
+eigenvalue ($-0.536$) that dominates the response.}
+\label{fig:altfamily}
+\end{figure}
+
+%% ---------------------------------------------------------------------
+\section{Application 4: Lateral Roll--Sway Coupling}\label{sec:latapp}
+
+Sideways motion of a quadcopter is the mirror image of the longitudinal motion: rolling right
+($\phi > 0$) tilts the thrust to the right and accelerates the drone sideways with
+$g\phi$. A sway-hold loop commands a roll angle $\phi_c = -k_vv$ that opposes the sideways
+speed $v$, and the attitude loop is modelled as first order with time constant $\tau_\phi$:
+\begin{equation}\label{eq:lat}
+  \dot v = Y_v v + g\phi,\qquad \dot\phi = -\frac{1}{\tau_\phi}(\phi + k_vv),
+\end{equation}
+i.e.\ with $Y_v = \SI{-0.30}{\per\second}$, $\tau_\phi = \SI{0.20}{\second}$ and $k_v = \SI{0.10}{\radian\second\per\metre}$:
+\[
+  A = \mat{-0.30 & 9.81\\ -0.50 & -5.0},\qquad \tau = -5.3,\quad \Delta = 1.5 + 4.905 = 6.405,
+  \quad \tau^2 - 4\Delta = 2.47 .
+\]
+The eigenvalues are $\lambda = (-5.3 \pm 1.572)/2 = \SI{-1.864}{\per\second}$ and
+$\SI{-3.436}{\per\second}$: a \textbf{stable node}. Their eigenvectors, scaled so that $v = 1$,
+are $(1, -0.159)\T$ and $(1, -0.320)\T$: in both modes the drone rolls \emph{against} its
+sway (negative $\phi$ for positive $v$), which is exactly what the sway-hold loop is meant to
+do. After a \SI{2}{\metre\per\second} side gust it slides back without rocking
+(Figure~\ref{fig:lateral}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_lateral.pdf}
+\caption{Lateral roll--sway model. Left: response to a \SI{2}{\metre\per\second} sideways gust;
+the drone rolls to a minimum of \ang{-8.1} at \SI{0.39}{\second} to stop the drift. Right: phase portrait, a stable node with
+both eigenvectors in the second and fourth quadrants.}
+\label{fig:lateral}
+\end{figure}
+
+\begin{droneapp}{From node to spiral: tuning the sway gain}{latgain}
+The discriminant of~\eqref{eq:lat} with gain $k_v = k$ is
+$\tau^2 - 4\Delta = 28.09 - 4(1.5 + 49.05k) = 22.09 - 196.2k$. It becomes negative, and the
+node turns into a spiral, when $k > 22.09/196.2 = 0.1126$. A stiffer sway hold therefore
+makes the drone rock while it corrects (Problem~A6 explores the same idea).
+\end{droneapp}
+
+\section{What the Four Models Teach}
+\begin{itemize}
+  \item The eigenvalues of $A$ fix the speed and character of every response: their real
+        parts are decay rates, their imaginary parts oscillation frequencies.
+  \item Coupling terms \emph{move} the eigenvalues: speed feedback turns the slow drag mode
+        $-0.3$ into $-0.9$; motor back-EMF makes the rotor respond fifty times faster than
+        friction alone.
+  \item Different time scales appear as widely separated eigenvalues (motor: 27 vs
+        \SI{373}{\per\second}). The slow mode dominates the long-term response.
+  \item A wrong sign in one coupling gain can turn a spiral into a saddle: stability is a
+        property of the whole matrix, not of individual entries.
+\end{itemize}
+
+%% =====================================================================
+\chapter{Algorithm, Flowchart and Numerical Solution}\label{ch:numerics}
+
+\begin{objectives}[In this chapter]
+A step-by-step algorithm and a flowchart for solving coupled linear systems by the
+eigenvalue--eigenvector method; numerical solution with SciPy's \texttt{solve\_ivp}; the
+matrix exponential with \texttt{expm}; and how to verify analytical and numerical results
+against each other.
+\end{objectives}
+
+\section{Algorithm}\label{sec:algorithm}
+
+\begin{labsheet}{Algorithm: solving $\dot\X = A\X + \vb f$, $\X(0) = \X_0$ (2$\times$2)}
+\begin{enumerate}[label=\textbf{Step \arabic*.},leftmargin=4.2em]
+  \item \textbf{Model.} Write the equations in state-space form; identify $A$, $\vb f$ (or $B$, $\vb u$) and $\X_0$.
+  \item \textbf{Invariants.} Compute $\tau = \tr A$, $\Delta = \det A$, $D = \tau^2 - 4\Delta$.
+  \item \textbf{Classify.} Use Theorem~\ref{thm:tracedet} to name the equilibrium and its stability.
+  \item \textbf{Eigenvalues.} $\lambda_{1,2} = (\tau \pm \sqrt D)/2$.
+  \item \textbf{Eigenvectors.}
+        \begin{itemize}
+          \item $D > 0$: one eigenvector for each $\lambda$.
+          \item $D < 0$: one complex eigenvector $\vb v = \vb a + \iu\vb b$ for $\alpha + \iu\beta$.
+          \item $D = 0$: eigenvector $\vb v$ and generalised eigenvector $\vb w$, $(A - \lambda I)\vb w = \vb v$.
+        \end{itemize}
+  \item \textbf{Homogeneous solution.} Use~\eqref{eq:gendistinct}, \eqref{eq:gencomplex} or~\eqref{eq:genrepeated}.
+  \item \textbf{Particular solution} (if $\vb f \ne \vb 0$): $\X_{ss} = -A^{-1}\vb f$ for constant
+        input, undetermined coefficients for exponential/sinusoidal input, or~\eqref{eq:voc}.
+  \item \textbf{Initial conditions.} Solve the $2\times2$ linear system for $c_1, c_2$ using
+        $\X(0) = \X_0$ \emph{after} adding $\X_p$.
+  \item \textbf{Verify.} Substitute back (or use SymPy), and compare with \texttt{solve\_ivp}.
+  \item \textbf{Interpret.} Plot states versus time and the phase portrait; relate eigenvalues
+        to time constants and frequencies.
+\end{enumerate}
+\end{labsheet}
+
+\section{Flowchart}\label{sec:flowchart}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=7mm]
+  \node[fstart] (s) {START: system $\dot\X = A\X + \vb f(t)$, $\X(0) = \X_0$};
+  \node[fproc,below=of s] (inv) {Compute $\tau = \tr A$,\ $\Delta = \det A$,\ $D = \tau^2 - 4\Delta$\\ $\lambda_{1,2} = (\tau \pm \sqrt D)/2$};
+  \node[fdec,below=9mm of inv] (dec) {Sign of\\ $D$?};
+  \node[fout,below left=12mm and 2mm of dec,xshift=-14mm] (c1) {\textbf{$D > 0$: real, distinct}\\ $\vb v_1,\vb v_2$ from $(A-\lambda_kI)\vb v_k = \vb 0$\\ $\X_h = c_1\vb v_1\e^{\lambda_1t} + c_2\vb v_2\e^{\lambda_2t}$};
+  \node[fout,below=12mm of dec] (c2) {\textbf{$D < 0$: complex $\alpha\pm\iu\beta$}\\ $\vb v = \vb a + \iu\vb b$\\ $\X_h = \e^{\alpha t}[c_1(\vb a\cos\beta t - \vb b\sin\beta t)$\\ $+\,c_2(\vb a\sin\beta t + \vb b\cos\beta t)]$};
+  \node[fout,below right=12mm and 2mm of dec,xshift=14mm] (c3) {\textbf{$D = 0$: repeated $\lambda$}\\ $\vb v$; $(A-\lambda I)\vb w = \vb v$\\ $\X_h = c_1\vb v\e^{\lambda t}$\\ $+\,c_2(\vb vt + \vb w)\e^{\lambda t}$};
+  \node[fdec,below=12mm of c2] (forc) {$\vb f \equiv \vb 0$?};
+  \node[fproc,right=10mm of forc,minimum width=42mm] (xp) {Find $\X_p$: $-A^{-1}\vb f$,\\ undetermined coefficients,\\ or $\int_0^t\e^{A(t-s)}\vb f\,\dd s$};
+  \node[fproc,below=10mm of forc] (ic) {$\X = \X_h + \X_p$;\ \ solve for $c_1, c_2$ from $\X(0) = \X_0$};
+  \node[fproc,below=of ic] (ver) {Verify: substitute / SymPy / \texttt{solve\_ivp}};
+  \node[fproc,below=of ver] (cls) {Classify (node, saddle, spiral, centre);\\ plot time series \& quiver phase portrait};
+  \node[fstart,below=of cls] (e) {END: interpret eigenvalues as rates \& frequencies};
+  \draw[farr] (s) -- (inv); \draw[farr] (inv) -- (dec);
+  \draw[farr] (dec.west) -| node[pos=0.2,above,font=\scriptsize]{$D>0$} (c1.north);
+  \draw[farr] (dec.south) -- node[right,font=\scriptsize]{$D<0$} (c2.north);
+  \draw[farr] (dec.east) -| node[pos=0.2,above,font=\scriptsize]{$D=0$} (c3.north);
+  \draw[farr] (c1.south) |- (forc.west);
+  \draw[farr] (c2.south) -- (forc.north);
+  \draw[farr] (c3.south) |- ($(forc.north)+(0,4mm)$) -- (forc.north);
+  \draw[farr] (forc.south) -- node[left,font=\scriptsize]{yes ($\X_p = \vb 0$)} (ic.north);
+  \draw[farr] (forc.east) -- node[above,font=\scriptsize]{no} (xp.west);
+  \draw[farr] (xp.south) |- (ic.east);
+  \draw[farr] (ic) -- (ver); \draw[farr] (ver) -- (cls); \draw[farr] (cls) -- (e);
+\end{tikzpicture}
+\caption{Flowchart for solving a coupled linear system by the eigenvalue--eigenvector method.
+The decision on the sign of the discriminant $D$ selects one of the three solution forms.}
+\label{fig:flowchart}
+\end{figure}
+
+\section{Numerical Solution with \texttt{solve\_ivp}}\label{sec:solveivp}
+
+Analytical solutions are exact but laborious for larger systems or non-constant inputs.
+SciPy's \texttt{solve\_ivp} integrates any first-order system $\dot\X = \vb f(t, \X)$ with an
+adaptive Runge--Kutta method (RK45 by default, the same family as the RK4 of Practical~2).
+
+\begin{lstlisting}
+import numpy as np
+from scipy.integrate import solve_ivp
+
+R, L, K, J, b, V = 0.20, 0.5e-3, 0.010, 2.0e-5, 1.0e-5, 11.1   # illustrative motor
+A = np.array([[-R/L, -K/L],
+              [ K/J, -b/J]])
+B = np.array([1/L, 0.0])
+
+def rhs(t, x):                  # x = [i, omega]
+    return A @ x + B * V        # dX/dt = A X + B u
+
+sol = solve_ivp(rhs, (0, 0.3), [0.0, 0.0], method="LSODA",
+                t_eval=np.linspace(0, 0.3, 3001), rtol=1e-9, atol=1e-12)
+i, w = sol.y
+print(i.max(), w[-1]*60/(2*np.pi))   # 48.5 A peak, about 10 392 rpm
+\end{lstlisting}
+
+\begin{note}[Stiff systems]
+The motor has eigenvalues $-27$ and $-373$: a ratio of about 14. For much larger ratios
+(stiff systems), explicit methods need very small steps. The implicit or automatic methods
+\texttt{"LSODA"}, \texttt{"BDF"} and \texttt{"Radau"} handle stiffness efficiently; we use
+\texttt{LSODA} for the motor.
+\end{note}
+
+\section{The Matrix Exponential with \texttt{expm}}
+\begin{lstlisting}
+from scipy.linalg import expm
+A  = np.array([[0.0, 1.0], [-2.0, -3.0]])
+x0 = np.array([1.0, 0.0])
+for t in (0.5, 1.0, 2.0):
+    print(t, expm(A*t) @ x0)    # exact solution X(t) = e^{At} X0
+\end{lstlisting}
+
+\section{Verification}\label{sec:verify}
+Three independent checks are used throughout this manual and the notebook:
+\begin{enumerate}
+  \item \textbf{Symbolic:} SymPy substitutes the closed-form solution into
+        $\dot\X - A\X - \vb f$ and simplifies to zero, and evaluates $\X(0)$.
+  \item \textbf{Matrix exponential:} $\e^{At}\X_0$ from \texttt{expm}.
+  \item \textbf{Numerical integration:} \texttt{solve\_ivp} with tight tolerances.
+\end{enumerate}
+Figure~\ref{fig:expmcheck} shows that for $A = \smat{0&1\\-2&-3}$ the \texttt{expm} result agrees
+with the closed form to rounding error ($\sim10^{-16}$) and \texttt{solve\_ivp} (with
+\texttt{rtol} $= 10^{-10}$) to better than $10^{-10}$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_expm_check.pdf}
+\caption{Verification for $\dot\X = \smat{0&1\\-2&-3}\X$, $\X(0) = (1, 0)\T$. Left: closed form
+(lines), \texttt{expm} and \texttt{solve\_ivp} (markers). Right: absolute errors on a log scale.}
+\label{fig:expmcheck}
+\end{figure}
+
+\begin{lstlisting}
+import sympy as sp
+t = sp.symbols('t')
+A = sp.Matrix([[-1, -10], [sp.Rational(1, 2), -3]])
+X = sp.Matrix([sp.exp(-2*t)*(2*sp.cos(2*t) + sp.sin(2*t)),
+               sp.exp(-2*t)*sp.sin(2*t)/2])
+print(sp.simplify(X.diff(t) - A*X))   # Matrix([[0], [0]])  -> it is a solution
+print(X.subs(t, 0))                    # Matrix([[2], [0]])  -> initial condition
+\end{lstlisting}
+%% =====================================================================
+\chapter{Worked Examples}\label{ch:worked}
+
+\begin{objectives}[In this chapter]
+Ten fully worked problems, from writing a system in matrix form to the stability design of a
+three-state UAV model. Examples W1--W4 are at beginner level, W5--W7 intermediate and
+W8--W10 advanced. Every answer was checked with SymPy (\texttt{answers\_check.txt}).
+\end{objectives}
+
+\section{Beginner Level}
+
+\begin{example}{W1: Two motors on one arm (distinct real eigenvalues)}{W1}
+Two motors share a carbon arm. Their temperature excesses above ambient, $x$ and $y$
+(\si{\kelvin}), exchange heat with the air and with each other:
+$\dot x = -2x + y$, $\dot y = x - 2y$ (time in minutes). After a hard climb
+$x(0) = 3$, $y(0) = 1$. Write the system in matrix form, classify it and solve it.
+
+\begin{solutionbox}
+\step{Matrix form.} $\X = (x, y)\T$, $A = \smat{-2&1\\1&-2}$. The off-diagonal 1's are the heat
+flow through the arm, from the hotter motor to the cooler.
+
+\step{Classify.} $\tau = -4$, $\Delta = 4 - 1 = 3$, $D = 16 - 12 = 4 > 0$: stable node.
+
+\step{Eigen-data.} $\lambda = (-4 \pm 2)/2 = -1, -3$.
+$\lambda = -1$: $-x + y = 0$, $\vb v_1 = (1, 1)\T$.
+$\lambda = -3$: $x + y = 0$, $\vb v_2 = (1, -1)\T$.
+
+\step{Fit.} $c_1 + c_2 = 3$, $c_1 - c_2 = 1$, so $c_1 = 2$, $c_2 = 1$:
+\[
+  x(t) = 2\e^{-t} + \e^{-3t},\qquad y(t) = 2\e^{-t} - \e^{-3t}.
+\]
+\step{Interpretation.} The mode $\vb v_2 = (1, -1)$, the \emph{temperature difference}, dies
+three times faster than the mode $\vb v_1 = (1, 1)$, the \emph{average temperature}. The
+motors equalise within about a minute and then cool together with time constant
+\SI{1}{\minute}.
+\end{solutionbox}
+\end{example}
+
+\begin{example}{W2: Elimination for a saddle}{W2}
+Solve $\dot x = 2x - y$, $\dot y = 3x - 2y$ with $x(0) = 1$, $y(0) = 3$ by elimination.
+
+\begin{solutionbox}
+From the first equation $y = 2x - \dot x$, so $\dot y = 2\dot x - \ddot x$. Substituting:
+$2\dot x - \ddot x = 3x - 2(2x - \dot x) = -x + 2\dot x$, i.e.\ $\ddot x - x = 0$.
+Thus $x = C_1\e^{t} + C_2\e^{-t}$ and
+$y = 2x - \dot x = C_1\e^t + 3C_2\e^{-t}$.
+
+$x(0) = C_1 + C_2 = 1$ and $y(0) = C_1 + 3C_2 = 3$ give $C_2 = 1$, $C_1 = 0$:
+\[
+  x(t) = \e^{-t},\qquad y(t) = 3\e^{-t}.
+\]
+Here $\tau = 0$, $\Delta = -1 < 0$: a saddle with eigenvalues $\pm1$. The initial state
+$(1, 3)$ happens to lie \emph{exactly} on the stable eigenvector $(1, 3)$, so the solution
+decays. Any other start, however close, eventually grows like $\e^t$.
+\end{solutionbox}
+\end{example}
+
+\begin{example}{W3: A damped gimbal in state-space form (complex eigenvalues)}{W3}
+A camera gimbal obeys $\ddot\theta + 2\dot\theta + 5\theta = 0$. Write it as a first-order
+system and solve with $\theta(0) = 1$, $\dot\theta(0) = 0$ by eigenvectors.
+
+\begin{solutionbox}
+\step{State space.} $\X = (\theta, \dot\theta)\T$, $A = \smat{0&1\\-5&-2}$.
+
+\step{Eigen-data.} $\lambda^2 + 2\lambda + 5 = 0$, $\lambda = -1 \pm 2\iu$. For
+$\lambda = -1 + 2\iu$: the first row gives $v_2 = \lambda v_1$, so
+$\vb v = (1, -1 + 2\iu)\T$, i.e.\ $\vb a = (1, -1)\T$, $\vb b = (0, 2)\T$.
+
+\step{Fit.} $c_1\vb a + c_2\vb b = (c_1,\ -c_1 + 2c_2)\T = (1, 0)\T$: $c_1 = 1$, $c_2 = \tfrac12$.
+
+\step{Solution.} From~\eqref{eq:gencomplex},
+\[
+  \theta(t) = \e^{-t}\big(\cos2t + \tfrac12\sin2t\big),\qquad
+  \dot\theta(t) = -\tfrac52\e^{-t}\sin2t .
+\]
+The second component is indeed the derivative of the first. \checkmark\ (Compare Practical~4:
+$\omega_n = \sqrt5$, $\zeta = 1/\sqrt5 \approx 0.447$, $\omega_d = 2$.)
+\end{solutionbox}
+\end{example}
+
+\begin{example}{W4: Repeated eigenvalue}{W4}
+Solve $\dot x = -3x + y$, $\dot y = -x - y$, $x(0) = 1$, $y(0) = 0$.
+
+\begin{solutionbox}
+$\tau = -4$, $\Delta = 3 + 1 = 4$, $D = 0$: $\lambda = -2$ (double).
+$(A + 2I) = \smat{-1&1\\-1&1}$, so $\vb v = (1, 1)\T$; $(A + 2I)\vb w = \vb v$ gives
+$-w_1 + w_2 = 1$, $\vb w = (0, 1)\T$.
+$\X(0) = c_1\vb v + c_2\vb w = (c_1,\ c_1 + c_2)\T = (1, 0)\T$: $c_1 = 1$, $c_2 = -1$.
+\[
+  \X(t) = \e^{-2t}\Big[\mat{1\\1} - \Big(t\mat{1\\1} + \mat{0\\1}\Big)\Big]
+        = \e^{-2t}\mat{1 - t\\ -t}.
+\]
+Check: $\dot x = \e^{-2t}(2t - 3)$ and $-3x + y = \e^{-2t}(-3 + 3t - t) = \e^{-2t}(2t - 3)$. \checkmark
+\end{solutionbox}
+\end{example}
+
+\section{Intermediate Level}
+
+\begin{example}{W5: Exponential forcing}{W5}
+Find a particular solution of $\dot\X = \smat{-2&1\\1&-2}\X + \smat{0\\6}\e^{t}$.
+
+\begin{solutionbox}
+Since $k = 1$ is not an eigenvalue ($-1$, $-3$), try $\X_p = \vb a\e^{t}$:
+$\vb a = A\vb a + \vb g$, i.e.\ $(A - I)\vb a = -\vb g$.
+$A - I = \smat{-3&1\\1&-3}$, $\det = 8$, $(A - I)^{-1} = \tfrac18\smat{-3&-1\\-1&-3}$:
+\[
+  \vb a = -\tfrac18\mat{-3&-1\\-1&-3}\mat{0\\6} = \mat{3/4\\ 9/4},\qquad
+  \X_p = \mat{3/4\\ 9/4}\e^{t}.
+\]
+Check the first row: $\tfrac34\e^t = (-2\cdot\tfrac34 + \tfrac94)\e^t = \tfrac34\e^t$. \checkmark
+\end{solutionbox}
+\end{example}
+
+\begin{example}{W6: Matrix exponential with a repeated eigenvalue}{W6}
+Compute $\e^{At}$ for the altitude matrix $A = \smat{0&1\\-4&-4}$ and use it to recover
+Example~\ref{ex:eigrepeated}.
+
+\begin{solutionbox}
+$\lambda = -2$ is double, and $N = A + 2I = \smat{2&1\\-4&-2}$ satisfies $N^2 = \smat{0&0\\0&0}$.
+Because $-2I$ and $N$ commute, $\e^{At} = \e^{-2t}\e^{Nt} = \e^{-2t}(I + Nt)$:
+\[
+  \e^{At} = \e^{-2t}\mat{1 + 2t & t\\ -4t & 1 - 2t}.
+\]
+With $\X_0 = (1, 0)\T$: $\X(t) = \e^{-2t}(1 + 2t,\ -4t)\T$, as before. \checkmark
+\end{solutionbox}
+\end{example}
+
+\begin{example}{W7: Choosing the speed-hold gain}{W7}
+In the longitudinal model $\dot u = -u - 10\theta$, $\dot\theta = k_1u - 3\theta$, for which
+gains $k_1$ is the drone stable? For which is the response oscillatory? Which $k_1$ gives
+the fastest non-oscillatory recovery?
+
+\begin{solutionbox}
+$\tau = -4$ for every $k_1$, and $\Delta = 3 + 10k_1$, $D = 16 - 4(3 + 10k_1) = 4 - 40k_1$.
+\begin{itemize}
+  \item \textbf{Stable} iff $\Delta > 0$ (since $\tau < 0$): $k_1 > -0.3$. For $k_1 < -0.3$
+        it is a saddle.
+  \item \textbf{Oscillatory} (spiral) iff $D < 0$: $k_1 > 0.1$. For $-0.3 < k_1 < 0.1$ it is a
+        stable node; $k_1 = 0.5$ gives the spiral $-2 \pm 2\iu$ studied before.
+  \item At $k_1 = 0.1$, $D = 0$ and $\lambda = -2$ (double): the fastest decay without
+        oscillation, because for $k_1 < 0.1$ the slower root $-2 + \tfrac12\sqrt{4 - 40k_1}$
+        is closer to zero. (For $k_1 > 0.1$ the decay rate stays $|\alpha| = 2$ but
+        oscillation appears.)
+\end{itemize}
+The real part of the eigenvalues can never be pushed past $-2$ with this gain alone, because
+the trace is fixed at $-4$: to speed up the response one must also change the diagonal
+(drag or attitude-loop speed).
+\end{solutionbox}
+\end{example}
+
+\section{Advanced Level: UAV State-Space Examples}
+
+\begin{example}{W8: Motor under propeller load}{W8}
+For the illustrative motor of Section~\ref{sec:motorapp} at $V = \SI{11.1}{\volt}$, find the
+steady current and speed when the propeller applies a load torque
+$\tau_L = \SI{0.02}{\newton\metre}$, and the eigenvalues of the motor.
+
+\begin{solutionbox}
+\step{Steady state.} Set $\dot i = \dot\omega = 0$ in~\eqref{eq:motorE}--\eqref{eq:motorM}:
+$Ri + K\omega = V$ and $Ki - b\omega = \tau_L$. From the second, $i = (\tau_L + b\omega)/K$;
+substituting,
+\[
+  \omega = \frac{V - R\tau_L/K}{Rb/K + K} = \frac{11.1 - 0.4}{0.0002 + 0.010}
+  = \SI{1049.0}{\radian\per\second}\ (\num{10017}~\text{rpm}),
+\]
+\[
+  i = \frac{0.02 + 10^{-5}\times1049.0}{0.010} = \SI{3.049}{\ampere}.
+\]
+Electrical power $Vi = \SI{33.8}{\watt}$; mechanical output $\tau_L\omega = \SI{21.0}{\watt}$.
+
+\step{Eigenvalues.} The input does not change $A$, so they are still
+$\lambda = \SI{-27.33}{\per\second}$ and $\SI{-373.17}{\per\second}$: the motor reaches its new
+operating point with the same two time constants (Figure~\ref{fig:motorresp}, after
+\SI{300}{\milli\second}).
+\end{solutionbox}
+\end{example}
+
+\begin{example}{W9: Stability of the three-state longitudinal model by hand}{W9}
+Show without computing eigenvalues that~\eqref{eq:long3} is stable.
+
+\begin{solutionbox}
+Expanding $\det(\lambda I - A)$ along the first row,
+\[
+  \det\mat{\lambda + 0.3 & 9.81 & 0\\ 0 & \lambda & -1\\ -1.8 & 36 & \lambda + 8.4}
+  = (\lambda + 0.3)\big[\lambda(\lambda + 8.4) + 36\big] - 9.81\big[0 - 1.8\big]
+\]
+\[
+  = \lambda^3 + 8.7\lambda^2 + 38.52\lambda + 28.458 .
+\]
+For a cubic $\lambda^3 + a_2\lambda^2 + a_1\lambda + a_0$ the \textbf{Routh--Hurwitz criterion}
+says all roots have negative real parts iff $a_2, a_1, a_0 > 0$ and $a_2a_1 > a_0$. Here
+$8.7\times38.52 = 335.1 > 28.458$: stable. \checkmark\ Consistency checks: the eigenvalue sum
+$-0.904 + 2(-3.898) = -8.70 = \tr A$, and their product
+$-0.904\times(3.898^2 + 4.035^2) = -28.46 = \det A$.
+\end{solutionbox}
+\end{example}
+
+\begin{example}{W10: Diagnosing the sign error}{W10}
+For the faulty model $A = \smat{-1&-10\\-0.5&-3}$ find the eigenvectors and describe which
+gust disturbances decay.
+
+\begin{solutionbox}
+$\lambda = -2 \pm \sqrt6$: $\lambda_1 = 0.449$, $\lambda_2 = -4.449$. From the first row,
+$\vb v = (10,\ -1 - \lambda)\T$:
+\[
+  \vb v_1 = (10, -1.449)\T\ (\text{unstable}),\qquad \vb v_2 = (10, 3.449)\T\ (\text{stable}).
+\]
+A disturbance decays only if it is a multiple of $\vb v_2$: a speed error accompanied by a
+nose-up pitch of exactly $0.3449$~rad per m/s. A pure speed gust $(2, 0)$ has a non-zero
+component along $\vb v_1$ and therefore grows, with the drone accelerating while pitching
+\emph{down} ($\theta/u = -0.145$), which is the opposite of braking.
+\end{solutionbox}
+\end{example}
+%% =====================================================================
+\chapter{Laboratory Procedure and Python Implementation}\label{ch:lab}
+
+\begin{objectives}[In this chapter]
+What to do in the lab session: the apparatus (software), the step-by-step procedure, a walk
+through the Python code of the Colab notebook, observation tables to fill in, a
+mini-project, the result, precautions and viva-voce questions.
+\end{objectives}
+
+\section{Apparatus and Software}
+\begin{itemize}
+  \item A computer with a web browser and a Google account (for Google Colab), or a local
+        Python~3 installation with Jupyter.
+  \item Python libraries: NumPy (eigenvalues, matrices), SciPy (\texttt{solve\_ivp},
+        \texttt{expm}), SymPy (symbolic verification), Matplotlib (time series and quiver
+        plots). All are pre-installed on Colab.
+  \item The notebook \texttt{Practical5\_Coupled\_Systems\_Drone\_Dynamics.ipynb}.
+  \item Scientific calculator, graph paper (for the hand sketch of a phase portrait).
+\end{itemize}
+
+\section{Procedure}
+\begin{enumerate}
+  \item Open the notebook in Colab (\textit{File $\to$ Upload notebook}) and run the set-up cell.
+  \item \textbf{Eigen-analysis by hand and by computer.} For each matrix in
+        Table~\ref{tab:obs1}, compute $\tau$, $\Delta$, $D$ and the eigenvalues by hand; then
+        run the eigen-analysis cell and compare.
+  \item \textbf{Elimination vs eigenvectors.} Solve Example~\ref{ex:elim1} by both methods and
+        overlay the \texttt{solve\_ivp} solution.
+  \item \textbf{Motor simulation.} Run the motor cells. Record the peak current, its time, the
+        final speed and the 95\,\% rise time in Table~\ref{tab:obs2}. Repeat with
+        $V = \SI{14.8}{\volt}$ (4S battery) and with $L$ doubled.
+  \item \textbf{Longitudinal and lateral models.} Run the gust simulations; plot $u$, $\theta$
+        (and $q$) versus time and the quiver phase portraits. Record the eigenvalues and the
+        peak pitch/roll angles in Table~\ref{tab:obs3}.
+  \item \textbf{Gain study.} Vary $k_1$ in the two-state speed-hold model over
+        $-0.5, -0.3, 0, 0.1, 0.5, 1.0$ and classify each case (Table~\ref{tab:obs4}).
+  \item \textbf{Verification.} Run the SymPy and \texttt{expm} verification cells; note the
+        maximum error.
+  \item Sketch by hand the phase portrait of one system of your choice and compare it with the
+        notebook's quiver plot.
+\end{enumerate}
+
+\section{Python Code Walk-Through}
+\subsection{Eigen-analysis and classification}
+\begin{lstlisting}
+import numpy as np
+
+def classify(A):
+    """Classify the equilibrium of dX/dt = A X for a 2x2 matrix A."""
+    T, D = np.trace(A), np.linalg.det(A)
+    disc = T**2 - 4*D
+    if D < 0:              return "saddle (unstable)"
+    if abs(T) < 1e-12:     return "centre"
+    kind = "node" if disc >= 0 else "spiral"
+    return ("stable " if T < 0 else "unstable ") + kind
+
+A = np.array([[-1.0, -10.0], [0.5, -3.0]])     # speed-hold drone
+lam, V = np.linalg.eig(A)                        # columns of V are eigenvectors
+print(lam, classify(A))                          # [-2.+2.j -2.-2.j] stable spiral
+\end{lstlisting}
+
+\subsection{Analytical solution from eigenvectors (distinct eigenvalues)}
+\begin{lstlisting}
+def eig_solution(A, x0, t):
+    """X(t) = sum c_k v_k exp(lambda_k t); works for distinct (also complex) eigenvalues."""
+    lam, V = np.linalg.eig(A)
+    c = np.linalg.solve(V, x0)                   # V c = X0
+    X = (V * c) @ np.exp(np.outer(lam, t))       # sum over modes
+    return X.real                                # imaginary parts cancel for real A, X0
+\end{lstlisting}
+
+\subsection{Quiver phase portrait}
+\begin{lstlisting}
+import matplotlib.pyplot as plt
+from scipy.integrate import solve_ivp
+
+def phase_portrait(A, lim=2.0, ics=None, T=6.0):
+    x, y = np.meshgrid(np.linspace(-lim, lim, 21), np.linspace(-lim, lim, 21))
+    U = A[0, 0]*x + A[0, 1]*y                    # dx/dt on the grid
+    W = A[1, 0]*x + A[1, 1]*y                    # dy/dt on the grid
+    N = np.hypot(U, W) + 1e-12                   # normalise arrow length
+    plt.quiver(x, y, U/N, W/N, np.log(N), cmap="Blues", alpha=0.7)
+    for x0 in (ics or [(lim*np.cos(a), lim*np.sin(a)) for a in np.linspace(0, 2*np.pi, 12)]):
+        s = solve_ivp(lambda t, X: A @ X, (0, T), x0, max_step=0.02)
+        plt.plot(s.y[0], s.y[1], lw=1.4)
+    plt.xlim(-lim, lim); plt.ylim(-lim, lim); plt.gca().set_aspect("equal")
+\end{lstlisting}
+
+\section{Observation Tables}
+
+\begin{table}[H]
+\centering
+\caption{Eigen-analysis of the system matrices.}\label{tab:obs1}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\textwidth}{@{}l c c c X X@{}}
+\toprule
+System & $\tau$ & $\Delta$ & $D$ & eigenvalues (hand / NumPy) & type\\
+\midrule
+$\smat{4&-2\\1&1}$ & & & & & \\
+$\smat{-1&-10\\0.5&-3}$ & & & & & \\
+$\smat{0&1\\-4&-4}$ & & & & & \\
+$\smat{-0.3&9.81\\-0.5&-5}$ & & & & & \\
+$\smat{-400&-20\\500&-0.5}$ & & & & & \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Motor start-up (from rest).}\label{tab:obs2}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\textwidth}{@{}l X X X X@{}}
+\toprule
+Case & peak $i$ (A) & time of peak (ms) & final speed (rpm) & 95\,\% rise time (ms)\\
+\midrule
+$V = 11.1$ V (reference) & 48.5 & 7.6 & 10\,392 & 112\\
+$V = 14.8$ V & & & & \\
+$V = 11.1$ V, $L$ doubled & & & & \\
+$V = 11.1$ V, $J$ doubled & & & & \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Gust responses of the airframe models.}\label{tab:obs3}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\textwidth}{@{}l X X X@{}}
+\toprule
+Model and gust & eigenvalues & extreme attitude (deg) and time (s) & type\\
+\midrule
+2-state longitudinal, $u_0 = 2$ m/s & & & \\
+3-state longitudinal, $u_0 = 3$ m/s & & & \\
+lateral, $v_0 = 2$ m/s & & & \\
+altitude, $z_0 = 1$ m & & & \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Effect of the speed-hold gain $k_1$ in $\smat{-1&-10\\k_1&-3}$.}\label{tab:obs4}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}c c c c l@{}}
+\toprule
+$k_1$ & $\Delta = 3 + 10k_1$ & $D = 4 - 40k_1$ & eigenvalues & type\\
+\midrule
+$-0.5$ & & & & \\
+$-0.3$ & & & & \\
+$0$ & & & & \\
+$0.1$ & & & & \\
+$0.5$ & & & & \\
+$1.0$ & & & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Mini-Project: Design Your Own Coupled Drone Model}\label{sec:miniproj}
+Choose \emph{one}:
+\begin{enumerate}[label=(\alph*)]
+  \item \textbf{Motor selection.} For a motor with $R = \SI{0.3}{\ohm}$, $L = \SI{1}{\milli\henry}$,
+        $K = \SI{0.02}{\newton\metre\per\ampere}$, $J = \SI{5e-5}{\kilo\gram\metre\squared}$,
+        $b = \SI{2e-5}{\newton\metre\second\per\radian}$ on a 3S battery, find the eigenvalues,
+        time constants, no-load speed and inrush current; compare with the reference motor.
+  \item \textbf{Lateral tuning.} Find the sway gain $k_v$ that makes the lateral model a
+        degenerate node (fastest non-oscillatory return), simulate, and compare with
+        $k_v = 0.05$ and $0.2$.
+  \item \textbf{Coupled hover.} Combine the vertical model with a motor-lag state
+        ($\dot T = (T_c - T)/\tau_m$) to make a $3\times3$ system; analyse its eigenvalues as
+        $\tau_m$ grows.
+\end{enumerate}
+Report the model, the matrix, the eigenvalues and their interpretation, the plots, and a
+one-paragraph engineering conclusion.
+
+\section{Result}
+\begin{labsheet}{Result (to be completed by the student)}
+\begin{enumerate}
+  \item The coupled systems studied were written in state-space form $\dot\X = A\X + B\vb u$ and
+        solved by elimination and by the eigenvalue--eigenvector method; the analytical and
+        numerical (\texttt{solve\_ivp}, \texttt{expm}) solutions agreed to within \rule{2.5cm}{0.4pt}.
+  \item The drone motor has eigenvalues \rule{2.5cm}{0.4pt}~\si{\per\second}; its electrical and
+        mechanical time constants are \rule{2cm}{0.4pt} and \rule{2cm}{0.4pt}~ms.
+  \item The speed-hold longitudinal model is a \rule{3cm}{0.4pt} with eigenvalues \rule{2.5cm}{0.4pt}.
+  \item The lateral model is a \rule{3cm}{0.4pt}; the altitude-hold model with $k_d = 6$ is a \rule{3cm}{0.4pt}.
+\end{enumerate}
+\end{labsheet}
+
+\section{Precautions and Sources of Error}
+\begin{itemize}
+  \item Use consistent units (radians, \si{\metre\per\second}, \si{\ampere}, \si{\radian\per\second});
+        convert to degrees and rpm only for display.
+  \item \texttt{numpy.linalg.eig} returns eigenvectors normalised to unit length and in an
+        arbitrary order and sign; do not compare them entry by entry with hand results, compare
+        directions (ratios).
+  \item For complex eigenvalues, take the real part of the final solution only \emph{after}
+        combining modes; small imaginary residues ($\sim10^{-16}$) are rounding error.
+  \item Stiff systems (widely separated eigenvalues) need an implicit solver or a small step.
+  \item The models are linearised: they are invalid for large angles, saturated motors or
+        voltage sag.
+\end{itemize}
+
+\section{Viva-Voce Questions}
+\begin{enumerate}
+  \item What makes a system of differential equations ``coupled''? Which entries of $A$ express the coupling?
+  \item Why can every $n$th-order linear ODE be written as $n$ first-order equations?
+  \item Why does trying $\X = \vb v\e^{\lambda t}$ lead to an eigenvalue problem?
+  \item How do the trace and determinant of $A$ decide stability for a $2\times2$ system?
+  \item What is the difference between a stable node and a stable spiral? Give a drone example of each.
+  \item Why is a saddle point always unstable even though one eigenvalue is negative?
+  \item What extra vector is needed when an eigenvalue is repeated, and why?
+  \item What is the physical meaning of the back-EMF term in the motor matrix?
+  \item Why is the motor's mechanical time constant much shorter than $J/b$?
+  \item What is $\e^{At}$, and how is it related to the solution of $\dot\X = A\X$?
+  \item How do you find the steady state of $\dot\X = A\X + \vb f$ for constant $\vb f$? When does it fail to exist?
+  \item What does the Hartman--Grobman theorem tell an engineer about a linearised drone model?
+  \item What is a stiff system, and which \texttt{solve\_ivp} methods suit it?
+  \item How did reversing the sign of one gain change the speed-hold model's phase portrait?
+\end{enumerate}
+
+%% =====================================================================
+\chapter{Practice Problem Bank}\label{ch:problems}
+
+\begin{objectives}[How to use this bank]
+Problems are graded \textbf{Beginner} (B), \textbf{Intermediate} (I) and \textbf{Advanced} (A),
+followed by coding challenges (C). Answers are in Chapter~\ref{ch:answers}.
+\end{objectives}
+
+\section{Beginner}
+\begin{enumerate}[label=\textbf{B\arabic*.},leftmargin=2.8em]
+  \item Write $\dot x = 3x - y + t$, $\dot y = 2x + 5y$ in the form $\dot\X = A\X + \vb f(t)$.
+        Identify the coupling terms.
+  \item Find the eigenvalues and eigenvectors of $\smat{2&1\\1&2}$.
+  \item Solve $\dot x = y$, $\dot y = x$ by elimination.
+  \item Solve the uncoupled system $\dot x = 2x$, $\dot y = -3y$, $x(0) = 1$, $y(0) = 2$.
+        What happens to the phase portrait?
+  \item Convert $\ddot\theta + 4\dot\theta + 13\theta = 0$ to state-space form and find the
+        eigenvalues of the matrix.
+  \item Classify the origin for $\smat{-3&0\\0&-1}$, $\smat{0&1\\-9&0}$ and $\smat{1&0\\0&-2}$.
+  \item Compute $\det\smat{3&-1\\2&5}$ and the product $\smat{1&2\\0&1}\smat{3&-1\\2&5}$.
+  \item Find the trace, determinant and type of the speed-hold matrix $\smat{-1&-10\\0.5&-3}$.
+\end{enumerate}
+
+\section{Intermediate}
+\begin{enumerate}[label=\textbf{I\arabic*.},leftmargin=2.8em]
+  \item Solve $\dot\X = \smat{1&1\\4&1}\X$, $\X(0) = (2, 0)\T$.
+  \item Solve $\dot x = -4y$, $\dot y = x$, $x(0) = 2$, $y(0) = 0$. Sketch the trajectory.
+  \item Solve $\dot\X = \smat{3&-1\\1&1}\X$, $\X(0) = (1, 2)\T$ (repeated eigenvalue).
+  \item Find the general solution of $\dot x = x + y$, $\dot y = -x + y$ and classify the origin.
+  \item A \SI{1.2}{\kilo\gram} drone holds altitude with $k_p = \SI{3}{\newton\per\metre}$,
+        $k_d = \SI{2.4}{\newton\second\per\metre}$. Write the state-space model and classify it.
+  \item For the scaled motor $\dot\X = \smat{-10&-5\\4&-1}\X + \smat{10\\0}u$, find the steady state
+        for $u = 2$.
+  \item Classify, using only $\tau$ and $\Delta$: (a) $\smat{2&3\\1&4}$, (b) $\smat{-2&-5\\1&0}$,
+        (c) $\smat{1&4\\1&1}$, (d) $\smat{-4&1\\0&-4}$.
+  \item Solve $\dot\X = \smat{-2&1\\1&-2}\X + \smat{1\\0}$, $\X(0) = \vb 0$.
+\end{enumerate}
+
+\section{Advanced}
+\begin{enumerate}[label=\textbf{A\arabic*.},leftmargin=2.8em]
+  \item Solve the speed-hold model $\smat{-1&-10\\0.5&-3}$ for an initial pitch disturbance
+        $u(0) = 0$, $\theta(0) = \SI{0.1}{\radian}$. How large does the speed error become?
+  \item For the sign-error model $\smat{-1&-10\\-0.5&-3}$, find the eigenvalues and the time for a
+        disturbance along the unstable eigenvector to double.
+  \item Compute $\e^{A}$ (i.e.\ $t = 1$) for $A = \smat{0&1\\-2&-3}$ and check with \texttt{expm}.
+  \item A motor has $R = \SI{0.3}{\ohm}$, $L = \SI{1}{\milli\henry}$, $K = \SI{0.02}{\newton\metre\per\ampere}$,
+        $J = \SI{5e-5}{\kilo\gram\metre\squared}$, $b = \SI{2e-5}{\newton\metre\second\per\radian}$.
+        Find $A$, its eigenvalues and time constants, and the steady speed and current at \SI{12}{\volt}.
+  \item The altitude-hold drone $\dot z = w$, $\dot w = -4z - 4w + \cos\Omega t$ meets a periodic gust.
+        Find the amplitude of the steady altitude oscillation as a function of $\Omega$, and the
+        particular solution for $\Omega = 1$.
+  \item In the lateral matrix $\smat{-0.3&9.81\\-k&-5}$, for which $k$ is the equilibrium a spiral?
+  \item Solve $\dot\X = \smat{-1&0&0\\1&-2&0\\0&1&-3}\X$, $\X(0) = (1, 0, 0)\T$. Is it stable?
+  \item Prove that a $2\times2$ system with $\tr A < 0$ and $\det A > 0$ is asymptotically stable.
+\end{enumerate}
+
+\section{Coding Challenges}
+\begin{enumerate}[label=\textbf{C\arabic*.},leftmargin=2.8em]
+  \item Write a function \texttt{classify(A)} and test it on all matrices of Problems B6 and I7.
+  \item Plot the eigenvalues of $\smat{-1&-10\\k_1&-3}$ in the complex plane as $k_1$ runs from
+        $-0.5$ to $2$ (a \emph{root locus}).
+  \item Simulate the motor with a voltage ramp $V(t) = 11.1\min(1, t/0.05)$ and compare the peak
+        current with the step start.
+  \item Animate the phase portrait of the three-state longitudinal model projected on the $(u, \theta)$ plane.
+\end{enumerate}
+
+%% =====================================================================
+\chapter{Answer Key}\label{ch:answers}
+
+\noindent All answers were verified with SymPy and NumPy (\texttt{scripts/verify\_answers.py}).
+
+\section{Beginner}
+\begin{description}[leftmargin=2.8em,style=nextline]
+  \item[B1] $A = \smat{3&-1\\2&5}$, $\vb f = (t, 0)\T$; couplings $-y$ and $2x$.
+  \item[B2] $\lambda = 3$, $\vb v = (1, 1)\T$; $\lambda = 1$, $\vb v = (1, -1)\T$.
+  \item[B3] $\ddot x = x$: $x = C_1\e^t + C_2\e^{-t}$, $y = \dot x = C_1\e^t - C_2\e^{-t}$ (saddle).
+  \item[B4] $x = \e^{2t}$, $y = 2\e^{-3t}$; saddle with the axes as eigenvectors.
+  \item[B5] $\smat{0&1\\-13&-4}$, $\lambda = -2 \pm 3\iu$ (stable spiral).
+  \item[B6] stable node ($-3, -1$); centre ($\pm3\iu$); saddle ($1, -2$).
+  \item[B7] 17; $\smat{7&9\\2&5}$.
+  \item[B8] $\tau = -4$, $\Delta = 8$, $D = -16$: stable spiral, $\lambda = -2 \pm 2\iu$.
+\end{description}
+
+\section{Intermediate}
+\begin{description}[leftmargin=2.8em,style=nextline]
+  \item[I1] $\lambda = 3$, $(1, 2)\T$; $\lambda = -1$, $(1, -2)\T$; $x = \e^{3t} + \e^{-t}$, $y = 2\e^{3t} - 2\e^{-t}$.
+  \item[I2] $\lambda = \pm2\iu$ (centre); $x = 2\cos2t$, $y = \sin2t$: the ellipse $x^2/4 + y^2 = 1$, traversed counter-clockwise.
+  \item[I3] $\lambda = 2$ (double), $\vb v = (1, 1)\T$, $\vb w = (1, 0)\T$; $x = (1 - t)\e^{2t}$, $y = (2 - t)\e^{2t}$ (unstable improper node).
+  \item[I4] $\lambda = 1 \pm \iu$; $x = \e^t(c_1\cos t + c_2\sin t)$, $y = \e^t(-c_1\sin t + c_2\cos t)$; unstable spiral.
+  \item[I5] $A = \smat{0&1\\-2.5&-2}$, $\lambda = -1 \pm 1.225\iu$ ($\pm\iu\sqrt6/2$): stable spiral (slightly bouncy altitude hold).
+  \item[I6] $\X_{ss} = (2/3,\ 8/3)\T$.
+  \item[I7] (a) unstable node ($\tau = 6$, $\Delta = 5$; $\lambda = 1, 5$); (b) stable spiral ($-1 \pm 2\iu$);
+            (c) saddle ($\Delta = -3$; $\lambda = 3, -1$); (d) stable improper node ($-4$ double).
+  \item[I8] $\X_p = (2/3, 1/3)\T$; $x = \tfrac23 - \tfrac12\e^{-t} - \tfrac16\e^{-3t}$, $y = \tfrac13 - \tfrac12\e^{-t} + \tfrac16\e^{-3t}$.
+\end{description}
+
+\section{Advanced}
+\begin{description}[leftmargin=2.8em,style=nextline]
+  \item[A1] $u(t) = -\tfrac12\e^{-2t}\sin2t$, $\theta(t) = \tfrac1{20}\e^{-2t}(2\cos2t - \sin2t)$. The speed
+            error is greatest at $t = \pi/8$: $|u| = \tfrac12\e^{-\pi/4}\sin\frac\pi4 \approx \SI{0.161}{\metre\per\second}$
+            (backwards, because the nose-up pitch decelerates the drone).
+  \item[A2] $\lambda = -2 \pm \sqrt6 = 0.449, -4.449$ (saddle); doubling time $\ln2/0.449 = \SI{1.54}{\second}$.
+  \item[A3] $\e^{A} = \smat{2\e^{-1} - \e^{-2} & \e^{-1} - \e^{-2}\\ -2\e^{-1} + 2\e^{-2} & -\e^{-1} + 2\e^{-2}}
+            = \smat{0.60042&0.23254\\-0.46509&-0.09721}$; \texttt{expm} agrees.
+  \item[A4] $A = \smat{-300&-20\\400&-0.4}$; $\lambda = -30.03$, $-270.37$ \si{\per\second}; time
+            constants \SI{33.3}{\milli\second} and \SI{3.70}{\milli\second};
+            $\omega_{ss} = KV/(Rb + K^2) = \SI{591.1}{\radian\per\second}$ (\num{5645}~rpm), $i_{ss} = \SI{0.591}{\ampere}$.
+  \item[A5] Amplitude $1/(4 + \Omega^2)$ (since $z'' + 4z' + 4z = \cos\Omega t$ has $|4 - \Omega^2 + 4\iu\Omega| = 4 + \Omega^2$).
+            For $\Omega = 1$: $z_p = \tfrac1{25}(3\cos t + 4\sin t)$, $w_p = \tfrac1{25}(4\cos t - 3\sin t)$, amplitude $0.2$.
+  \item[A6] $D = 22.09 - 39.24k < 0$: spiral for $k > 2209/3924 \approx 0.563$ (i.e.\ $k_v > 0.113$).
+  \item[A7] $\lambda = -1, -2, -3$, stable; $x_1 = \e^{-t}$, $x_2 = \e^{-t} - \e^{-2t}$,
+            $x_3 = \tfrac12\e^{-t} - \e^{-2t} + \tfrac12\e^{-3t}$.
+  \item[A8] $\lambda_1 + \lambda_2 = \tau < 0$ and $\lambda_1\lambda_2 = \Delta > 0$. If the eigenvalues
+            are real, their product is positive so they have the same sign, and their sum is
+            negative, so both are negative. If complex, $\Re\lambda = \tau/2 < 0$. Either way every
+            eigenvalue has negative real part, so every solution decays.
+\end{description}
+
+\section{Coding Challenges: Hints}
+\begin{description}[leftmargin=2.8em,style=nextline]
+  \item[C1] Use the function of Chapter~\ref{ch:lab}; guard the $\Delta = 0$ case.
+  \item[C2] Loop over \texttt{np.linspace(-0.5, 2, 200)}, call \texttt{np.linalg.eigvals}, scatter real vs imaginary
+            parts; the two real branches meet at $-2$ when $k_1 = 0.1$ and then split vertically along $\Re\lambda = -2$.
+  \item[C3] Pass \texttt{u=lambda t: 11.1*min(1, t/0.05)} to the input function; the inrush peak drops sharply.
+  \item[C4] Use \texttt{matplotlib.animation.FuncAnimation}, updating a line with
+            \texttt{sol.y[0][:k]} and \texttt{sol.y[1][:k]}.
+\end{description}
+
+%% =====================================================================
+\chapter{Quick Reference}\label{app:ref}
+\section{Formula sheet}
+\begin{center}
+\renewcommand{\arraystretch}{1.45}
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+State space & $\dot\X = A\X + B\vb u$; equilibrium $\X^* = -A^{-1}B\vb u$\\
+Eigenvalues ($2\times2$) & $\lambda^2 - \tau\lambda + \Delta = 0$, $\lambda = \tfrac12(\tau \pm \sqrt{\tau^2 - 4\Delta})$\\
+Distinct real & $\X = c_1\vb v_1\e^{\lambda_1t} + c_2\vb v_2\e^{\lambda_2t}$\\
+Complex $\alpha \pm \iu\beta$, $\vb v = \vb a + \iu\vb b$ & $\X = \e^{\alpha t}[c_1(\vb a\cos\beta t - \vb b\sin\beta t) + c_2(\vb a\sin\beta t + \vb b\cos\beta t)]$\\
+Repeated $\lambda$ & $\X = c_1\vb v\e^{\lambda t} + c_2(\vb vt + \vb w)\e^{\lambda t}$, $(A - \lambda I)\vb w = \vb v$\\
+Elimination & $\ddot x - \tau\dot x + \Delta x = 0$, $y = (\dot x - ax)/b$\\
+Stability ($2\times2$) & asymptotically stable $\iff \tau < 0$ and $\Delta > 0$\\
+Classification & $\Delta < 0$ saddle; $\Delta > 0$: $D \ge 0$ node, $D < 0$ spiral, $\tau = 0$ centre\\
+Matrix exponential & $\e^{At} = V\e^{\Lambda t}V^{-1}$; repeated: $\e^{\lambda t}[I + (A - \lambda I)t]$\\
+Variation of parameters & $\X = \e^{At}\X_0 + \int_0^t\e^{A(t-s)}\vb f(s)\,\dd s$\\
+Motor & $L\dot i = V - Ri - K\omega$, $J\dot\omega = Ki - b\omega - \tau_L$\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Symbols and units}
+\begin{center}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}l l l@{}}
+\toprule
+Symbol & Meaning & Unit\\
+\midrule
+$\X$, $\vb u$ & state vector, input vector & mixed\\
+$A$, $B$ & system matrix, input matrix & \si{\per\second}, mixed\\
+$\lambda$, $\vb v$ & eigenvalue, eigenvector & \si{\per\second}, ---\\
+$\tau$, $\Delta$, $D$ & trace, determinant, discriminant & \si{\per\second}, \si{\per\second\squared}, \si{\per\second\squared}\\
+$u$, $v$, $w$ & forward, sideways, vertical speed & \si{\metre\per\second}\\
+$\theta$, $\phi$, $q$ & pitch, roll angle, pitch rate & rad, rad, \si{\radian\per\second}\\
+$i$, $V$, $R$, $L$ & current, voltage, resistance, inductance & A, V, \si{\ohm}, H\\
+$\omega$, $J$, $b$, $K$ & rotor speed, inertia, drag, motor constant & \si{\radian\per\second}, \si{\kilo\gram\metre\squared}, \si{\newton\metre\second\per\radian}, \si{\newton\metre\per\ampere}\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+%% =====================================================================
+\backmatter
+\begin{thebibliography}{99}
+\addcontentsline{toc}{chapter}{Bibliography}
+\markboth{Bibliography}{Bibliography}
+
+\bibitem{boyce2017}
+W.~E. Boyce, R.~C. DiPrima and D.~B. Meade,
+\emph{Elementary Differential Equations and Boundary Value Problems}, 11th ed.
+Hoboken, NJ: Wiley, 2017.
+
+\bibitem{kreyszig2011}
+E.~Kreyszig,
+\emph{Advanced Engineering Mathematics}, 10th ed.
+Hoboken, NJ: Wiley, 2011.
+
+\bibitem{strang2014}
+G.~Strang,
+\emph{Differential Equations and Linear Algebra}.
+Wellesley, MA: Wellesley-Cambridge Press, 2014.
+
+\bibitem{strang2016}
+G.~Strang,
+\emph{Introduction to Linear Algebra}, 5th ed.
+Wellesley, MA: Wellesley-Cambridge Press, 2016.
+
+\bibitem{beard2012}
+R.~W. Beard and T.~W. McLain,
+\emph{Small Unmanned Aircraft: Theory and Practice}.
+Princeton, NJ: Princeton University Press, 2012.
+
+\bibitem{zill2012}
+D.~G. Zill,
+\emph{A First Course in Differential Equations with Modeling Applications}, 10th ed.
+Boston, MA: Brooks/Cole, Cengage Learning, 2012.
+
+\bibitem{hirsch2013}
+M.~W. Hirsch, S.~Smale and R.~L. Devaney,
+\emph{Differential Equations, Dynamical Systems, and an Introduction to Chaos}, 3rd ed.
+Waltham, MA: Academic Press, 2013.
+
+\bibitem{strogatz2015}
+S.~H. Strogatz,
+\emph{Nonlinear Dynamics and Chaos}, 2nd ed.
+Boulder, CO: Westview Press, 2015.
+
+\bibitem{ogata2010}
+K.~Ogata,
+\emph{Modern Control Engineering}, 5th ed.
+Upper Saddle River, NJ: Prentice Hall, 2010.
+
+\bibitem{franklin2015}
+G.~F. Franklin, J.~D. Powell and A.~Emami-Naeini,
+\emph{Feedback Control of Dynamic Systems}, 7th ed.
+Upper Saddle River, NJ: Pearson, 2015.
+
+\bibitem{quan2017}
+Q.~Quan,
+\emph{Introduction to Multicopter Design and Control}.
+Singapore: Springer, 2017.
+
+\bibitem{stevens2016}
+B.~L. Stevens, F.~L. Lewis and E.~N. Johnson,
+\emph{Aircraft Control and Simulation}, 3rd ed.
+Hoboken, NJ: Wiley, 2016.
+
+\bibitem{chapman2012}
+S.~J. Chapman,
+\emph{Electric Machinery Fundamentals}, 5th ed.
+New York: McGraw-Hill, 2012.
+
+\bibitem{hughes2013}
+A.~Hughes and B.~Drury,
+\emph{Electric Motors and Drives: Fundamentals, Types and Applications}, 4th ed.
+Oxford: Newnes, 2013.
+
+\bibitem{grewal}
+B.~S. Grewal,
+\emph{Higher Engineering Mathematics}, 44th ed.
+New Delhi: Khanna Publishers, 2017.
+
+\bibitem{kiusalaas2013}
+J.~Kiusalaas,
+\emph{Numerical Methods in Engineering with Python~3}.
+Cambridge: Cambridge University Press, 2013.
+\end{thebibliography}
+
+\paragraph{Suggested reading by chapter.}
+Chapter~\ref{ch:prereq}: matrices and eigenvalues \cite{strang2016,kreyszig2011,grewal}.
+Chapters~\ref{ch:model}--\ref{ch:eigen}: \cite[Ch.~7]{boyce2017}, \cite[Ch.~4]{kreyszig2011},
+\cite[Ch.~6]{strang2014}, \cite[Ch.~8]{zill2012}. Chapter~\ref{ch:phase}: \cite{hirsch2013,strogatz2015},
+\cite[Ch.~9]{boyce2017}. Chapter~\ref{ch:nonhom}: \cite[Ch.~7]{boyce2017}, \cite{strang2014}, state space and
+$\e^{At}$ in control \cite{ogata2010,franklin2015}. Chapter~\ref{ch:apps}: multirotor dynamics
+\cite{beard2012,quan2017,stevens2016}; DC and brushless motors \cite{chapman2012,hughes2013}.
+Chapter~\ref{ch:numerics}: \cite{kiusalaas2013}.
+
+\end{document}

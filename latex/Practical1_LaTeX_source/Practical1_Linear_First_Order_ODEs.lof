@@ -1,0 +1,30 @@
+\addvspace {10\p@ }
+\contentsline {figure}{\numberline {1.1}{\ignorespaces Exponential decay and rise. The tangent to the decay curve at $t=0$ hits zero exactly at $t=\tau $, which gives a quick graphical way to read a time constant off experimental data.}}{5}{figure.caption.9}%
+\addvspace {10\p@ }
+\contentsline {figure}{\numberline {2.1}{\ignorespaces Direction field of the climb model $\mathrm {d}v/\mathrm {d}t = (T-mg)/m - (c/m)v$ for a \SI {1.5}{\kilo \gram } quadcopter with $T = \SI {18}{\newton }$ and $c = \SI {0.5}{\newton \second \per \metre }$. Whatever the initial velocity, every solution is drawn towards the terminal velocity $v_T = (T-mg)/c \approx \SI {6.57}{\metre \per \second }$ (dashed line), an \emph {equilibrium solution}.}}{10}{figure.caption.10}%
+\addvspace {10\p@ }
+\contentsline {figure}{\numberline {3.1}{\ignorespaces Explanatory illustration: why the integrating factor works. Multiplying the ``messy'' left side $y' + Py$ by $\mu = \mathrm {e}^{\DOTSI \intop \ilimits@ P\,\mathrm {d}x}$ produces $\mu y' + \mu ' y$, because $\mu ' = P\mu $. The product rule recognises this as the single derivative $(\mu y)'$, which can be integrated at once.}}{12}{figure.caption.11}%
+\contentsline {figure}{\numberline {3.2}{\ignorespaces Flowchart of the integrating factor solution algorithm.}}{14}{figure.caption.12}%
+\contentsline {figure}{\numberline {3.3}{\ignorespaces Solution of $y' + y = \sin t$, $y(0) = 2$, split into a decaying transient and a persistent sinusoidal steady state. After about $5$ time units ($5\tau $ with $\tau = 1$) the transient is invisible.}}{16}{figure.caption.13}%
+\addvspace {10\p@ }
+\contentsline {figure}{\numberline {4.1}{\ignorespaces Coasting from $v_0 = \SI {15}{\metre \per \second }$ with $m = \SI {1.5}{\kilo \gram }$, $c = \SI {0.5}{\newton \second \per \metre }$ and $k = \SI {0.08}{\newton \second \squared \per \metre \squared }$. The Bernoulli model decelerates much more quickly at high speed, where $k v^2$ dominates.}}{20}{figure.caption.14}%
+\addvspace {10\p@ }
+\contentsline {figure}{\numberline {5.1}{\ignorespaces Explanatory illustration: a quadcopter climbing vertically. In the drone's own frame the air streams downward past the airframe; the resulting drag $F_D = c\,v$ points down, adding to the weight and opposing the rotor thrust.}}{22}{figure.caption.15}%
+\contentsline {figure}{\numberline {5.2}{\ignorespaces Free-body diagram of a UAV in vertical climb with linear drag. Upward is taken as positive.}}{23}{figure.caption.16}%
+\contentsline {figure}{\numberline {5.3}{\ignorespaces Climb velocity from hover for four drag coefficients (PGFPlots, exact solution). Larger drag gives a smaller terminal velocity that is reached sooner.}}{24}{figure.caption.18}%
+\contentsline {figure}{\numberline {5.4}{\ignorespaces Velocity (left) and altitude (right) from Equations~\eqref {eq:climb} and \eqref {eq:altitude} for the same four drag coefficients.}}{24}{figure.caption.19}%
+\contentsline {figure}{\numberline {5.5}{\ignorespaces The climb velocity $v(t;c)$ as a colour map over time and drag coefficient. White contours are lines of constant velocity. Reading horizontally shows the time evolution for one airframe; reading vertically compares airframes at one instant.}}{25}{figure.caption.20}%
+\contentsline {figure}{\numberline {5.6}{\ignorespaces Descent speed for different initial conditions ($m=\SI {1.5}{\kilo \gram }$, $T_d=\SI {12}{\newton }$, $c=\SI {0.5}{\newton \second \per \metre }$). All solutions converge to $v_T$ with the same time constant $\tau = \SI {3}{\second }$; the equilibrium solution $v\equiv v_T$ is the dashed line.}}{25}{figure.caption.21}%
+\contentsline {figure}{\numberline {5.7}{\ignorespaces Explanatory illustration: the ESC bulk capacitor charges through the anti-spark resistance when the battery is connected, and discharges when it is unplugged. The bottom strip shows the exponential intuition: each time constant closes 63\% of the gap that remains.}}{26}{figure.caption.22}%
+\contentsline {figure}{\numberline {5.8}{\ignorespaces Schematic of the ESC input stage. Closing $S_1$ charges $C$ through $R$; after $S_1$ is opened the capacitor discharges through the bleeder resistor $R_b$ (and the idle ESC electronics).}}{26}{figure.caption.23}%
+\contentsline {figure}{\numberline {5.9}{\ignorespaces Charging of the ESC bulk capacitor through a \SI {10}{\ohm } anti-spark resistor for three capacitances. A bigger capacitor gives a longer time constant.}}{27}{figure.caption.24}%
+\contentsline {figure}{\numberline {5.10}{\ignorespaces Discharge of a \SI {470}{\micro \farad } capacitor from \SI {16.8}{\volt } through a \SI {10}{\kilo \ohm } bleeder ($\tau = \SI {4.7}{\second }$). Left: the voltage falls below a safe \SI {1}{\volt } after $\tau \ln 16.8 \approx \SI {13.3}{\second }$. Right: on a log scale the decay is a straight line.}}{28}{figure.caption.25}%
+\contentsline {figure}{\numberline {5.11}{\ignorespaces Left: spin-up to 60\% throttle ($K = \SI {12000}{RPM}$) for three motor time constants; dots mark $t = T_m$. Right: a throttle sequence $30\%\to 80\%\to 50\%\to 0\%$, solved piecewise with the integrating factor and matched for continuity at each switch.}}{29}{figure.caption.26}%
+\contentsline {figure}{\numberline {5.12}{\ignorespaces Climb velocity of a \SI {20}{\kilo \gram } agricultural drone with $T_s = \SI {210}{\newton }$ and $c = \SI {4}{\newton \second \per \metre }$, spraying at \SI {0.1}{\kilo \gram \per \second } (solid) compared with a closed tank (dashed). As the mass falls, the surplus thrust grows and the velocity no longer levels off. The exact solution is derived in Worked Example~\ref {ex:wspray}.}}{30}{figure.caption.27}%
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\contentsline {figure}{\numberline {7.1}{\ignorespaces Euler's method converges to the integrating-factor solution as the step $h$ decreases. With $h = \SI {0.01}{\second }$ the maximum error is below \SI {0.01}{\metre \per \second }.}}{38}{figure.caption.28}%
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\contentsfinish 

@@ -1,0 +1,126 @@
+=== drone constants ===
+m=1.5 W=14.7150 k=0.030625 c=0.25 Tmax=29.4300
+
+=== W1 hover ===
+T_hover=14.7150 N, per motor=3.6787 N = 375.0 gf; Tmax=29.4300, per motor max=7.3575
+
+=== W2 vacuum climb 1.3 mg, 3.9 s ===
+a=2.9430 v=11.4777 z=22.3815
+
+=== W3 linear drag climb 1.3 mg ===
+vinf=17.6580 tau=6.0 v(3.9)=8.4397 z(3.9)=18.2279
+  v(20)=17.0281
+
+=== W4 quadratic drag climb 1.3 mg ===
+vt=12.0061 a=2.9430 arg=0.9560 v(3.9)=8.9143 z(3.9)=19.6250
+
+=== W5 descent 0.9 mg ===
+v_desc_term=6.9317
+  from rest 6.6 s: dz=-18.8326 v=-5.0773
+
+=== W6 thrust resolution and trim at 12 deg ===
+T=15.0437 Tx=3.1278 Tz=14.7150 vtrim=10.1060 TWRneeded=1.0223
+  trim  5 deg: v=6.484  T=14.771
+  trim 10 deg: v=9.205  T=14.942
+  trim 12 deg: v=10.106  T=15.044
+  trim 15 deg: v=11.347  T=15.234
+  trim 20 deg: v=13.224  T=15.659
+  trim 25 deg: v=14.969  T=16.236
+  trim 30 deg: v=16.656  T=16.991
+
+=== W7 max pitch, max level speed ===
+  TWR=1.2: theta_max=33.56 deg, vmax=17.853 m/s, max vertical accel(vac)=1.962, vt_climb=9.803
+  TWR=1.5: theta_max=48.19 deg, vmax=23.178 m/s, max vertical accel(vac)=4.905, vt_climb=15.500
+  TWR=2.0: theta_max=60.00 deg, vmax=28.848 m/s, max vertical accel(vac)=9.810, vt_climb=21.920
+  TWR=2.5: theta_max=66.42 deg, vmax=33.180 m/s, max vertical accel(vac)=14.715, vt_climb=26.847
+  TWR=3.0: theta_max=70.53 deg, vmax=36.865 m/s, max vertical accel(vac)=19.620, vt_climb=31.000
+
+=== W8 one RK4 step: hover at z=30, pitch 25 deg altitude hold, h=0.5 ===
+  k1 = [ 0.000000e+00  0.000000e+00  4.574478e+00 -1.184238e-15]
+  k2 = [ 1.143620e+00 -2.960595e-16  4.547776e+00 -1.177325e-15]
+  k3 = [ 1.136944e+00 -2.943313e-16  4.548087e+00 -1.177406e-15]
+  k4 = [ 2.274043e+00 -5.887028e-16  4.468898e+00 -1.156905e-15]
+  y1 = [ 5.695975e-01  3.000000e+01  2.269592e+00 -5.875504e-16]
+  Euler y1 = [ 0.00000000e+00  3.00000000e+01  2.28723906e+00 -5.92118946e-16]
+  exact y(0.5) = [ 5.695983e-01  3.000000e+01  2.269602e+00 -5.875531e-16]
+  g tan25 = 4.574478, k/m=0.020417
+  analytic vx(0.5)=2.269602  x(0.5)=0.569598
+
+=== W9 brake from climb ===
+sqrt(Fk)=0.36769 m/sqrt(Fk)=4.0796 v0sqrt(k/F)=0.7421 atan=0.6384 ts=2.6045 dz=10.7445 m/(2k)=24.4898 ln=0.4387
+
+=== W10 power-loss ballistic from 60 m, 15 m/s ===
+vacuum tf=3.4975 range=52.4623 vz=34.3103 speed=37.4460
+drag: t=4.379 x=35.663 speed before impact=20.901 vt=21.9201
+
+=== mission (RK4 h=0.01) phase-end table ===
+  Takeoff climb    0.0-  3.9  T= 19.130 N (1.300 W) th=   0.0 | end t=  3.90 x=   0.000 z= 19.625 vx=  0.000 vz=  8.914 speed=8.914
+  Climb brake      3.9-  6.5  T= 10.300 N (0.700 W) th=   0.0 | end t=  6.50 x=   0.000 z= 30.378 vx=  0.000 vz=  0.016 speed=0.016
+  Accelerate       6.5-  9.2  T= 16.236 N (1.103 W) th=  25.0 | end t=  9.20 x=  15.067 z= 30.417 vx= 10.147 vz=  0.012 speed=10.147
+  Cruise           9.2- 26.6  T= 15.044 N (1.022 W) th=  12.0 | end t= 26.60 x= 191.010 z= 30.473 vx= 10.106 vz=  0.000 speed=10.106
+  Brake           26.6- 28.5  T= 16.236 N (1.103 W) th= -25.0 | end t= 28.50 x= 200.203 z= 30.474 vx=  0.198 vz=  0.000 speed=0.198
+  Hover           28.5- 33.5  T= 14.715 N (1.000 W) th=   0.0 | end t= 33.50 x= 201.181 z= 30.475 vx=  0.194 vz=  0.000 speed=0.194
+  Descent         33.5- 40.1  T= 13.244 N (0.900 W) th=   0.0 | end t= 40.10 x= 202.305 z= 11.649 vx=  0.132 vz= -5.076 speed=5.078
+  Flare           40.1- 43.8  T= 16.187 N (1.100 W) th=   0.0 | end t= 43.80 x= 202.733 z=  1.424 vx=  0.107 vz= -0.754 speed=0.762
+  Touchdown       43.8- 60.0  T= 14.421 N (0.980 W) th=   0.0 | end t= 45.39 x= 202.900 z=  0.000 vx=  0.000 vz=  0.000 speed=0.000
+  landing t=45.39 x=202.900; touchdown speed=1.043; max z=30.475; max speed=10.147; max vz=8.914 min vz=-5.076
+  solve_ivp RK45: touchdown t=45.386 x=202.900 speed=1.044 nfev=7490
+  h=0.5   : landing t=50.000, x_land=193.8078, x(26.6)=193.03628, z(26.6)=33.84771
+  h=0.2   : landing t=43.600, x_land=209.7873, x(26.6)=192.61768, z(26.6)=28.81362
+  h=0.1   : landing t=45.400, x_land=202.9015, x(26.6)=191.00954, z(26.6)=30.47331
+  h=0.05  : landing t=45.400, x_land=202.9015, x(26.6)=191.00954, z(26.6)=30.47331
+  h=0.01  : landing t=45.390, x_land=202.9005, x(26.6)=191.00954, z(26.6)=30.47331
+  h=0.001 : landing t=45.387, x_land=202.9002, x(26.6)=191.00954, z(26.6)=30.47331
+
+=== vacuum mission (same schedule, no drag) ===
+  landing t=60.00 x=1889.55 max z=153.04 max speed=48.78
+  at end of cruise: x=547.24 vx=48.63 z=119.18
+  at end of climb brake: z=42.28 vz=3.83
+  linear-drag mission: landing t=52.79 x=239.49 maxz=27.48 maxspeed=12.37
+
+=== TWR study: full-throttle vertical climb to 30 m (quadratic drag) ===
+  TWR=1.2: t30_drag=6.108s v=8.238, t30_vac=5.530s, vt=9.803
+  TWR=1.5: t30_drag=3.863s v=13.026, t30_vac=3.497s, vt=15.500
+  TWR=2.0: t30_drag=2.732s v=18.421, t30_vac=2.473s, vt=21.920
+  TWR=2.5: t30_drag=2.230s v=22.562, t30_vac=2.019s, vt=26.847
+  TWR=3.0: t30_drag=1.932s v=26.052, t30_vac=1.749s, vt=31.000
+
+=== wind study (cruise phase only, from x=0 trimmed) ===
+  wind -5 m/s: landing t=42.58 x=19.28 z_max=28.96
+  wind +0 m/s: landing t=45.39 x=202.90 z_max=30.48
+  wind +5 m/s: landing t=42.42 x=383.89 z_max=28.96
+  updraft 3 m/s 15-18 s: z(18)=32.805, z(26.6)=38.460, land x=203.00 t=52.39
+
+=== Problem bank ===
+B1 T=21.5820 per motor=5.3955
+B2 TWR=2.1237 amax=11.0233
+B3 Tx=5.1764 Tz=19.3185
+B4 a=1.9620 v=7.8480 z=15.6960
+B5 a=1.9620 t=3.1928 v=6.2642
+B6 T=15.6594 Tx=5.3558
+B7 vx=10.3923 vz=6.0000
+B8 F=1.2850 a=0.8567
+I1 vinf=9.8100 tau=4.0000 v5=6.9994 z5=21.0524
+I2 vt=14.0071 a=3.9240 t90=5.2552
+I3 10:9.205, 15:11.347, 20:13.224
+I5 T=14.9420 f=[5.         0.         1.21935101 0.        ] y1=[ 0.5       10.         5.1219351  0.       ]  Tx=2.5947 D=0.765625
+I7 v=4.9015
+I8 thmax=48.1897 vmax=23.1777
+A1 ts=2.8332 dz=12.9046
+A2 z5=30.1298 v5=10.1008
+A3 t=3.1928 R=38.3131 vz=31.3209 speed=33.5410 angle=69.04
+A4 air=10.1060 head gs=6.1060 t=24.5660; tail gs=14.1060 t=10.6338
+A5 predicted 2.000e-07
+A6 vxinf=15.7715 tau=6.0 vx10=12.7926 x10=80.9591
+M2 mmax=1.8750 payload=0.3750
+M3 v35=18.3424 T=17.9637 t500=27.2593
+M4 tan=0.53279 th=28.048 T=16.6732 TWR=1.1331
+M1 climb 4.73 brake 2.80 accel 2.68 cruise 27.30 brake 1.94 -> state [ 3.00000000e+02  4.00000000e+01 -3.88578059e-16 -3.41185713e-14]
+
+=== extra worked-example checks ===
+W9 (v0=8.914): ts=2.6055 dz=10.7529
+W10 t=2.6837 x=14.9018
+W12 head t=39.170 tail t=13.240 calm t=19.790 hover pitch=2.978 T=14.7349
+M1 rounded schedule, state after hover: [ 3.022e+02  3.966e+01  1.899e-01 -1.163e-05]
+M5 headwind (t, x_land, v_td) = (76.07000000000001, np.float64(199.64667173871862), np.float64(0.6665737855314882))
+M5 calm = (75.95, np.float64(199.9999999999981), np.float64(0.7154458394560769))

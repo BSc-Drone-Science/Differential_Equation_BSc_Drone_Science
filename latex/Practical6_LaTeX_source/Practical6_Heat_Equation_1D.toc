@@ -1,0 +1,100 @@
+\contentsline {chapter}{Preface}{ii}{chapter*.1}%
+\contentsline {paragraph}{How to use this manual.}{ii}{paragraph*.2}%
+\contentsline {paragraph}{Conventions.}{iii}{paragraph*.3}%
+\contentsline {paragraph}{About the numbers.}{iii}{paragraph*.4}%
+\contentsline {paragraph}{About the illustrations.}{iii}{paragraph*.5}%
+\contentsline {chapter}{Learning Outcomes}{iv}{chapter*.6}%
+\contentsline {chapter}{\numberline {1}Prerequisites: The Toolkit You Need}{1}{chapter.1}%
+\contentsline {section}{\numberline {1.1}Functions of Two Variables}{1}{section.1.1}%
+\contentsline {section}{\numberline {1.2}Partial Derivatives}{1}{section.1.2}%
+\contentsline {section}{\numberline {1.3}Heat, Temperature and Heat Flux}{2}{section.1.3}%
+\contentsline {section}{\numberline {1.4}Fourier's Law of Heat Conduction}{2}{section.1.4}%
+\contentsline {section}{\numberline {1.5}Thermal Conductivity, Heat Capacity and Diffusivity}{3}{section.1.5}%
+\contentsline {section}{\numberline {1.6}Initial and Boundary Conditions}{4}{section.1.6}%
+\contentsline {section}{\numberline {1.7}Taylor Series and Finite Differences}{5}{section.1.7}%
+\contentsline {subsection}{\numberline {1.7.1}First derivative}{6}{subsection.1.7.1}%
+\contentsline {subsection}{\numberline {1.7.2}Second derivative}{6}{subsection.1.7.2}%
+\contentsline {section}{\numberline {1.8}Self-Check}{7}{section.1.8}%
+\contentsline {chapter}{\numberline {2}The One-Dimensional Heat Equation}{8}{chapter.2}%
+\contentsline {section}{\numberline {2.1}Physical Setting: Heat in a Drone Motor Arm}{8}{section.2.1}%
+\contentsline {section}{\numberline {2.2}Derivation from Conservation of Energy}{9}{section.2.2}%
+\contentsline {section}{\numberline {2.3}Heat Loss from the Surface: the Fin Equation}{10}{section.2.3}%
+\contentsline {section}{\numberline {2.4}The Initial--Boundary Value Problem}{11}{section.2.4}%
+\contentsline {section}{\numberline {2.5}Properties of Solutions}{11}{section.2.5}%
+\contentsline {section}{\numberline {2.6}Steady States}{11}{section.2.6}%
+\contentsline {section}{\numberline {2.7}The Exact Solution by Separation of Variables}{12}{section.2.7}%
+\contentsline {chapter}{\numberline {3}The Finite Difference Method and the FTCS Scheme}{14}{chapter.3}%
+\contentsline {section}{\numberline {3.1}The Computational Grid}{14}{section.3.1}%
+\contentsline {section}{\numberline {3.2}Discretising the Derivatives}{15}{section.3.2}%
+\contentsline {section}{\numberline {3.3}The FTCS Explicit Scheme}{15}{section.3.3}%
+\contentsline {section}{\numberline {3.4}What the Update Means Physically}{15}{section.3.4}%
+\contentsline {section}{\numberline {3.5}Implementing the Boundary Conditions}{16}{section.3.5}%
+\contentsline {subsection}{\numberline {3.5.1}Dirichlet ends}{16}{subsection.3.5.1}%
+\contentsline {subsection}{\numberline {3.5.2}Neumann ends: the ghost node}{16}{subsection.3.5.2}%
+\contentsline {section}{\numberline {3.6}Matrix Form of the Scheme}{17}{section.3.6}%
+\contentsline {section}{\numberline {3.7}Truncation Error and Consistency}{18}{section.3.7}%
+\contentsline {chapter}{\numberline {4}Stability: the Condition $r \le \frac 12$}{19}{chapter.4}%
+\contentsline {section}{\numberline {4.1}Consistency Is Not Enough}{19}{section.4.1}%
+\contentsline {section}{\numberline {4.2}The Maximum-Principle Argument}{19}{section.4.2}%
+\contentsline {section}{\numberline {4.3}Von Neumann Stability Analysis}{19}{section.4.3}%
+\contentsline {section}{\numberline {4.4}The CFL Viewpoint}{20}{section.4.4}%
+\contentsline {section}{\numberline {4.5}What Instability Looks Like}{21}{section.4.5}%
+\contentsline {section}{\numberline {4.6}Convergence: the Lax Equivalence Theorem}{22}{section.4.6}%
+\contentsline {chapter}{\numberline {5}Implicit Schemes: BTCS and Crank--Nicolson}{24}{chapter.5}%
+\contentsline {section}{\numberline {5.1}Why Go Implicit?}{24}{section.5.1}%
+\contentsline {section}{\numberline {5.2}The BTCS (Fully Implicit) Scheme}{24}{section.5.2}%
+\contentsline {paragraph}{Stability.}{24}{paragraph*.24}%
+\contentsline {section}{\numberline {5.3}The Thomas Algorithm}{24}{section.5.3}%
+\contentsline {section}{\numberline {5.4}The Crank--Nicolson Scheme}{25}{section.5.4}%
+\contentsline {section}{\numberline {5.5}The $\theta $-Method}{25}{section.5.5}%
+\contentsline {section}{\numberline {5.6}Comparison in Practice}{26}{section.5.6}%
+\contentsline {chapter}{\numberline {6}Drone Applications: Thermal Management of a UAV}{28}{chapter.6}%
+\contentsline {section}{\numberline {6.1}Why Thermal Management Matters on a Drone}{28}{section.6.1}%
+\contentsline {section}{\numberline {6.2}Application 1: Heat Conduction Along a UAV Motor Arm}{28}{section.6.2}%
+\contentsline {subsection}{\numberline {6.2.1}Model}{29}{subsection.6.2.1}%
+\contentsline {subsection}{\numberline {6.2.2}Temperature profiles}{30}{subsection.6.2.2}%
+\contentsline {subsection}{\numberline {6.2.3}Space--time heat map and 3D surface}{31}{subsection.6.2.3}%
+\contentsline {subsection}{\numberline {6.2.4}Temperature histories}{33}{subsection.6.2.4}%
+\contentsline {subsection}{\numberline {6.2.5}Aluminium versus carbon fibre}{34}{subsection.6.2.5}%
+\contentsline {subsection}{\numberline {6.2.6}Including prop-wash convection}{34}{subsection.6.2.6}%
+\contentsline {section}{\numberline {6.3}Application 2: Heat Dissipation Along a Battery Heatsink Strip}{35}{section.6.3}%
+\contentsline {subsection}{\numberline {6.3.1}Model}{36}{subsection.6.3.1}%
+\contentsline {section}{\numberline {6.4}What the Two Studies Teach}{37}{section.6.4}%
+\contentsline {chapter}{\numberline {7}Algorithm, Flowchart and Python Implementation}{38}{chapter.7}%
+\contentsline {section}{\numberline {7.1}Algorithm}{38}{section.7.1}%
+\contentsline {section}{\numberline {7.2}Flowchart}{39}{section.7.2}%
+\contentsline {section}{\numberline {7.3}Python Implementation}{40}{section.7.3}%
+\contentsline {subsection}{\numberline {7.3.1}Set-up and stability check}{40}{subsection.7.3.1}%
+\contentsline {subsection}{\numberline {7.3.2}The FTCS solver (vectorised)}{40}{subsection.7.3.2}%
+\contentsline {subsection}{\numberline {7.3.3}Thomas algorithm and the $\theta $-method}{41}{subsection.7.3.3}%
+\contentsline {subsection}{\numberline {7.3.4}Exact solution for verification}{41}{subsection.7.3.4}%
+\contentsline {subsection}{\numberline {7.3.5}Running the arm simulation and plotting}{41}{subsection.7.3.5}%
+\contentsline {section}{\numberline {7.4}Verification}{42}{section.7.4}%
+\contentsline {chapter}{\numberline {8}Worked Examples}{43}{chapter.8}%
+\contentsline {section}{\numberline {8.1}Beginner Level: Hand Calculations on a 5-Node Grid}{43}{section.8.1}%
+\contentsline {section}{\numberline {8.2}Intermediate Level: Implicit Schemes and the Exact Solution}{47}{section.8.2}%
+\contentsline {section}{\numberline {8.3}Advanced Level: UAV Thermal Design Problems}{48}{section.8.3}%
+\contentsline {chapter}{\numberline {9}Laboratory Procedure and Python Implementation}{50}{chapter.9}%
+\contentsline {section}{\numberline {9.1}Apparatus and Software}{50}{section.9.1}%
+\contentsline {section}{\numberline {9.2}Procedure}{50}{section.9.2}%
+\contentsline {section}{\numberline {9.3}Observation Tables}{51}{section.9.3}%
+\contentsline {section}{\numberline {9.4}Mini-Project: Design Your Own UAV Thermal Path}{52}{section.9.4}%
+\contentsline {section}{\numberline {9.5}Result}{52}{section.9.5}%
+\contentsline {section}{\numberline {9.6}Precautions and Sources of Error}{53}{section.9.6}%
+\contentsline {section}{\numberline {9.7}Viva-Voce Questions}{53}{section.9.7}%
+\contentsline {chapter}{\numberline {10}Practice Problem Bank}{54}{chapter.10}%
+\contentsline {section}{\numberline {10.1}Beginner}{54}{section.10.1}%
+\contentsline {section}{\numberline {10.2}Intermediate}{54}{section.10.2}%
+\contentsline {section}{\numberline {10.3}Advanced}{55}{section.10.3}%
+\contentsline {section}{\numberline {10.4}Coding Challenges}{55}{section.10.4}%
+\contentsline {chapter}{\numberline {11}Answer Key}{56}{chapter.11}%
+\contentsline {section}{\numberline {11.1}Beginner}{56}{section.11.1}%
+\contentsline {section}{\numberline {11.2}Intermediate}{56}{section.11.2}%
+\contentsline {section}{\numberline {11.3}Advanced}{56}{section.11.3}%
+\contentsline {section}{\numberline {11.4}Coding Challenges: Hints}{57}{section.11.4}%
+\contentsline {chapter}{\numberline {A}Quick Reference}{58}{appendix.A}%
+\contentsline {section}{\numberline {A.1}Formula sheet}{58}{section.A.1}%
+\contentsline {section}{\numberline {A.2}Symbols and units}{58}{section.A.2}%
+\contentsline {chapter}{Bibliography}{59}{appendix*.47}%
+\contentsline {paragraph}{Suggested reading by chapter.}{60}{paragraph*.48}%
+\contentsfinish 

@@ -1,0 +1,97 @@
+\contentsline {chapter}{Preface}{ii}{chapter*.1}%
+\contentsline {paragraph}{How to use this manual.}{ii}{paragraph*.2}%
+\contentsline {paragraph}{Conventions.}{ii}{paragraph*.3}%
+\contentsline {paragraph}{About the numbers.}{iii}{paragraph*.4}%
+\contentsline {paragraph}{About the illustrations.}{iii}{paragraph*.5}%
+\contentsline {chapter}{Learning Outcomes}{iv}{chapter*.6}%
+\contentsline {chapter}{\numberline {1}Prerequisites: The Toolkit You Need}{1}{chapter.1}%
+\contentsline {section}{\numberline {1.1}Second-Order Linear ODEs}{1}{section.1.1}%
+\contentsline {section}{\numberline {1.2}Damped Oscillations: Under-, Critically and Over-Damped}{1}{section.1.2}%
+\contentsline {section}{\numberline {1.3}From Second-Order to First-Order Systems}{3}{section.1.3}%
+\contentsline {section}{\numberline {1.4}Numerical Integration: RK4}{3}{section.1.4}%
+\contentsline {section}{\numberline {1.5}Differentiating and Integrating an Error Signal}{3}{section.1.5}%
+\contentsline {section}{\numberline {1.6}Open-Loop versus Closed-Loop Control}{4}{section.1.6}%
+\contentsline {section}{\numberline {1.7}Self-Check}{5}{section.1.7}%
+\contentsline {chapter}{\numberline {2}Anatomy of a Closed-Loop Feedback System}{6}{chapter.2}%
+\contentsline {section}{\numberline {2.1}The Signals and Blocks of a Feedback Loop}{6}{section.2.1}%
+\contentsline {section}{\numberline {2.2}The Drone's Onboard Autopilot Loop}{6}{section.2.2}%
+\contentsline {section}{\numberline {2.3}The Block Diagram of the UAV Altitude Controller}{7}{section.2.3}%
+\contentsline {section}{\numberline {2.4}The Plant: Vertical Dynamics of a Quadcopter}{8}{section.2.4}%
+\contentsline {section}{\numberline {2.5}Feedback Changes the Differential Equation}{9}{section.2.5}%
+\contentsline {chapter}{\numberline {3}The PID Control Law}{10}{chapter.3}%
+\contentsline {section}{\numberline {3.1}The Continuous-Time PID Law}{10}{section.3.1}%
+\contentsline {section}{\numberline {3.2}What Each Term Does: Present, Past and Future}{10}{section.3.2}%
+\contentsline {subsection}{\numberline {3.2.1}Proportional term: the present}{11}{subsection.3.2.1}%
+\contentsline {subsection}{\numberline {3.2.2}Integral term: the past}{11}{subsection.3.2.2}%
+\contentsline {subsection}{\numberline {3.2.3}Derivative term: the future}{11}{subsection.3.2.3}%
+\contentsline {section}{\numberline {3.3}Units of the Gains}{12}{section.3.3}%
+\contentsline {section}{\numberline {3.4}Derivative Kick and Derivative on Measurement}{12}{section.3.4}%
+\contentsline {section}{\numberline {3.5}The Discrete-Time PID}{12}{section.3.5}%
+\contentsline {chapter}{\numberline {4}Closed-Loop Equations: P, PD, PI and PID Control of a Drone}{14}{chapter.4}%
+\contentsline {section}{\numberline {4.1}P Control: a Spring with a Gravity Offset}{14}{section.4.1}%
+\contentsline {section}{\numberline {4.2}PD Control: Adding a Shock Absorber}{14}{section.4.2}%
+\contentsline {section}{\numberline {4.3}PI Control: Removing the Offset, Losing the Damping}{15}{section.4.3}%
+\contentsline {section}{\numberline {4.4}PID Control: Stiffness, Damping and Zero Offset}{16}{section.4.4}%
+\contentsline {section}{\numberline {4.5}Control Effort}{18}{section.4.5}%
+\contentsline {section}{\numberline {4.6}Summary of the Four Controllers}{18}{section.4.6}%
+\contentsline {chapter}{\numberline {5}Time-Domain Performance Metrics}{19}{chapter.5}%
+\contentsline {section}{\numberline {5.1}Definitions}{19}{section.5.1}%
+\contentsline {section}{\numberline {5.2}Formulas for the Second-Order (PD) Loop}{20}{section.5.2}%
+\contentsline {section}{\numberline {5.3}The Metrics of the Four Controllers}{21}{section.5.3}%
+\contentsline {section}{\numberline {5.4}Measuring the Metrics from Data}{21}{section.5.4}%
+\contentsline {chapter}{\numberline {6}Effect of the Gains on Stability, and Tuning}{23}{chapter.6}%
+\contentsline {section}{\numberline {6.1}Effect of the Proportional Gain $K_p$}{23}{section.6.1}%
+\contentsline {section}{\numberline {6.2}Effect of the Derivative Gain $K_d$}{24}{section.6.2}%
+\contentsline {section}{\numberline {6.3}Effect of the Integral Gain $K_i$}{24}{section.6.3}%
+\contentsline {section}{\numberline {6.4}Stability and the Routh--Hurwitz Condition}{25}{section.6.4}%
+\contentsline {section}{\numberline {6.5}What Instability Looks Like}{27}{section.6.5}%
+\contentsline {section}{\numberline {6.6}Manual (Intuitive) Tuning}{27}{section.6.6}%
+\contentsline {section}{\numberline {6.7}Ziegler--Nichols Ultimate-Cycle Tuning}{28}{section.6.7}%
+\contentsline {section}{\numberline {6.8}Actuator Saturation and Integral Windup}{29}{section.6.8}%
+\contentsline {section}{\numberline {6.9}Derivative Noise and Filtering}{31}{section.6.9}%
+\contentsline {section}{\numberline {6.10}Sample Rate and Delay}{31}{section.6.10}%
+\contentsline {chapter}{\numberline {7}Drone Applications}{32}{chapter.7}%
+\contentsline {section}{\numberline {7.1}Application 1: Quadcopter Altitude Hold}{32}{section.7.1}%
+\contentsline {subsection}{\numberline {7.1.1}Climb}{33}{subsection.7.1.1}%
+\contentsline {subsection}{\numberline {7.1.2}Gust rejection}{34}{subsection.7.1.2}%
+\contentsline {subsection}{\numberline {7.1.3}Payload change}{34}{subsection.7.1.3}%
+\contentsline {section}{\numberline {7.2}Application 2: Pitch/Roll Attitude Stabilisation}{34}{section.7.2}%
+\contentsline {section}{\numberline {7.3}Cascaded Control in Real Autopilots}{36}{section.7.3}%
+\contentsline {section}{\numberline {7.4}What the Simulations Teach}{36}{section.7.4}%
+\contentsline {chapter}{\numberline {8}Algorithm, Flowchart and Python Implementation}{38}{chapter.8}%
+\contentsline {section}{\numberline {8.1}Algorithm}{38}{section.8.1}%
+\contentsline {section}{\numberline {8.2}Flowchart}{39}{section.8.2}%
+\contentsline {section}{\numberline {8.3}Python Implementation}{40}{section.8.3}%
+\contentsline {subsection}{\numberline {8.3.1}Parameters and plant}{40}{subsection.8.3.1}%
+\contentsline {subsection}{\numberline {8.3.2}The PID simulation loop}{40}{subsection.8.3.2}%
+\contentsline {subsection}{\numberline {8.3.3}Running the four controllers}{41}{subsection.8.3.3}%
+\contentsline {subsection}{\numberline {8.3.4}Altitude hold with limits, gust and payload}{41}{subsection.8.3.4}%
+\contentsline {section}{\numberline {8.4}Verification}{41}{section.8.4}%
+\contentsline {chapter}{\numberline {9}Worked Examples}{43}{chapter.9}%
+\contentsline {section}{\numberline {9.1}Beginner Level}{43}{section.9.1}%
+\contentsline {section}{\numberline {9.2}Intermediate Level}{44}{section.9.2}%
+\contentsline {section}{\numberline {9.3}Advanced Level}{45}{section.9.3}%
+\contentsline {chapter}{\numberline {10}Laboratory Procedure}{47}{chapter.10}%
+\contentsline {section}{\numberline {10.1}Apparatus and Software}{47}{section.10.1}%
+\contentsline {section}{\numberline {10.2}Procedure}{47}{section.10.2}%
+\contentsline {section}{\numberline {10.3}Observation Tables}{48}{section.10.3}%
+\contentsline {section}{\numberline {10.4}Mini-Project: Tune Your Own Drone}{48}{section.10.4}%
+\contentsline {section}{\numberline {10.5}Result}{49}{section.10.5}%
+\contentsline {section}{\numberline {10.6}Precautions and Sources of Error}{49}{section.10.6}%
+\contentsline {section}{\numberline {10.7}Viva-Voce Questions}{49}{section.10.7}%
+\contentsline {chapter}{\numberline {11}Practice Problem Bank}{51}{chapter.11}%
+\contentsline {section}{\numberline {11.1}Beginner}{51}{section.11.1}%
+\contentsline {section}{\numberline {11.2}Intermediate}{51}{section.11.2}%
+\contentsline {section}{\numberline {11.3}Advanced}{52}{section.11.3}%
+\contentsline {section}{\numberline {11.4}Tuning Scenarios}{52}{section.11.4}%
+\contentsline {chapter}{\numberline {12}Answer Key}{53}{chapter.12}%
+\contentsline {section}{\numberline {12.1}Beginner}{53}{section.12.1}%
+\contentsline {section}{\numberline {12.2}Intermediate}{53}{section.12.2}%
+\contentsline {section}{\numberline {12.3}Advanced}{53}{section.12.3}%
+\contentsline {section}{\numberline {12.4}Tuning Scenarios}{54}{section.12.4}%
+\contentsline {chapter}{\numberline {A}Quick Reference}{55}{appendix.A}%
+\contentsline {section}{\numberline {A.1}Formula sheet}{55}{section.A.1}%
+\contentsline {section}{\numberline {A.2}Symbols and units}{55}{section.A.2}%
+\contentsline {chapter}{Bibliography}{56}{appendix*.44}%
+\contentsline {paragraph}{Suggested reading by chapter.}{56}{paragraph*.45}%
+\contentsfinish 

@@ -1,0 +1,2506 @@
+%% ======================================================================
+%%  Practical 4 -- Damped Oscillations
+%%  Study of Underdamped, Critically Damped and Overdamped Systems
+%%  and Application to UAV Stability Analysis
+%%  B.Sc. Drone Science, Semester IV, Minor-6 (Practical)
+%%  BDSFP4P02 : Differential Equations
+%%  Compile with:  latexmk -pdf Practical4_Damped_Oscillations.tex
+%%  (needs dronemanual.sty v1.3 and the figures/ folder next to this file)
+%% ======================================================================
+\documentclass[11pt,a4paper,openany]{book}
+\usepackage{dronemanual}
+\usepackage{needspace}
+
+\manualsetup{
+  course     = {B.Sc. Drone Science},
+  semester   = {Semester IV \,\textbullet\, Minor-6 : Practical},
+  subject    = {Differential Equations},
+  code       = {BDSFP4P02},
+  practical  = {Practical 4},
+  title      = {Damped Oscillations},
+  subtitle   = {Underdamped, Critically Damped and Overdamped Systems\\
+                \& Application to UAV Stability Analysis},
+  instructor = {Amogh Lanjewar},
+  year       = {Academic Year 2026--27},
+  emblem     = {$\zeta$},
+  coverart   = {damped},
+}
+
+\graphicspath{{figures/}}
+\allowdisplaybreaks
+\raggedbottom
+\newcommand{\wn}{\omega_n}
+\newcommand{\wdd}{\omega_d}
+\newcommand{\xdot}{\dot{x}}
+\newcommand{\xddot}{\ddot{x}}
+\newcommand{\iu}{\mathrm{i}}
+\renewcommand{\Re}{\operatorname{Re}}
+\renewcommand{\Im}{\operatorname{Im}}
+% keep section headings with at least a few lines of their text
+\pretocmd{\section}{\Needspace{8\baselineskip}}{}{}
+\pretocmd{\subsection}{\Needspace{5\baselineskip}}{}{}
+\makeatletter
+% \mainmatter in book.cls always calls \cleardoublepage; with openany we only need a new page
+\renewcommand\mainmatter{\clearpage\@mainmattertrue\pagenumbering{arabic}}
+\def\theHtcb@cnt@definition{\thechapter.\arabic{tcb@cnt@definition}}
+\def\theHtcb@cnt@droneapp{\thechapter.\arabic{tcb@cnt@droneapp}}
+\makeatother
+
+\begin{document}
+\frontmatter
+\makemanualtitle
+
+%% ---------------------------------------------------------------------
+\chapter*{Preface}
+\addcontentsline{toc}{chapter}{Preface}
+\markboth{Preface}{Preface}
+
+In Practical~3 a camera gimbal bounced on its rubber mounts for ever, and a slung parcel
+swung without end, because the model $\ddot x + \omega_0^2 x = 0$ contained no friction.
+Real aircraft are not like that. A quadcopter knocked nose-up by a gust does not rock
+for ever: its flight controller, the air around its propellers and the flexing of its
+frame all \emph{remove energy}, and within a second or two it is level again. The
+question a drone engineer cares about is not \emph{whether} it comes back but
+\emph{how}: does it wobble through level and back several times, does it snap cleanly to
+level, or does it creep back slowly? Those three behaviours are called
+\textbf{underdamped}, \textbf{critically damped} and \textbf{overdamped}, and a single
+number, the \textbf{damping ratio} $\zeta$, decides which one you get.
+
+This manual accompanies Practical~4 of \emph{BDSFP4P02: Differential Equations}. Its
+equation is
+\[
+  m\frac{\dd^2 x}{\dd t^2} + c\frac{\dd x}{\dd t} + kx = 0,
+\]
+the \textbf{damped harmonic oscillator}: Practical~3's equation with one extra term. That
+extra term changes everything. The characteristic equation now has a discriminant that
+can be negative, zero or positive, and each sign is one regime. We derive all three
+solutions completely, define the damped frequency $\wdd$, the logarithmic decrement
+$\delta$, the quality factor $Q$ and the settling time, and show where the roots sit in
+the complex $s$-plane, which is the language that control engineers use to talk about
+stability.
+
+The second half applies the theory to the three damping problems that matter most on a
+small drone: the \textbf{attitude recovery} of the airframe after a gust, the
+\textbf{landing-gear shock absorber} that must swallow a hard touchdown, and the
+\textbf{camera gimbal} whose derivative gain must be tuned so the picture neither
+wobbles nor lags. A bank of worked examples, graded exercises with a complete answer key,
+and a Google Colab notebook complete the practical.
+
+\paragraph{How to use this manual.}
+\begin{itemize}
+  \item \textbf{Before the lab session:} read Chapters~\ref{ch:prereq}--\ref{ch:solve} and try
+        Examples~W1--W4 of Chapter~\ref{ch:worked} with a calculator.
+  \item \textbf{During the lab session:} follow the procedure in Chapter~\ref{ch:lab}, run the
+        accompanying Google Colab notebook \texttt{Practical4\_Damped\_Oscillations\_UAV.ipynb}
+        and fill in the observation tables.
+  \item \textbf{After the lab session:} work through the problem bank
+        (Chapter~\ref{ch:problems}), check your answers in Chapter~\ref{ch:answers}, and
+        prepare the viva-voce questions at the end of Chapter~\ref{ch:lab}.
+\end{itemize}
+
+\paragraph{Conventions.}
+The colour coding of Practicals~1--3 is kept: \textcolor{dmNavy}{\textbf{blue}} boxes
+hold definitions, \textcolor{dmRed}{\textbf{red}} boxes theorems,
+\textcolor{dmTeal}{\textbf{teal}} boxes worked examples, \textcolor{dmOrange}{\textbf{orange}}
+boxes drone applications and \textcolor{dmGreen}{\textbf{green}} boxes tips. SI units are
+used throughout. Dots denote time derivatives. The undamped natural angular frequency is
+$\wn$ (written $\omega_0$ in Practical~3), the damping ratio is $\zeta$ and the damped
+angular frequency is $\wdd$, all in \si{\radian\per\second} except $\zeta$, which has no
+unit. Angles inside formulas are in radians; angles quoted for drones are in degrees for
+readability.
+
+\paragraph{About the numbers.}
+The drone parameters used in this manual (pitch inertia
+$J = \SI{0.030}{\kilo\gram\metre\squared}$, attitude stiffness
+$k = \SI{1.08}{\newton\metre\per\radian}$, landing-leg stiffness \SI{6000}{\newton\per\metre},
+and so on) are \textbf{illustrative example values} chosen to be representative of a
+small quadcopter of about \SI{1.5}{\kilo\gram}; they are not measurements of any
+particular aircraft. The roll-angle record in Section~\ref{sec:logdecid} is
+\textbf{synthetic}: it was generated from the model with added random noise so that you can
+practise the identification method, and it is labelled as such wherever it appears.
+
+\paragraph{About the illustrations.}
+The three explanatory
+illustrations (Figures~\ref{fig:ill-zeta}, \ref{fig:ill-storyboard} and~\ref{fig:ill-gear})
+were therefore drawn programmatically in Python with Matplotlib, directly from the model
+equations, and each caption says so. The
+engineering schematics and the flowcharts are drawn in Ti\textit{k}Z, and every graph is
+plotted from the code described in Chapter~\ref{ch:lab}. Every number in every worked
+example and in the answer key has been recomputed by a script
+(\texttt{scripts/verify\_answers.py}); every closed-form solution was checked with SymPy
+by substitution into the differential equation and the initial conditions, and against
+SciPy's adaptive solver.
+
+\bigskip
+\hfill\begin{tabular}{r}
+\textbf{Amogh Lanjewar}\\
+\emph{Course Instructor, BDSFP4P02}
+\end{tabular}
+
+%% ---------------------------------------------------------------------
+\chapter*{Learning Outcomes}
+\addcontentsline{toc}{chapter}{Learning Outcomes}
+\markboth{Learning Outcomes}{Learning Outcomes}
+
+\begin{objectives}[Aim of Practical 4]
+To formulate and solve the second-order linear homogeneous differential equation of the
+\textbf{damped harmonic oscillator}, $m\ddot x + c\dot x + kx = 0$, in its three regimes
+(\textbf{underdamped}, \textbf{critically damped}, \textbf{overdamped}), analytically and
+numerically; to compute and interpret the damping ratio, damped frequency, logarithmic
+decrement, quality factor, energy dissipation and $s$-plane pole locations; and to apply
+the results to the attitude stability of a UAV after a wind gust, to landing-gear shock
+absorbers and to camera-gimbal damping.
+\end{objectives}
+
+\noindent After completing this practical you should be able to:
+\begin{enumerate}[label=\textbf{LO\arabic*.},leftmargin=3.2em]
+  \item \textbf{Formulate} the damped oscillator equation from Newton's second law (linear
+        and rotational) for a spring--mass--damper and for the pitch axis of a UAV, and
+        rewrite it in \textbf{canonical form} $\ddot x + 2\zeta\wn\dot x + \wn^2x = 0$.
+  \item \textbf{Classify} a system as underdamped, critically damped or overdamped from
+        $(m, c, k)$ using the discriminant $c^2 - 4mk$ or the damping ratio
+        $\zeta = c/(2\sqrt{km})$.
+  \item \textbf{Derive and solve} the initial value problem in each regime, including the
+        repeated-root solution $(C_1 + C_2t)\e^{-\wn t}$.
+  \item \textbf{Compute} the damped frequency $\wdd = \wn\sqrt{1-\zeta^2}$, the decay envelope,
+        the logarithmic decrement $\delta$, the overshoot and the settling time, and
+        \textbf{estimate} $\zeta$ from measured peaks.
+  \item \textbf{Show} that the energy dissipation rate is $\dot E = -c\dot x^2$, and relate
+        the quality factor $Q = 1/(2\zeta)$ to the energy lost per cycle.
+  \item \textbf{Locate} the roots in the $s$-plane, relate their position to $\zeta$ and
+        $\wn$, and \textbf{interpret} spirals and nodes in the phase plane.
+  \item \textbf{Implement} the analytical solutions and an RK4 solver in Python, verify them
+        against each other and against SciPy, and plot angle, rate, envelopes and phase
+        portraits.
+  \item \textbf{Apply} the theory to UAV attitude recovery after a gust, landing-gear damper
+        sizing and gimbal derivative-gain tuning, and \textbf{justify} a choice of damping.
+\end{enumerate}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{@{}l X c@{}}
+\toprule
+\textbf{Chapter} & \textbf{Content} & \textbf{Level}\\
+\midrule
+\ref{ch:prereq}   & Prerequisites: SHM, quadratics and discriminants, exponential decay, complex numbers, rotational dynamics & Beginner\\
+\ref{ch:model}    & Modelling damping: forces, the spring--mass--damper, UAV pitch, canonical form & Beginner\\
+\ref{ch:solve}    & Solving the damped equation: the three regimes & Core\\
+\ref{ch:energy}   & Energy, $Q$-factor, performance measures, $s$-plane and phase plane & Core/Advanced\\
+\ref{ch:numerics} & Classification flowchart, algorithm and numerical solution & Advanced\\
+\ref{ch:apps}     & Drone applications: gust recovery, landing gear, gimbal, identification & Applied\\
+\ref{ch:worked}   & Worked examples, from classification to design & All levels\\
+\ref{ch:lab}      & Laboratory procedure, Python code, observations, viva & Practical\\
+\ref{ch:problems} & Graded practice problem bank & All levels\\
+\ref{ch:answers}  & Answer key & ---\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\tableofcontents
+
+%% =====================================================================
+\mainmatter
+\chapter{Prerequisites: The Toolkit You Need}\label{ch:prereq}
+
+\begin{objectives}[In this chapter]
+A review of simple harmonic motion from Practical~3; quadratic equations, the
+quadratic formula and the discriminant; exponential decay and the time constant; the
+complex numbers and Euler's formula needed for oscillating solutions; and the rotational
+dynamics of a UAV about its pitch, roll and yaw axes.
+\end{objectives}
+
+\section{Review of Simple Harmonic Motion}\label{sec:shmreview}
+
+Practical~3 studied a mass $m$ on a spring of stiffness $k$. Hooke's law gives a restoring
+force $-kx$ and Newton's second law gives
+\[
+  m\ddot x + kx = 0 \qquad\Longleftrightarrow\qquad \ddot x + \wn^2x = 0,\qquad \wn = \sqrt{k/m}.
+\]
+Trying $x = \e^{rt}$ gave $r^2 + \wn^2 = 0$, so $r = \pm\iu\wn$, and the real solution
+\[
+  x(t) = C_1\cos\wn t + C_2\sin\wn t = A\cos(\wn t + \phi),
+\]
+with $C_1 = x_0$, $C_2 = v_0/\wn$ for initial position $x_0$ and velocity $v_0$. The total
+energy $E = \tfrac12 m\dot x^2 + \tfrac12 kx^2 = \tfrac12 kA^2$ is \emph{constant}, so the
+oscillation never dies (Figure~\ref{fig:shmreview}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{plot_shm_review.pdf}
+\caption{Undamped SHM from Practical~3. Displacement and (scaled) velocity keep the same
+amplitude for ever because no term in the equation removes energy.}
+\label{fig:shmreview}
+\end{figure}
+
+\begin{keypoint}[What carries over from Practical 3]
+\begin{itemize}
+  \item Natural angular frequency $\wn = \sqrt{k/m}$, frequency $f_n = \wn/2\pi$, period $T_n = 2\pi/\wn$.
+  \item The method: substitute $x = \e^{rt}$, solve the characteristic equation, build the real solution.
+  \item Two initial conditions $x(0) = x_0$ and $\dot x(0) = v_0$ fix the two constants.
+  \item Phase space: undamped motion traces a closed ellipse in the $(x, \dot x)$ plane.
+\end{itemize}
+\end{keypoint}
+
+\section{Quadratic Equations and the Discriminant}\label{sec:quadratic}
+
+Every problem in this practical reduces to a quadratic equation $ar^2 + br + c = 0$ with
+$a \ne 0$. Completing the square gives the \textbf{quadratic formula}.
+
+\begin{theorem}{Quadratic formula}{quadformula}
+The roots of $ar^2 + br + c = 0$ are
+\[
+  r_{1,2} = \frac{-b \pm \sqrt{\Delta}}{2a},\qquad \Delta = b^2 - 4ac .
+\]
+The number $\Delta$ is the \textbf{discriminant}. If $\Delta > 0$ there are two distinct
+real roots; if $\Delta = 0$ there is one repeated real root $r = -b/2a$; if $\Delta < 0$
+there are two complex-conjugate roots
+$r = -\dfrac{b}{2a} \pm \iu\,\dfrac{\sqrt{-\Delta}}{2a}$.
+\end{theorem}
+
+\begin{proof}[Derivation]
+Divide by $a$ and complete the square:
+$r^2 + \frac ba r = -\frac ca \Rightarrow \left(r + \frac{b}{2a}\right)^2 = \frac{b^2 - 4ac}{4a^2}$.
+Taking square roots gives the formula.
+\end{proof}
+
+Geometrically, the roots are the points where the parabola $p(r) = ar^2 + br + c$ crosses
+the $r$-axis. Changing $b$ while keeping $a$ and $c$ fixed slides the parabola, and its
+vertex passes through the axis exactly when $\Delta = 0$ (Figure~\ref{fig:discriminant}).
+In Chapter~\ref{ch:solve} the coefficient $b$ will be the damping coefficient $c$, so
+\emph{increasing the damping slides the parabola down until it touches and then cuts the
+axis}: that is the whole story of the three regimes in one picture.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\textwidth]{plot_discriminant.pdf}
+\caption{The parabola $r^2 + br + 4$ for three values of $b$. For $b = 2$ it never meets the
+axis (complex roots), for $b = 4$ it touches it (double root $r = -2$), and for $b = 6$ it
+crosses twice ($r = -3 \pm \sqrt5$).}
+\label{fig:discriminant}
+\end{figure}
+
+\begin{example}{Three quadratics, three root types}{quadex}
+\begin{enumerate*}[label=(\alph*)]
+  \item $r^2 + 5r + 6 = 0$: $\Delta = 25 - 24 = 1 > 0$, roots $r = (-5 \pm 1)/2 = -2, -3$.
+  \item $r^2 + 4r + 4 = 0$: $\Delta = 0$, double root $r = -2$.
+  \item $r^2 + 2r + 5 = 0$: $\Delta = 4 - 20 = -16 < 0$, roots $r = (-2 \pm 4\iu)/2 = -1 \pm 2\iu$.
+\end{enumerate*}
+\end{example}
+
+\begin{note}[Sum and product of roots]
+For $ar^2 + br + c = 0$: $r_1 + r_2 = -b/a$ and $r_1 r_2 = c/a$. For the damped oscillator
+with $a = m > 0$, $b = c > 0$, $c = k > 0$ the sum is negative and the product is positive,
+so real roots are \emph{both negative}, and complex roots have \emph{negative real part}.
+This one-line argument already proves that a damped oscillator is stable.
+\end{note}
+
+\section{Exponential Decay and the Time Constant}\label{sec:expdecay}
+
+The function $\e^{-t/\tau}$ with $\tau > 0$ starts at 1 and decays towards 0. The number
+$\tau$ is the \textbf{time constant}. It is the solution of the first-order equation
+$\tau\dot y + y = 0$ studied in Practical~1.
+
+\begin{definition}{Time constant and decay rate}{tau}
+For $y(t) = y_0\e^{-\sigma t} = y_0\e^{-t/\tau}$ the \textbf{decay rate} is $\sigma$ (in
+\si{\per\second}) and the \textbf{time constant} is $\tau = 1/\sigma$. After one time
+constant the value has fallen to $\e^{-1} \approx 0.368$ of its start; the
+\textbf{half-life} is $t_{1/2} = \tau\ln 2 \approx 0.693\tau$.
+\end{definition}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+$t$ & $0$ & $\tau$ & $2\tau$ & $3\tau$ & $4\tau$ & $5\tau$\\
+\midrule
+$\e^{-t/\tau}$ & 1 & 0.3679 & 0.1353 & 0.0498 & 0.0183 & 0.0067\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent The table explains the engineering rule of thumb used throughout this manual:
+\textbf{a decaying exponential is within 2\,\% of zero after about four time constants}
+($\e^{-4} = 0.0183$). Figure~\ref{fig:expdecay} shows the curves and the useful fact that the
+initial tangent reaches zero at exactly $t = \tau$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_exp_decay.pdf}
+\caption{Left: $\e^{-t/\tau}$ for $\tau = 0.5$, 1 and \SI{2}{\second}; a smaller time constant
+means faster decay. Right: values after whole time constants, the 2\,\% band, and the
+initial tangent.}
+\label{fig:expdecay}
+\end{figure}
+
+\subsection{A product of an exponential and a cosine}
+
+The underdamped solution will be a cosine multiplied by a decaying exponential,
+$x(t) = A\e^{-\sigma t}\cos(\wdd t + \phi)$. Because $|\cos| \le 1$, the curve is trapped
+between the two \textbf{envelope} curves $\pm A\e^{-\sigma t}$ and touches them close to
+(but not exactly at) its peaks. The pgfplots figure below, drawn directly by \LaTeX,
+shows the idea.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.85\textwidth,height=5.2cm,xmin=0,xmax=10,ymin=-1.1,ymax=1.1,
+  axis lines=middle,xlabel={$t$},ylabel={},samples=300,domain=0:10,
+  legend style={font=\small,at={(0.98,0.98)},anchor=north east},
+  every axis x label/.style={at={(ticklabel* cs:1.0)},anchor=west}]
+\addplot[dmNavy,very thick] {exp(-0.3*x)*cos(deg(3*x))};
+\addplot[dmOrange,dashed,thick] {exp(-0.3*x)};
+\addplot[dmOrange,dashed,thick,forget plot] {-exp(-0.3*x)};
+\legend{$\e^{-0.3t}\cos 3t$, envelope $\pm\e^{-0.3t}$}
+\end{axis}
+\end{tikzpicture}
+\caption{A decaying cosine (drawn with pgfplots). The envelope $\pm\e^{-0.3t}$ controls how
+fast the oscillation dies; the cosine controls how fast it oscillates.}
+\label{fig:pgfenvelope}
+\end{figure}
+
+\section{Complex Numbers and Euler's Formula}\label{sec:complex}
+
+When $\Delta < 0$ the roots are complex, $r = -\sigma \pm \iu\omega$. We need one formula to
+turn them into real functions.
+
+\begin{theorem}{Euler's formula}{euler}
+For real $\theta$: $\e^{\iu\theta} = \cos\theta + \iu\sin\theta$. Hence
+\[
+  \e^{(-\sigma \pm \iu\omega)t} = \e^{-\sigma t}\left(\cos\omega t \pm \iu\sin\omega t\right).
+\]
+\end{theorem}
+
+\noindent The real part $-\sigma$ of a root controls \textbf{growth or decay}; the imaginary part
+$\omega$ controls \textbf{oscillation}. Adding and subtracting the two conjugate solutions
+and dividing by $2$ and $2\iu$ produces the two real solutions $\e^{-\sigma t}\cos\omega t$
+and $\e^{-\sigma t}\sin\omega t$. Keep this sentence in mind; Chapter~\ref{ch:solve} uses it
+directly.
+
+\begin{example}{Reading a complex root}{readroot}
+The root $r = -1 + 2\iu$ belongs to the real solutions $\e^{-t}\cos 2t$ and $\e^{-t}\sin 2t$:
+decay rate \SI{1}{\per\second} (time constant \SI{1}{\second}) and angular frequency
+\SI{2}{\radian\per\second} (period $\pi \approx \SI{3.14}{\second}$).
+\end{example}
+
+\section{Rotational Dynamics of a UAV}\label{sec:rotation}
+
+A multirotor is a rigid body that can translate along three axes and rotate about three.
+The rotations are named as in aircraft practice (Figure~\ref{fig:axes}):
+
+\begin{itemize}
+  \item \textbf{Roll} $\phi$: rotation about the longitudinal (nose-to-tail) $x_b$-axis; the
+        right side dips or rises.
+  \item \textbf{Pitch} $\theta$: rotation about the lateral (left-to-right) $y_b$-axis; the nose
+        rises or falls.
+  \item \textbf{Yaw} $\psi$: rotation about the vertical $z_b$-axis; the nose swings left or
+        right.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=1.0,line cap=round]
+  % top view of quad
+  \foreach \a in {45,135,225,315}{
+    \draw[line width=4pt,dmNavy!70] (0,0) -- (\a:2.0);
+    \draw[dmTeal,thick,fill=dmTeal!10] (\a:2.0) circle (0.75);
+    \fill[dmOrange] (\a:2.0) circle (0.14);}
+  \fill[rounded corners=4pt,dmNavy] (-0.55,-0.55) rectangle (0.55,0.55);
+  \fill[dmOrange] (0.55,-0.18) rectangle (0.8,0.18);
+  % axes
+  \draw[-{Latex[length=3mm]},very thick,dmRed] (0,0) -- (3.6,0) node[right]{$x_b$ (nose)};
+  \draw[-{Latex[length=3mm]},very thick,dmGreen] (0,0) -- (0,-3.4) node[below]{$y_b$ (right wing)};
+  \node[circle,draw=dmPurple,very thick,inner sep=2pt,fill=white] at (0,0) {\tiny$\otimes$};
+  \node[dmPurple,font=\scriptsize,anchor=east] at (-0.62,0) {$z_b$ (down)};
+  % rotation arrows
+  \draw[-{Latex[length=2.5mm]},thick,dmRed] (3.0,0.45) arc[start angle=90,end angle=-200,x radius=0.25,y radius=0.45];
+  \node[dmRed,font=\small\sffamily] at (3.0,1.1) {roll $\phi$, $I_{xx}$};
+  \draw[-{Latex[length=2.5mm]},thick,dmGreen] (-0.45,-2.8) arc[start angle=180,end angle=470,x radius=0.45,y radius=0.25];
+  \node[dmGreen,font=\small\sffamily,anchor=west] at (0.6,-2.6) {pitch $\theta$, $I_{yy}$};
+  \draw[-{Latex[length=2.5mm]},thick,dmPurple] (-0.95,0.95) arc[start angle=135,end angle=405,radius=1.34];
+  \node[dmPurple,font=\small\sffamily,fill=white,inner sep=1pt] at (0,2.35) {yaw $\psi$, $I_{zz}$};
+  % side view
+  \begin{scope}[shift={(8.2,-0.6)}]
+    \draw[dmGrey,dashed] (-2.6,0) -- (2.6,0) node[right,font=\small]{horizon};
+    \begin{scope}[rotate=15]
+      \draw[line width=3pt,dmNavy!70] (-2,0) -- (2,0);
+      \fill[rounded corners=3pt,dmNavy] (-0.6,-0.25) rectangle (0.6,0.25);
+      \fill[dmGrey!80!black] (-2.05,0.05) rectangle (-1.85,0.35) (1.85,0.05) rectangle (2.05,0.35);
+      \draw[dmTeal,line width=1.6pt] (-2.6,0.42) -- (-1.3,0.42) (1.3,0.42) -- (2.6,0.42);
+      \draw[dmOrange,dashed] (-2.6,0) -- (2.8,0);
+      \draw[-{Latex},thick,dmRed] (1.9,0.5) -- ++(0,1.2) node[above,font=\small]{$T_f$};
+      \draw[-{Latex},thick,dmRed] (-1.9,0.5) -- ++(0,0.8) node[above,font=\small]{$T_r$};
+    \end{scope}
+    \draw[dmOrange,thick] (1.6,0) arc[start angle=0,end angle=15,radius=1.6];
+    \node[dmOrange,font=\small] at (1.95,0.28) {$\theta$};
+    \node[font=\small\sffamily,align=center] at (0,-1.4) {side view: nose-up pitch $\theta$;\\
+       front/rear thrust difference gives the pitch torque};
+  \end{scope}
+\end{tikzpicture}
+\caption{Body axes of a quadcopter (top view, left) with the three rotations and the
+moments of inertia about each axis; side view (right) showing a nose-up pitch angle $\theta$
+and the front ($T_f$) and rear ($T_r$) rotor thrusts whose difference creates a pitch torque.}
+\label{fig:axes}
+\end{figure}
+
+\subsection{Newton's second law for rotation}
+
+For rotation about a single fixed axis, force becomes \textbf{torque} $\tau$ (in
+\si{\newton\metre}), mass becomes \textbf{moment of inertia} $J$ (in
+\si{\kilo\gram\metre\squared}) and acceleration becomes \textbf{angular acceleration}
+$\ddot\theta$ (in \si{\radian\per\second\squared}):
+\[
+  J\ddot\theta = \sum \tau .
+\]
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Translation & Rotation & Unit (rotation)\\
+\midrule
+position $x$ & angle $\theta$ & \si{\radian}\\
+velocity $\dot x$ & angular velocity (rate) $q = \dot\theta$ & \si{\radian\per\second}\\
+mass $m$ & moment of inertia $J$ & \si{\kilo\gram\metre\squared}\\
+force $F$ & torque $\tau$ & \si{\newton\metre}\\
+spring $k$ (\si{\newton\per\metre}) & torsional stiffness $k$ & \si{\newton\metre\per\radian}\\
+damper $c$ (\si{\newton\second\per\metre}) & rotational damping $c$ & \si{\newton\metre\second\per\radian}\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent For a quadcopter in the ``$\times$'' configuration with arm length $\ell$ the pitch
+torque from a thrust difference is $\tau = (T_f - T_r)\,\ell/\sqrt2$ (each motor sits
+$\ell/\sqrt 2$ in front of or behind the pitch axis). Typical small quadcopters have pitch and
+roll inertias of order \SIrange{0.01}{0.05}{\kilo\gram\metre\squared}; we use
+$J = \SI{0.030}{\kilo\gram\metre\squared}$ as an illustrative value.
+
+\begin{warning}[Degrees in the formulas]
+Torsional stiffness is quoted per \emph{radian}. A gust angle of \ang{15} must be converted
+to $15\pi/180 = \SI{0.2618}{\radian}$ before it is multiplied by $k$. Python's
+\texttt{np.sin}, \texttt{np.cos} and \texttt{np.exp} also expect radians.
+\end{warning}
+
+\section{Self-Check}
+\begin{enumerate}[label=\textbf{S\arabic*.}]
+  \item What is the discriminant of $2r^2 + 4r + 5 = 0$, and what type are its roots?
+        \hfill(\emph{$-24$; complex})
+  \item How long does $\e^{-t/0.5}$ take to fall below 2\,\%? \hfill(\emph{about \SI{2}{\second}})
+  \item Write $\e^{(-2+5\iu)t}$ in terms of real functions. \hfill(\emph{$\e^{-2t}(\cos5t+\iu\sin5t)$})
+  \item Which axis is pitch? Which inertia governs it? \hfill(\emph{lateral $y_b$; $I_{yy}$})
+\end{enumerate}
+
+%% =====================================================================
+\chapter{Modelling Damping}\label{ch:model}
+
+\begin{objectives}[In this chapter]
+Where damping forces come from; the linear viscous damper; the spring--mass--damper and
+its equation; the UAV pitch axis as a torsional spring--damper; the canonical form with
+$\wn$ and $\zeta$; and a first look at how $\zeta$ changes behaviour.
+\end{objectives}
+
+\section{Where Does Damping Come From?}
+
+Every real oscillator loses energy. The main mechanisms on a drone are:
+\begin{itemize}
+  \item \textbf{Viscous (fluid) damping}: oil forced through an orifice in a landing-gear
+        strut, air pushed aside by a moving surface. The force is roughly proportional to
+        velocity, $F = -c\dot x$.
+  \item \textbf{Material (hysteretic) damping}: the rubber of gimbal isolators and the
+        resin of carbon-fibre arms turn part of each strain cycle into heat.
+  \item \textbf{Aerodynamic damping}: a rotating propeller disc resists changes of
+        attitude; when a quadcopter pitches, the advancing rotor sees a changed inflow.
+  \item \textbf{Active (control) damping}: the flight controller measures the pitch rate
+        $q$ with its gyroscope and commands a torque $-K_d q$. This is the derivative (D)
+        term of a PID controller, and it is by far the largest source of attitude damping
+        on a multirotor.
+  \item \textbf{Coulomb (dry-friction) damping}: rubbing parts; force of constant size
+        opposing motion. It is \emph{not} linear and is not treated here.
+\end{itemize}
+The first four are modelled, to a good first approximation, by a force or torque
+proportional to velocity. That is the model of this practical.
+
+\begin{definition}{Linear viscous damper}{damper}
+A \textbf{viscous damper} (dashpot) exerts a force opposing the relative velocity of its ends,
+\[
+  F_d = -c\,\dot x ,
+\]
+where $c > 0$ is the \textbf{damping coefficient} in \si{\newton\second\per\metre} (or
+\si{\newton\metre\second\per\radian} for rotation). The power it absorbs is
+$P = -F_d\dot x = c\dot x^2 \ge 0$.
+\end{definition}
+
+\section{The Spring--Mass--Damper}\label{sec:smd}
+
+Figure~\ref{fig:smd} shows the standard model: a mass $m$, a spring $k$ and a damper $c$ in
+parallel, with $x$ measured from the equilibrium position.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=1.0]
+  % wall
+  \fill[pattern=north east lines,pattern color=dmGrey] (-0.4,-1.6) rectangle (0,1.6);
+  \draw[very thick] (0,-1.6) -- (0,1.6);
+  % ground
+  \fill[pattern=north east lines,pattern color=dmGrey] (0,-1.9) rectangle (9.5,-1.6);
+  \draw[very thick] (0,-1.6) -- (9.5,-1.6);
+  % spring (top)
+  \draw[thick,dmTeal,decoration={zigzag,segment length=6mm,amplitude=2.5mm},decorate]
+     (0,0.8) -- (4.2,0.8);
+  \node[dmTeal,above] at (2.1,1.1) {spring $k$};
+  \draw[thick,dmTeal] (4.2,0.8) -- (4.8,0.8);
+  % damper (bottom)
+  \draw[thick,dmOrange] (0,-0.8) -- (2.0,-0.8);
+  \draw[thick,dmOrange] (2.0,-1.2) -- (3.4,-1.2) (2.0,-0.4) -- (3.4,-0.4) (3.4,-1.2) -- (3.4,-1.0) (3.4,-0.4) -- (3.4,-0.6);
+  \draw[thick,dmOrange] (2.0,-1.2) -- (2.0,-0.4);
+  \draw[very thick,dmOrange] (2.9,-1.05) -- (2.9,-0.55);
+  \draw[thick,dmOrange] (2.9,-0.8) -- (4.8,-0.8);
+  \node[dmOrange,above] at (2.7,-0.35) {damper $c$};
+  % mass
+  \draw[thick,fill=dmNavy!85] (4.8,-1.22) rectangle (6.8,1.4);
+  \node[white,font=\Large\bfseries] at (5.8,0) {$m$};
+  \fill[dmGrey] (5.2,-1.41) circle (0.18) (6.4,-1.41) circle (0.18);
+  % coordinate
+  \draw[dashed,dmGrey] (4.8,1.4) -- (4.8,2.4);
+  \draw[-{Latex[length=3mm]},thick] (4.8,2.2) -- (6.4,2.2) node[right]{$x$};
+  \node[font=\small,dmGrey] at (4.8,2.65) {equilibrium};
+  % forces
+  \draw[-{Latex[length=3mm]},very thick,dmTeal] (6.8,0.6) -- (8.6,0.6) node[right]{$-kx$};
+  \draw[-{Latex[length=3mm]},very thick,dmOrange] (6.8,-0.6) -- (8.3,-0.6) node[right]{$-c\dot x$};
+  \node[font=\small,align=left,anchor=north] at (7.6,-2.0) {(force arrows drawn for $x<0$, $\dot x<0$)};
+\end{tikzpicture}
+\caption{Ti\textit{k}Z spring--mass--damper model. The spring pulls the mass towards
+equilibrium with $-kx$; the damper resists motion with $-c\dot x$.}
+\label{fig:smd}
+\end{figure}
+
+Newton's second law, $m\ddot x = \sum F$, gives
+\begin{equation}\label{eq:mck}
+  \boxed{\,m\ddot x + c\dot x + kx = 0\,}
+\end{equation}
+a \textbf{second-order, linear, homogeneous ODE with constant coefficients}. ``Linear''
+because $x$ and its derivatives appear only to the first power; ``homogeneous'' because
+there is no forcing term on the right (we study the \emph{free} response after a
+disturbance, not forced vibration); ``constant coefficients'' because $m$, $c$, $k$ do not
+depend on $t$.
+
+\begin{note}[Gravity again drops out]
+For a vertical spring--damper (a landing leg), gravity adds a constant force $mg$. Exactly
+as in Practical~3, measuring $x$ from the static equilibrium (where the spring has already
+compressed by $mg/k$) removes it, because the damper force is zero at rest.
+\end{note}
+
+\section{The UAV Pitch Axis as a Torsional Spring--Damper}\label{sec:pitchmodel}
+
+Now consider a quadcopter hovering. A gust tips it nose-up by $\theta_0$. Its attitude
+controller (a PD controller for this discussion) measures the angle $\theta$ and the rate
+$q = \dot\theta$ and commands a pitch torque
+\[
+  \tau_{\text{ctrl}} = -K_p\,\theta - K_d\,\dot\theta .
+\]
+Add the aerodynamic damping of the rotors, $-c_a\dot\theta$, and apply $J\ddot\theta = \sum\tau$:
+\[
+  J\ddot\theta + (K_d + c_a)\,\dot\theta + K_p\,\theta = 0 .
+\]
+This is equation~\eqref{eq:mck} with $m \to J$, $c \to K_d + c_a$ and $k \to K_p$. The
+\textbf{proportional gain acts as a torsional spring} and the \textbf{derivative gain acts as a
+torsional damper} (Figure~\ref{fig:pitchmodel}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=1.0,line cap=round]
+  \draw[dmGrey,dashed] (-4,0) -- (4,0) node[right,font=\small]{level (equilibrium)};
+  \begin{scope}[rotate=15]
+    \draw[line width=4pt,dmNavy!70] (-3,0) -- (3,0);
+    \fill[rounded corners=4pt,dmNavy] (-0.9,-0.35) rectangle (0.9,0.35);
+    \fill[dmGrey!80!black] (-3.05,0.05) rectangle (-2.75,0.45) (2.75,0.05) rectangle (3.05,0.45);
+    \draw[dmTeal,line width=2pt] (-3.8,0.55) -- (-2.0,0.55) (2.0,0.55) -- (3.8,0.55);
+    \draw[dmOrange,dashed] (-3.9,0) -- (4.2,0);
+    \fill[dmOrange] (0.9,-0.1) rectangle (1.15,0.1);
+    \node[white,font=\small\bfseries] at (0,0) {$J$};
+  \end{scope}
+  \draw[dmOrange,thick] (3.2,0) arc[start angle=0,end angle=15,radius=3.2];
+  \node[dmOrange] at (3.45,0.45) {$\theta$};
+  % gust
+  \foreach \y in {-0.9,-0.4,0.1}{\draw[-{Latex[length=2.5mm]},thick,dmSky!60!dmNavy] (-6.2,\y-0.4) -- (-4.6,\y);}
+  \node[dmSky!60!dmNavy,font=\small\sffamily] at (-5.6,-1.55) {gust};
+  % restoring torque
+  \draw[-{Latex[length=3.5mm]},line width=1.6pt,dmTeal] (60:1.55) arc[start angle=60,end angle=-25,radius=1.55];
+  \node[dmTeal,font=\small,align=left,anchor=west] at (1.4,-1.75) {restoring torque $-K_p\theta$\\(torsional spring)};
+  % damping torque
+  \draw[-{Latex[length=3.5mm]},line width=1.6pt,dmOrange] (140:1.2) arc[start angle=140,end angle=230,radius=1.2];
+  \node[dmOrange,font=\small,align=right,anchor=east] at (-1.1,-1.75) {damping torque $-K_d\dot\theta$\\(opposes the rate)};
+  % equivalent model
+  \begin{scope}[shift={(0,-4.4)}]
+    \node[font=\small\sffamily\bfseries,dmNavy] at (0,1.25) {equivalent torsional model};
+    \fill[pattern=north east lines,pattern color=dmGrey] (-2.6,-0.6) rectangle (-2.2,0.6);
+    \draw[thick] (-2.2,-0.6) -- (-2.2,0.6);
+    \draw[thick,fill=dmNavy!85] (1.6,-0.65) rectangle (2.4,0.65);
+    \node[white] at (2.0,0) {$J$};
+    \draw[thick,dmTeal,decoration={coil,aspect=0.6,segment length=2.2mm,amplitude=2.2mm},decorate] (-2.2,0.35) -- (1.6,0.35);
+    \node[dmTeal,font=\small,above] at (-0.3,0.6) {$k = K_p$};
+    \draw[thick,dmOrange] (-2.2,-0.35) -- (-0.8,-0.35);
+    \draw[thick,dmOrange] (-0.8,-0.55) -- (0.2,-0.55) (-0.8,-0.15) -- (0.2,-0.15) (-0.8,-0.55) -- (-0.8,-0.15);
+    \draw[very thick,dmOrange] (-0.1,-0.5) -- (-0.1,-0.2);
+    \draw[thick,dmOrange] (-0.1,-0.35) -- (1.6,-0.35);
+    \node[dmOrange,font=\small,below] at (-0.3,-0.6) {$c = K_d + c_a$};
+  \end{scope}
+\end{tikzpicture}
+\caption{Ti\textit{k}Z model of a UAV pitch disturbance. A gust tips the airframe nose-up by
+$\theta$; the controller's proportional action supplies a restoring torque $-K_p\theta$
+(a torsional spring) and its derivative action, together with rotor aerodynamics, a damping
+torque $-c\dot\theta$ (a torsional damper). Below: the equivalent torsional
+spring--damper.}
+\label{fig:pitchmodel}
+\end{figure}
+
+\begin{droneapp}{Illustrative pitch-axis numbers}{pitchnumbers}
+Throughout this manual we use the illustrative values
+\[
+  J = \SI{0.030}{\kilo\gram\metre\squared},\qquad k = K_p = \SI{1.08}{\newton\metre\per\radian},
+  \qquad \theta_0 = \ang{15},\ \dot\theta_0 = 0 .
+\]
+They give $\wn = \sqrt{1.08/0.030} = \SI{6}{\radian\per\second}$ ($f_n = \SI{0.955}{\hertz}$).
+The damping coefficient $c$ is the quantity we shall vary to compare the three regimes:
+$c = 0.072$, $0.36$ and \SI{0.72}{\newton\metre\second\per\radian}.
+\end{droneapp}
+
+\begin{warning}[What the linear model leaves out]
+A real attitude loop has motor lag, sensor filtering, an integral term, saturation of the
+motors and coupling between axes. The second-order model is the standard first
+approximation used to choose gains (it is the ``dominant second-order'' model of control
+textbooks \cite{ogata2010,nise2015}); it is accurate for small angles and moderate gains,
+and it captures the \emph{qualitative} difference between the regimes exactly.
+\end{warning}
+
+\section{Canonical Form: \texorpdfstring{$\wn$}{omega n} and \texorpdfstring{$\zeta$}{zeta}}\label{sec:canonical}
+
+Divide~\eqref{eq:mck} by $m$:
+\[
+  \ddot x + \frac cm\,\dot x + \frac km\,x = 0 .
+\]
+Two combinations of $m$, $c$, $k$ control everything. The first is the familiar
+$\wn = \sqrt{k/m}$. The second compares $c$ with a special value $c_c$ that we shall meet in
+Chapter~\ref{ch:solve}.
+
+\begin{definition}{Natural frequency, critical damping, damping ratio}{zeta}
+For $m\ddot x + c\dot x + kx = 0$:
+\[
+  \wn = \sqrt{\frac km},\qquad c_c = 2\sqrt{km} = 2m\wn,\qquad
+  \zeta = \frac{c}{c_c} = \frac{c}{2\sqrt{km}} .
+\]
+$\wn$ is the \textbf{undamped natural angular frequency}, $c_c$ the \textbf{critical damping
+coefficient} and $\zeta$ (zeta) the dimensionless \textbf{damping ratio}. Since
+$c/m = 2\zeta\wn$ and $k/m = \wn^2$, the equation becomes the \textbf{canonical form}
+\begin{equation}\label{eq:canonical}
+  \boxed{\,\ddot x + 2\zeta\wn\,\dot x + \wn^2\,x = 0\,}
+\end{equation}
+\end{definition}
+
+\noindent The canonical form is used in every vibration and control textbook
+\cite{rao2017,inman2014,ogata2010} because it separates \emph{speed} ($\wn$ sets the time
+scale) from \emph{shape} ($\zeta$ alone decides whether the response oscillates). If you
+plot against the dimensionless time $\wn t$, every system with the same $\zeta$ gives
+exactly the same curve.
+
+\begin{example}{From $(m, c, k)$ to $(\wn, \zeta)$}{firstzeta}
+A landing-gear leg carries $m = \SI{0.6}{\kilo\gram}$ on a spring of
+$k = \SI{6000}{\newton\per\metre}$ with a damper of $c = \SI{60}{\newton\second\per\metre}$.
+\step{Natural frequency.} $\wn = \sqrt{6000/0.6} = \sqrt{10000} = \SI{100}{\radian\per\second}$.
+\step{Critical damping.} $c_c = 2\sqrt{6000\times0.6} = 2\times60 = \SI{120}{\newton\second\per\metre}$.
+\step{Damping ratio.} $\zeta = 60/120 = 0.5$.
+\answer{$\wn = \SI{100}{\radian\per\second}$, $\zeta = 0.5$ (underdamped, as Chapter~\ref{ch:solve} will show).}
+\end{example}
+
+\section{A First Look at the Effect of \texorpdfstring{$\zeta$}{zeta}}
+
+Figure~\ref{fig:ill-zeta} previews the result of the next chapter. Read it from left to
+right: with no damping the system oscillates for ever; a little damping makes the
+oscillation die inside a shrinking envelope; at $\zeta = 1$ the oscillation has just
+disappeared; beyond it the response becomes an ever slower creep. The small $s$-plane
+panels show the corresponding roots, which move from the imaginary axis, around a
+semicircle, meet on the real axis at $\zeta = 1$, and then split apart along it.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{ill_zeta_concept.png}
+\caption{\textbf{Illustration (c)}: conceptual graphic of how the damping ratio $\zeta$ moves a
+system from oscillation to decay. Top: free response from rest for six values of $\zeta$
+(dashed: decay envelope). Middle: the $\zeta$ scale, split at $\zeta = 1$ into complex-pole
+(oscillatory) and real-pole (non-oscillatory) behaviour. Bottom: the two roots in the
+$s$-plane for each case. \emph{Drawn programmatically with Python/Matplotlib from the model
+equations.}}
+\label{fig:ill-zeta}
+\end{figure}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{@{}l c c X@{}}
+\toprule
+\textbf{Regime} & \textbf{$\zeta$} & \textbf{Discriminant $c^2-4mk$} & \textbf{Behaviour}\\
+\midrule
+Undamped & $0$ & $<0$ & pure SHM, constant amplitude\\
+Underdamped & $0<\zeta<1$ & $<0$ & decaying oscillation, overshoots equilibrium\\
+Critically damped & $1$ & $=0$ & fastest return \emph{without} oscillation\\
+Overdamped & $>1$ & $>0$ & slow, non-oscillatory return\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Assumptions of the Model}
+\begin{enumerate}
+  \item The damping force is linear in velocity ($-c\dot x$); dry friction is neglected.
+  \item $m$, $c$, $k$ are constant (no change of mass or gain during the motion).
+  \item The motion is about a single axis, with no coupling to the other axes.
+  \item For the UAV, angles are small enough that the linearised dynamics hold, and the
+        controller is fast enough that motor and sensor lags can be ignored.
+  \item After the disturbance, no further external force acts (free response).
+\end{enumerate}
+%% =====================================================================
+\chapter{Solving the Damped Equation: The Three Regimes}\label{ch:solve}
+
+\begin{objectives}[In this chapter]
+The characteristic equation of $m\ddot x + c\dot x + kx = 0$ and its discriminant; complete
+derivations of the underdamped, critically damped and overdamped solutions with their
+initial-value constants; the damped frequency, decay envelope and logarithmic decrement;
+and a side-by-side comparison on the UAV pitch example.
+\end{objectives}
+
+\section{The Characteristic Equation}\label{sec:chareq}
+
+As in Practical~3, try $x = \e^{rt}$. Then $\dot x = r\e^{rt}$ and $\ddot x = r^2\e^{rt}$, and
+\[
+  (mr^2 + cr + k)\,\e^{rt} = 0 .
+\]
+Because $\e^{rt}$ is never zero, $r$ must satisfy the \textbf{characteristic (auxiliary)
+equation}
+\begin{equation}\label{eq:char}
+  mr^2 + cr + k = 0
+  \qquad\Longleftrightarrow\qquad
+  r^2 + 2\zeta\wn r + \wn^2 = 0 .
+\end{equation}
+By the quadratic formula (Theorem~\ref{thm:quadformula}),
+\begin{equation}\label{eq:roots}
+  r_{1,2} = \frac{-c \pm \sqrt{c^2 - 4mk}}{2m} = -\zeta\wn \pm \wn\sqrt{\zeta^2 - 1} .
+\end{equation}
+
+\begin{theorem}{Classification by the discriminant}{classify}
+Let $\Delta = c^2 - 4mk$ (equivalently, the sign of $\zeta^2 - 1$). Then
+\begin{itemize}
+  \item $\Delta < 0 \iff c < c_c \iff 0 \le \zeta < 1$: complex roots
+        $r = -\zeta\wn \pm \iu\wdd$ \hfill \textbf{underdamped};
+  \item $\Delta = 0 \iff c = c_c \iff \zeta = 1$: double real root $r = -\wn$
+        \hfill \textbf{critically damped};
+  \item $\Delta > 0 \iff c > c_c \iff \zeta > 1$: two distinct negative real roots
+        \hfill \textbf{overdamped}.
+\end{itemize}
+The boundary $\Delta = 0$ gives $c^2 = 4mk$, i.e.\ $c = 2\sqrt{km} = c_c$: this is
+\emph{why} $c_c$ is called the critical damping coefficient.
+\end{theorem}
+
+\begin{note}[Superposition]
+Because the equation is linear and homogeneous, any combination
+$C_1x_1(t) + C_2x_2(t)$ of two solutions is again a solution. If $x_1$ and $x_2$ are
+independent (neither is a constant multiple of the other) this combination is the
+\textbf{general solution}, and the two constants are fixed by $x(0) = x_0$ and
+$\dot x(0) = v_0$ \cite{boyce2017,kreyszig2011}.
+\end{note}
+
+%% ---------------------------------------------------------------------
+\section{Case 1: Underdamped, \texorpdfstring{$0 < \zeta < 1$}{0 < zeta < 1}}\label{sec:under}
+
+\subsection{Derivation}
+With $\zeta < 1$ the square root in~\eqref{eq:roots} is imaginary:
+$\wn\sqrt{\zeta^2-1} = \iu\,\wn\sqrt{1-\zeta^2}$. Define
+\begin{equation}\label{eq:wd}
+  \boxed{\,\wdd = \wn\sqrt{1 - \zeta^2}\,}\qquad\text{(damped natural frequency)}
+\end{equation}
+and the \textbf{decay rate} $\sigma = \zeta\wn = c/(2m)$. The roots are
+$r = -\sigma \pm \iu\wdd$, and the two complex solutions are
+$\e^{(-\sigma\pm\iu\wdd)t} = \e^{-\sigma t}(\cos\wdd t \pm \iu\sin\wdd t)$ by Euler's
+formula. Their half-sum and half-difference (divided by $\iu$) are real:
+\[
+  x_1 = \e^{-\sigma t}\cos\wdd t,\qquad x_2 = \e^{-\sigma t}\sin\wdd t .
+\]
+Hence the general underdamped solution
+\begin{equation}\label{eq:undergen}
+  x(t) = \e^{-\zeta\wn t}\left(C_1\cos\wdd t + C_2\sin\wdd t\right)
+       = A\,\e^{-\zeta\wn t}\cos(\wdd t + \phi) .
+\end{equation}
+
+\subsection{Initial value problem}
+At $t = 0$: $x(0) = C_1 = x_0$. Differentiating,
+$\dot x = \e^{-\sigma t}\big[(-\sigma C_1 + \wdd C_2)\cos\wdd t + (-\sigma C_2 - \wdd C_1)\sin\wdd t\big]$,
+so $\dot x(0) = -\sigma C_1 + \wdd C_2 = v_0$. Therefore
+\begin{equation}\label{eq:underivp}
+  \boxed{\,x(t) = \e^{-\zeta\wn t}\left[x_0\cos\wdd t + \frac{v_0 + \zeta\wn x_0}{\wdd}\sin\wdd t\right]\,}
+\end{equation}
+with amplitude and phase
+$A = \sqrt{x_0^2 + \big((v_0 + \zeta\wn x_0)/\wdd\big)^2}$ and
+$\phi = \operatorname{atan2}\!\big(-(v_0 + \zeta\wn x_0)/\wdd,\ x_0\big)$.
+
+\begin{warning}[A tempting mistake]
+Do \emph{not} write $C_2 = v_0/\wdd$ by copying the SHM formula. The decaying factor also
+has a slope at $t = 0$, which is where the extra term $\zeta\wn x_0$ comes from. A drone
+released from rest at $\theta_0$ has $C_2 = \zeta\wn\theta_0/\wdd \ne 0$.
+\end{warning}
+
+\subsection{Damped frequency and period}
+The response crosses zero and reaches its extremes at intervals set by $\wdd$:
+\[
+  T_d = \frac{2\pi}{\wdd} = \frac{2\pi}{\wn\sqrt{1 - \zeta^2}} > T_n .
+\]
+Damping \textbf{slows the oscillation down slightly}. For $\zeta = 0.2$,
+$\wdd = 0.980\,\wn$ (a 2\,\% change); even at $\zeta = 0.5$, $\wdd = 0.866\,\wn$. The decay is
+a much more visible effect than the frequency shift.
+
+\subsection{Decay envelope}
+Because $|\cos(\wdd t + \phi)| \le 1$, the response lies between the
+\textbf{envelope curves}
+\[
+  \pm A\,\e^{-\zeta\wn t} = \pm A\,\e^{-t/\tau_e},\qquad \tau_e = \frac{1}{\zeta\wn} = \frac{2m}{c} .
+\]
+By the four-time-constant rule of Section~\ref{sec:expdecay}, the oscillation is inside a 2\,\%
+band after about
+\[
+  t_s \approx \frac{4}{\zeta\wn}\qquad\text{(2\,\% settling-time estimate)} .
+\]
+
+\subsection{Logarithmic decrement}\label{sec:logdec}
+Consider two successive maxima, at $t_1$ and $t_1 + T_d$. The cosine factor has the same
+value at both, so their ratio depends only on the exponential:
+\[
+  \frac{x_1}{x_2} = \frac{\e^{-\zeta\wn t_1}}{\e^{-\zeta\wn(t_1 + T_d)}} = \e^{\zeta\wn T_d}.
+\]
+
+\begin{definition}{Logarithmic decrement}{logdec}
+The \textbf{logarithmic decrement} is the natural log of the ratio of two successive peaks
+(one damped period apart):
+\[
+  \delta = \ln\frac{x_1}{x_2} = \zeta\wn T_d = \frac{2\pi\zeta}{\sqrt{1 - \zeta^2}} .
+\]
+Using peaks $N$ periods apart, $\delta = \dfrac1N\ln\dfrac{x_1}{x_{N+1}}$. Solving for $\zeta$,
+\[
+  \boxed{\,\zeta = \frac{\delta}{\sqrt{4\pi^2 + \delta^2}}\,}\qquad\big(\approx \delta/2\pi \text{ for light damping}\big).
+\]
+\end{definition}
+
+\noindent The logarithmic decrement is the standard way to \emph{measure} damping
+\cite{rao2017,thomson1998}: tap the structure (or tilt the drone and release it), record the
+decaying oscillation, read two peaks, compute $\delta$ and then $\zeta$. Section~\ref{sec:logdecid}
+does this on a (synthetic) roll record. Figure~\ref{fig:anatomy} labels every quantity defined
+so far.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{plot_underdamped_anatomy.pdf}
+\caption{Anatomy of an underdamped response (illustrative $\wn = 2\pi$, $\zeta = 0.08$,
+released from rest): decay envelope, damped period $T_d$, successive peaks $x_1$, $x_2$ and
+the logarithmic decrement $\delta$.}
+\label{fig:anatomy}
+\end{figure}
+
+\begin{keypoint}[Underdamped summary]
+\[
+  r = -\zeta\wn \pm \iu\wdd,\qquad \wdd = \wn\sqrt{1-\zeta^2},\qquad
+  \delta = \tfrac{2\pi\zeta}{\sqrt{1-\zeta^2}},
+\]
+\[
+  x = \e^{-\zeta\wn t}\Big[x_0\cos\wdd t + \tfrac{v_0 + \zeta\wn x_0}{\wdd}\sin\wdd t\Big].
+\]
+\end{keypoint}
+
+%% ---------------------------------------------------------------------
+\section{Case 2: Critically Damped, \texorpdfstring{$\zeta = 1$}{zeta = 1}}\label{sec:critical}
+
+\subsection{Derivation: the missing second solution}
+With $c = c_c$ the discriminant vanishes and~\eqref{eq:roots} gives a single root
+$r = -\wn$. That supplies only one solution, $x_1 = \e^{-\wn t}$, but a second-order equation
+needs two. We find the second by \textbf{reduction of order}: try $x = u(t)\,\e^{-\wn t}$. Then
+\begin{align*}
+  \dot x &= (\dot u - \wn u)\,\e^{-\wn t},\\
+  \ddot x &= (\ddot u - 2\wn\dot u + \wn^2u)\,\e^{-\wn t}.
+\end{align*}
+Substituting in $\ddot x + 2\wn\dot x + \wn^2x = 0$ (canonical form with $\zeta = 1$):
+\[
+  \big[\ddot u - 2\wn\dot u + \wn^2u + 2\wn\dot u - 2\wn^2u + \wn^2u\big]\e^{-\wn t} = \ddot u\,\e^{-\wn t} = 0 .
+\]
+So $\ddot u = 0$, giving $u = C_1 + C_2t$. The second independent solution is
+$x_2 = t\,\e^{-\wn t}$, and
+\begin{equation}\label{eq:critgen}
+  x(t) = (C_1 + C_2t)\,\e^{-\wn t} .
+\end{equation}
+
+\subsection{Initial value problem}
+$x(0) = C_1 = x_0$ and $\dot x(0) = C_2 - \wn C_1 = v_0$, so
+\begin{equation}\label{eq:critivp}
+  \boxed{\,x(t) = \big[x_0 + (v_0 + \wn x_0)\,t\big]\,\e^{-\wn t}\,}
+\end{equation}
+
+\subsection{Properties}
+\begin{itemize}
+  \item \textbf{No oscillation.} A linear function times a positive exponential can change
+        sign at most once. Released from rest ($v_0 = 0$) with $x_0 > 0$, the response
+        $x = x_0(1 + \wn t)\e^{-\wn t}$ is positive for all $t$: the system \emph{never crosses}
+        equilibrium.
+  \item \textbf{Fastest non-oscillatory return.} Among all non-oscillating responses
+        ($\zeta \ge 1$), $\zeta = 1$ returns fastest, because its slowest root $-\wn$ is the
+        most negative a real root can be (for $\zeta > 1$ the slow root
+        $-\wn(\zeta - \sqrt{\zeta^2-1})$ is closer to zero).
+  \item \textbf{One crossing is possible.} If the initial velocity points strongly towards
+        equilibrium ($v_0 < -\wn x_0$ for $x_0 > 0$), the bracket in~\eqref{eq:critivp} changes
+        sign once and the response overshoots once (Example~W3 and
+        Figure~\ref{fig:icfx}). ``Critically damped'' means ``no oscillation'', not ``never
+        any overshoot''.
+\end{itemize}
+
+\begin{droneapp}{Why ``crisp'' recovery is critical damping}{crisp}
+For the pitch example ($\wn = \SI{6}{\radian\per\second}$, $\theta_0 = \ang{15}$, released from
+rest), $\theta(t) = 15(1 + 6t)\e^{-6t}$ degrees. It falls to $\ang{0.3}$ (2\,\% of the
+disturbance) when $(1 + 6t)\e^{-6t} = 0.02$, i.e.\ at $t = \SI{0.972}{\second}$, and never
+tips nose-down on the way. Pilots and camera operators describe this as a ``locked-in'' or
+``crisp'' attitude response.
+\end{droneapp}
+
+%% ---------------------------------------------------------------------
+\section{Case 3: Overdamped, \texorpdfstring{$\zeta > 1$}{zeta > 1}}\label{sec:over}
+
+\subsection{Derivation}
+With $\zeta > 1$ the roots~\eqref{eq:roots} are real, distinct and both negative:
+\[
+  r_1 = -\wn\big(\zeta - \sqrt{\zeta^2 - 1}\big)\ \ (\text{slow}),\qquad
+  r_2 = -\wn\big(\zeta + \sqrt{\zeta^2 - 1}\big)\ \ (\text{fast}),
+\]
+with $r_2 < r_1 < 0$ and $r_1r_2 = \wn^2$. The general solution is
+\begin{equation}\label{eq:overgen}
+  x(t) = C_1\e^{r_1t} + C_2\e^{r_2t} .
+\end{equation}
+
+\subsection{Initial value problem}
+$C_1 + C_2 = x_0$ and $r_1C_1 + r_2C_2 = v_0$. Solving the $2\times2$ system,
+\begin{equation}\label{eq:overivp}
+  \boxed{\,C_1 = \frac{v_0 - r_2x_0}{r_1 - r_2},\qquad C_2 = \frac{r_1x_0 - v_0}{r_1 - r_2}\,}
+\end{equation}
+
+\subsection{Properties}
+\begin{itemize}
+  \item \textbf{No oscillation}, at most one zero crossing (a sum of two exponentials can vanish
+        at most once).
+  \item \textbf{Two time scales.} The fast term $\e^{r_2t}$ dies quickly; afterwards the response
+        is dominated by the slow term, with \textbf{dominant time constant}
+        $\tau_{\text{dom}} = -1/r_1 = 1/\big[\wn(\zeta - \sqrt{\zeta^2-1})\big]$.
+  \item \textbf{Heavily overdamped limit.} For $\zeta \gg 1$, $\sqrt{\zeta^2 - 1} \approx \zeta - 1/(2\zeta)$,
+        so $r_1 \approx -\wn/(2\zeta) = -k/c$. The response becomes a first-order lag with time
+        constant $c/k$ (as in Practical~1): the more damping, the \emph{slower} the return.
+\end{itemize}
+
+\begin{droneapp}{Sluggish attitude}{sluggish}
+With $c = \SI{0.72}{\newton\metre\second\per\radian}$ ($\zeta = 2$) the pitch roots are
+$r_1 = -6(2 - \sqrt3) = \SI{-1.608}{\per\second}$ and
+$r_2 = -6(2 + \sqrt3) = \SI{-22.39}{\per\second}$. The dominant time constant is
+\SI{0.622}{\second} and the 2\,\% settling time \SI{2.48}{\second}, about two and a half times
+longer than with critical damping. The drone feels ``mushy'': it drifts back to level and
+fights the pilot's commands in the same slow way.
+\end{droneapp}
+
+%% ---------------------------------------------------------------------
+\section{The Three Regimes Side by Side}\label{sec:compare}
+
+Figure~\ref{fig:ill-storyboard} tells the story of one quadcopter hit by the same \ang{15}
+gust three times, with three different damping coefficients and nothing else changed.
+The drawings are posed at the angles computed from the solutions above, and the small graph
+beside each row is the corresponding $\theta(t)$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{ill_gust_storyboard.png}
+\caption{\textbf{Illustration (a)}: 3-panel visual storyboard of a quadcopter hit by a sudden
+wind gust (\ang{15} nose-up) and recovering under underdamped ($\zeta = 0.2$: wobbling through
+level, overshooting to \ang{-7.9}), critically damped ($\zeta = 1$: crisp, fastest
+stabilisation without crossing level) and overdamped ($\zeta = 2$: slow, sluggish recovery)
+behaviour. Tilt angles at $t = 0$, 0.27, 0.53, 1 and \SI{2}{\second} are computed from
+equations~\eqref{eq:underivp}, \eqref{eq:critivp} and~\eqref{eq:overivp} with the illustrative
+parameters of Drone Application~\ref{app:pitchnumbers}. \emph{Drawn programmatically with
+Python/Matplotlib from the model equations.}}
+\label{fig:ill-storyboard}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{plot_three_regimes.pdf}
+\caption{Comparative plot of the three regimes for the pitch example, with the
+underdamped decay envelope and the $\pm2\,\%$ settling band. Only $c$ differs:
+\num{0.072}, \num{0.36} and \SI{0.72}{\newton\metre\second\per\radian}.}
+\label{fig:threeregimes}
+\end{figure}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{@{}l c c c X@{}}
+\toprule
+& $\zeta$ & roots (\si{\per\second}) & $t_s$ (2\,\%) & what you see\\
+\midrule
+Underdamped & 0.2 & $-1.2 \pm 5.879\iu$ & \SI{3.27}{\second} & swings to \ang{-7.9} at \SI{0.53}{\second}, then \ang{+4.2}, \dots\\
+Critical & 1 & $-6$ (double) & \SI{0.97}{\second} & smooth, quick, never crosses level\\
+Overdamped & 2 & $-1.608$, $-22.39$ & \SI{2.48}{\second} & slow creep, no overshoot\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{plot_zeta_family.pdf}
+\caption{The whole family in dimensionless time $\wn t$. Small $\zeta$: many slowly decaying
+oscillations. $\zeta = 1$ (thick): the boundary curve. Large $\zeta$: ever slower creep.}
+\label{fig:zetafamily}
+\end{figure}
+
+\subsection{The effect of initial velocity}
+The shape of a response also depends on the initial conditions. Figure~\ref{fig:icfx} shows that
+a critically damped or overdamped system \emph{can} overshoot once if it is launched towards
+equilibrium fast enough, and that it rises first if launched away from equilibrium.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_ic_effects.pdf}
+\caption{Effect of the initial velocity. Left: critical damping $\ddot x + 6\dot x + 9x = 0$,
+$x_0 = 2$; with $v_0 = -10$ the response $x = (2 - 4t)\e^{-3t}$ crosses zero once at
+$t = \SI{0.5}{\second}$. Right: overdamped $\ddot x + 5\dot x + 4x = 0$, $x_0 = 1$.}
+\label{fig:icfx}
+\end{figure}
+
+\section{Solving with SymPy}\label{sec:sympy}
+
+SymPy \cite{kiusalaas2013} solves all three cases symbolically, which is an excellent check on
+hand algebra. The same cells are in the Colab notebook.
+
+\begin{lstlisting}
+import sympy as sp
+t = sp.symbols('t', real=True)
+x = sp.Function('x')
+for c in (2, 6, 10):                      # m = 1, k = 9  ->  c_c = 6
+    ode = sp.Eq(x(t).diff(t, 2) + c*x(t).diff(t) + 9*x(t), 0)
+    sol = sp.dsolve(ode, x(t), ics={x(0): 1, x(t).diff(t).subs(t, 0): 0})
+    print(c, sp.simplify(sol.rhs))
+# c=2 : (sqrt(2)*sin(2*sqrt(2)*t)/4 + cos(2*sqrt(2)*t))*exp(-t)   underdamped
+# c=6 : (3*t + 1)*exp(-3*t)                                    critical
+# c=10: (9*exp(8*t) - 1)*exp(-9*t)/8                           overdamped
+\end{lstlisting}
+
+\noindent Check the critical case against~\eqref{eq:critivp}: $x_0 = 1$, $v_0 = 0$, $\wn = 3$ gives
+$(1 + 3t)\e^{-3t}$. \checkmark\ For the overdamped case the roots are $-1$ and $-9$, and
+\eqref{eq:overivp} gives $C_1 = 9/8$, $C_2 = -1/8$, i.e.\ $\frac98\e^{-t} - \frac18\e^{-9t}$, which
+is SymPy's answer rewritten. \checkmark
+%% =====================================================================
+\chapter{Energy, Quality Factor, Performance and the \texorpdfstring{$s$}{s}-Plane}\label{ch:energy}
+
+\begin{objectives}[In this chapter]
+The energy dissipation rate $\dot E = -c\dot x^2$; the quality factor $Q$; the performance
+measures used to judge a damped response (peak time, overshoot, settling time); the
+location of the roots in the complex $s$-plane and its link to stability; and the phase
+plane, where the three regimes appear as spirals and nodes.
+\end{objectives}
+
+\section{Energy Dissipation}\label{sec:dissipation}
+
+The mechanical energy of the oscillator is the sum of kinetic and spring (potential)
+energy,
+\[
+  E(t) = \tfrac12 m\dot x^2 + \tfrac12 kx^2 .
+\]
+
+\begin{theorem}{Energy dissipation rate}{dissipation}
+Along every solution of $m\ddot x + c\dot x + kx = 0$,
+\[
+  \boxed{\,\frac{\dd E}{\dd t} = -c\,\dot x^2 \le 0\,}
+\]
+The energy never increases; it decreases whenever the system is moving, at the rate at
+which the damper turns mechanical energy into heat.
+\end{theorem}
+
+\begin{proof}
+$\dot E = m\dot x\ddot x + kx\dot x = \dot x\,(m\ddot x + kx) = \dot x\,(-c\dot x) = -c\dot x^2$.
+\end{proof}
+
+\noindent Three consequences:
+\begin{enumerate}
+  \item \textbf{Energy decreases in steps.} $\dot E = 0$ at every turning point ($\dot x = 0$) and
+        is most negative when the speed is greatest, near equilibrium. For light damping $E(t)$
+        is a ``staircase'' (Figure~\ref{fig:energydecay}).
+  \item \textbf{Average decay.} For light damping the energy follows, on average,
+        $E \approx E_0\e^{-2\zeta\wn t}$: it decays at \emph{twice} the rate of the amplitude,
+        because $E \propto A^2$.
+  \item \textbf{All the energy ends as heat.} Integrating, $\int_0^\infty c\dot x^2\,\dd t = E(0)$,
+        which is exactly what the landing-gear illustration (Figure~\ref{fig:ill-gear}) shows.
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{plot_energy_decay.pdf}
+\caption{Kinetic, potential and total energy for $m = k = 1$, $\zeta = 0.1$, $x_0 = 1$ (top), and
+the dissipated power $c\dot x^2$ (bottom). The total energy falls fastest when the speed is
+greatest and is momentarily flat at each turning point.}
+\label{fig:energydecay}
+\end{figure}
+
+\begin{example}{Energy lost by the pitching drone}{energypitch}
+For the pitch example with $\zeta = 0.2$: $E_0 = \tfrac12 k\theta_0^2 = \tfrac12(1.08)(0.2618)^2 = \SI{0.0370}{\joule}$.
+At the next positive peak (one damped period later, where $\dot\theta = 0$ again)
+$\theta = \theta_0\e^{-\delta}$ with $\delta = 1.2825$, so
+$E(T_d) = E_0\e^{-2\delta} = 0.0769\,E_0 = \SI{0.00285}{\joule}$. More than 92\,\% of the
+disturbance energy has been removed in the first wobble. A numerical integral of
+$c\dot\theta^2$ over that period gives \SI{0.03416}{\joule}, matching $E_0 - E(T_d)$ to better than
+one part in a million.
+\end{example}
+
+\section{The Quality Factor \texorpdfstring{$Q$}{Q}}\label{sec:Q}
+
+Engineers who work with lightly damped systems (vibrating structures, sensors, gyroscopes,
+electrical resonators) measure damping with the \textbf{quality factor} \cite{french1971,taylor2005}.
+
+\begin{definition}{Quality factor}{Q}
+\[
+  Q = \wn\,\frac{\text{energy stored}}{\text{average power dissipated}} = \frac{1}{2\zeta} = \frac{\sqrt{km}}{c} .
+\]
+For light damping this is equivalent to
+\[
+  Q \approx 2\pi\,\frac{\text{energy stored}}{\text{energy lost per cycle}} .
+\]
+\end{definition}
+
+\noindent The first form is exact: with $E \approx E_0\e^{-2\zeta\wn t}$ the average power is
+$2\zeta\wn E$, so the ratio is $1/(2\zeta)$. The second is an approximation that is good only
+for $Q \gtrsim 10$: for $\zeta = 0.02$ ($Q = 25$) the exact fraction lost per cycle is
+$1 - \e^{-2\delta} = 0.2223$, giving $2\pi/0.2223 = 28.3$ rather than 25 (Example~W6).
+
+\begin{keypoint}[What $Q$ tells you at a glance]
+\begin{itemize}
+  \item A high-$Q$ system \emph{rings}: after $Q$ cycles its amplitude has only fallen to
+        $\e^{-\pi} \approx 4.3\,\%$ of the start (because $\zeta\wn\cdot 2\pi Q/\wn = \pi$).
+  \item $Q = 1/2$ is critical damping; $Q < 1/2$ is overdamped.
+  \item A carbon-fibre arm may have $Q$ of order 50 (it rings audibly); a well-tuned attitude
+        loop has $Q \approx 0.5$--$0.7$; the pitch example with $\zeta = 0.2$ has $Q = 2.5$.
+\end{itemize}
+\end{keypoint}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+$\zeta$ & $Q = 1/(2\zeta)$ & $\delta$ & $x_2/x_1 = \e^{-\delta}$ & overshoot & $\wdd/\wn$\\
+\midrule
+0.01 & 50 & 0.0628 & 0.939 & 96.9\,\% & 0.99995\\
+0.05 & 10 & 0.3146 & 0.730 & 85.4\,\% & 0.9987\\
+0.1 & 5 & 0.6315 & 0.532 & 72.9\,\% & 0.9950\\
+0.2 & 2.5 & 1.2825 & 0.277 & 52.7\,\% & 0.9798\\
+0.5 & 1 & 3.6276 & 0.0266 & 16.3\,\% & 0.8660\\
+0.7071 & 0.7071 & 6.2832 & 0.00187 & 4.3\,\% & 0.7071\\
+1 & 0.5 & --- & --- & 0 & 0\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Performance Measures of a Damped Response}\label{sec:performance}
+
+To compare designs we need numbers, not just pictures. For a system released from rest at
+$x_0$ (a drone tilted by a gust), or equivalently for the response to a step command, the
+standard measures \cite{ogata2010,nise2015,franklin2015} are:
+
+\begin{definition}{Time-response specifications (underdamped)}{specs}
+\begin{itemize}
+  \item \textbf{Peak time} $t_p = \pi/\wdd$: time of the first extreme on the far side of equilibrium.
+  \item \textbf{Overshoot} $M_p = \e^{-\pi\zeta/\sqrt{1-\zeta^2}}$: size of that extreme as a fraction of $x_0$.
+  \item \textbf{Settling time} $t_s$: time after which $|x|$ stays within a band (here 2\,\%) of $|x_0|$;
+        estimate $t_s \approx 4/(\zeta\wn)$.
+  \item \textbf{Decay time constant} $\tau_e = 1/(\zeta\wn)$ of the envelope.
+\end{itemize}
+\end{definition}
+
+\noindent The overshoot formula follows from~\eqref{eq:underivp} with $v_0 = 0$: at
+$t = \pi/\wdd$, $\cos\wdd t = -1$ and $\sin\wdd t = 0$, so
+$x(t_p) = -x_0\e^{-\zeta\wn\pi/\wdd} = -x_0\e^{-\pi\zeta/\sqrt{1-\zeta^2}}$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_settling_vs_zeta.pdf}
+\caption{Left: exact 2\,\% settling time (in units of $1/\wn$) against $\zeta$, computed from the
+closed-form solutions, with the envelope estimate $4/\zeta$. The steps occur where one more
+peak drops inside the band. Right: overshoot against $\zeta$.}
+\label{fig:settling}
+\end{figure}
+
+\begin{note}[Is critical damping really the fastest?]
+Critical damping is the fastest return \emph{without overshoot}. If a small overshoot is
+acceptable, a slightly underdamped system settles sooner: Figure~\ref{fig:settling} shows that
+the 2\,\% settling time is smallest at $\zeta \approx 0.78$, where the single overshoot just fits
+inside the 2\,\% band, with $\wn t_s \approx 3.60$ against $5.83$ for $\zeta = 1$ (Example~W14).
+This is why attitude controllers and gimbals are commonly tuned to $\zeta \approx 0.6$--$0.8$
+rather than exactly 1 \cite{ogata2010,franklin2015}.
+\end{note}
+
+\section{Poles in the \texorpdfstring{$s$}{s}-Plane}\label{sec:splane}
+
+Control engineers write the roots of the characteristic equation as $s$ instead of $r$ and call
+them \textbf{poles}. (They are the poles of the transfer function $1/(ms^2 + cs + k)$; the
+Laplace transform is beyond this practical, but the language is worth learning now.)
+Plotting the poles in the complex plane gives the whole response at a glance.
+
+\begin{theorem}{Pole geometry of the second-order system}{poles}
+For $0 < \zeta < 1$ the poles are $s = -\zeta\wn \pm \iu\wdd$ and
+\begin{itemize}
+  \item their distance from the origin is $|s| = \sqrt{\zeta^2\wn^2 + \wn^2(1-\zeta^2)} = \wn$;
+  \item the angle $\beta$ they make with the negative real axis satisfies $\cos\beta = \zeta$;
+  \item $-\Re s = \zeta\wn$ is the \textbf{decay rate} of the envelope and $\Im s = \wdd$ the
+        \textbf{oscillation frequency}.
+\end{itemize}
+As $\zeta$ increases from 0 to 1 the poles travel along a semicircle of radius $\wn$ from
+$\pm\iu\wn$ to $-\wn$, meet there at $\zeta = 1$, and then split along the negative real axis,
+one towards $-\infty$ and one towards the origin (Figure~\ref{fig:splane}).
+\end{theorem}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\textwidth]{plot_splane.pdf}
+\caption{Paths of the two poles as $\zeta$ increases from 0 to 3 with $\wn$ fixed. Dashed rays are
+lines of constant $\zeta$ ($\cos\beta = \zeta$). For $\zeta > 1$ one pole moves towards the
+origin, which is why heavy damping makes the response \emph{slower}.}
+\label{fig:splane}
+\end{figure}
+
+\begin{keypoint}[Stability in one sentence]
+A linear system is \textbf{asymptotically stable} if and only if every pole has a negative real
+part (lies in the open left half-plane). For $m\ddot x + c\dot x + kx = 0$ with $m, k > 0$ this
+happens exactly when $c > 0$.
+\end{keypoint}
+
+\begin{droneapp}{Negative damping: how a drone can shake itself apart}{negdamp}
+If $c < 0$ the ``damper'' \emph{feeds} energy in ($\dot E = -c\dot x^2 > 0$), the poles move to
+the right half-plane, and the oscillation \textbf{grows}. In a flight controller, effective
+negative damping appears when the derivative gain has the wrong sign or, more commonly,
+when filter and motor delays make the D-term act too late, so that its torque arrives in
+phase with the velocity instead of against it. The symptom is a rapidly growing
+oscillation in the attitude log and hot motors; the remedy is to reduce gains, reduce
+filter delay, or both \cite{quan2017,beard2012}.
+\end{droneapp}
+
+\section{The Phase Plane: Spirals and Nodes}\label{sec:phaseplane}
+
+Write the second-order equation as a first-order system for the state
+$\mathbf y = (x, v)$, $v = \dot x$:
+\[
+  \frac{\dd}{\dd t}\begin{pmatrix}x\\ v\end{pmatrix}
+  = \underbrace{\begin{pmatrix}0 & 1\\ -\wn^2 & -2\zeta\wn\end{pmatrix}}_{\mathbf A}
+    \begin{pmatrix}x\\ v\end{pmatrix} .
+\]
+The eigenvalues of $\mathbf A$ satisfy $\lambda^2 + 2\zeta\wn\lambda + \wn^2 = 0$: they are
+exactly the characteristic roots. In terms of the trace $\operatorname{tr}\mathbf A = -2\zeta\wn$
+and determinant $\det\mathbf A = \wn^2$ the classification of Strogatz \cite{strogatz2015}
+gives:
+\begin{itemize}
+  \item $0 < \zeta < 1$: complex eigenvalues with negative real part: \textbf{stable spiral (focus)}.
+        Trajectories wind inwards; each turn is one damped period.
+  \item $\zeta = 1$: repeated eigenvalue $-\wn$ with only one eigenvector $(1, -\wn)$:
+        \textbf{degenerate (improper) node}.
+  \item $\zeta > 1$: two negative real eigenvalues $r_1, r_2$ with eigenvectors $(1, r_1)$ and
+        $(1, r_2)$: \textbf{stable node}. Trajectories first fall onto the slow line $v = r_1x$
+        and then slide along it into the origin.
+\end{itemize}
+In the undamped case of Practical~3 the trajectories were closed ellipses (a \emph{centre}).
+Damping turns ellipses into spirals, and enough damping turns spirals into nodes.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_phase_portraits.pdf}
+\caption{Phase portraits ($\wn = 1$) with six trajectories each and the background flow field.
+Left: stable spiral ($\zeta = 0.2$). Centre: degenerate node ($\zeta = 1$) with its single
+eigen-line $v = -x$. Right: stable node ($\zeta = 2$) with the slow ($v = -0.268x$) and fast
+($v = -3.732x$) eigen-lines.}
+\label{fig:phaseportraits}
+\end{figure}
+
+\begin{note}[Reading the phase plane]
+Each point of a trajectory is a state (angle, rate). A trajectory that crosses the $v$-axis
+($x = 0$) is a crossing of equilibrium: count the crossings and you have counted the
+overshoots. A spiral crosses infinitely often; a node at most once.
+\end{note}
+
+%% =====================================================================
+\chapter{Classification Flowchart, Algorithm and Numerical Solution}\label{ch:numerics}
+
+\begin{objectives}[In this chapter]
+A decision flowchart that classifies a system from $(m, c, k)$ and selects the right
+solution; a step-by-step algorithm; conversion to a first-order system and RK4; and
+verification of the numerical solution against the exact formulas.
+\end{objectives}
+
+\section{Decision Flowchart}\label{sec:flowchart}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=5mm,
+  base/.style={draw,thick,font=\sffamily\small,align=center,minimum height=8mm},
+  term/.style={base,rounded rectangle,fill=dmNavy,text=white,minimum width=28mm},
+  io/.style={base,trapezium,trapezium left angle=72,trapezium right angle=108,fill=dmSky,draw=dmNavy,minimum width=40mm},
+  proc/.style={base,rectangle,rounded corners=2pt,fill=white,draw=dmTeal,minimum width=52mm},
+  dec/.style={base,diamond,aspect=2.3,fill=orange!10,draw=dmOrange,inner sep=1pt},
+  under/.style={base,rectangle,rounded corners=2pt,fill=red!5,draw=dmRed,text width=44mm},
+  crit/.style={base,rectangle,rounded corners=2pt,fill=green!6,draw=dmGreen,text width=44mm},
+  over/.style={base,rectangle,rounded corners=2pt,fill=dmPurple!6,draw=dmPurple,text width=44mm},
+  arr/.style={-{Latex[length=2.5mm]},thick,dmNavy}]
+  \node[term] (start) {Start};
+  \node[io,below=of start] (in) {Input $m$, $c$, $k$, $x_0$, $v_0$};
+  \node[proc,below=of in] (par) {$\wn = \sqrt{k/m}$,\ \ $\zeta = c/(2\sqrt{km})$\\ $\Delta = c^2 - 4mk$};
+  \node[dec,below=7mm of par] (d1) {$\Delta < 0$\,?\\($\zeta < 1$)};
+  \node[dec,below=12mm of d1] (d2) {$\Delta = 0$\,?\\($\zeta = 1$)};
+  \node[under,left=12mm of d2,yshift=10mm] (u) {\textbf{UNDERDAMPED}\\
+     $\wdd = \wn\sqrt{1-\zeta^2}$\\[1pt]
+     $x = \e^{-\zeta\wn t}\big[x_0\cos\wdd t$\\ $+\,\frac{v_0+\zeta\wn x_0}{\wdd}\sin\wdd t\big]$\\[1pt]
+     $\delta,\ t_p,\ M_p,\ Q$};
+  \node[crit,below=12mm of d2] (cr) {\textbf{CRITICALLY DAMPED}\\
+     $r = -\wn$ (double)\\[1pt] $x = [x_0 + (v_0+\wn x_0)t]\,\e^{-\wn t}$};
+  \node[over,right=14mm of d2] (ov) {\textbf{OVERDAMPED}\\
+     $r_{1,2} = -\zeta\wn \pm \wn\sqrt{\zeta^2-1}$\\[1pt]
+     $x = C_1\e^{r_1t} + C_2\e^{r_2t}$\\
+     $C_1 = \frac{v_0 - r_2x_0}{r_1 - r_2}$,\ $C_2 = \frac{r_1x_0 - v_0}{r_1 - r_2}$};
+  \node[proc,below=8mm of cr] (eval) {Evaluate $x(t)$, $\dot x(t)$ on a time grid;\\
+     energy $E$, settling time $t_s$};
+  \node[proc,below=of eval] (chk) {Verify: RK4 / \texttt{solve\_ivp} vs exact};
+  \node[io,below=of chk] (out) {Plot $x$, $\dot x$, envelope, phase portrait};
+  \node[term,below=of out] (stop) {Stop};
+  \draw[arr] (start) -- (in);
+  \draw[arr] (in) -- (par);
+  \draw[arr] (par) -- (d1);
+  \draw[arr] (d1) -| node[above,pos=0.25,font=\sffamily\small]{Yes} (u);
+  \draw[arr] (d1) -- node[right,font=\sffamily\small]{No} (d2);
+  \draw[arr] (d2) -- node[right,font=\sffamily\small]{Yes} (cr);
+  \draw[arr] (d2) -- node[above,font=\sffamily\small]{No} node[below,font=\sffamily\small]{($\Delta>0$)} (ov);
+  \draw[arr] (u.south) |- (eval.west);
+  \draw[arr] (ov.south) |- (eval.east);
+  \draw[arr] (cr) -- (eval);
+  \draw[arr] (eval) -- (chk);
+  \draw[arr] (chk) -- (out);
+  \draw[arr] (out) -- (stop);
+\end{tikzpicture}
+\caption{Ti\textit{k}Z decision flowchart that classifies a damped system from $(m, c, k)$
+using the discriminant (or $\zeta$), computes the matching closed-form solution, and
+verifies and plots it.}
+\label{fig:flowchart}
+\end{figure}
+
+\begin{warning}[Testing $\Delta = 0$ on a computer]
+With floating-point numbers $c^2 - 4mk$ is almost never \emph{exactly} zero. In code, treat
+the system as critically damped when $|\zeta - 1| < \varepsilon$ for a small tolerance
+(we use $10^{-9}$), otherwise the underdamped branch divides by a $\wdd$ that is nearly zero.
+\end{warning}
+
+\section{Algorithm}\label{sec:algorithm}
+
+\begin{labsheet}{Algorithm: free response of a damped oscillator}
+\textbf{Input:} $m$ (or $J$), $c$, $k$; initial conditions $x_0$, $v_0$; end time $t_{\text{end}}$; step $h$.\\
+\textbf{Output:} regime, $x(t)$, $v(t)$, performance measures, plots, numerical error.
+\begin{enumerate}[label=\textbf{Step \arabic*.},leftmargin=4.2em]
+  \item Compute $\wn = \sqrt{k/m}$, $c_c = 2\sqrt{km}$, $\zeta = c/c_c$, $\Delta = c^2 - 4mk$.
+  \item \textbf{Classify}: if $|\zeta - 1| < \varepsilon$ critically damped; else if $\zeta < 1$
+        underdamped; else overdamped.
+  \item \textbf{Closed form}: evaluate~\eqref{eq:underivp}, \eqref{eq:critivp} or
+        \eqref{eq:overgen}--\eqref{eq:overivp} and its derivative on the grid
+        $t_n = nh$.
+  \item \textbf{Measures}: underdamped: $\wdd$, $T_d$, $\delta$, $Q$, $t_p$, $M_p$, envelope
+        $A\e^{-\zeta\wn t}$; all regimes: numerical 2\,\% settling time (last time $|x| > 0.02|x_0|$).
+  \item \textbf{Numerical solution}: write $\mathbf y' = \mathbf f(\mathbf y) = (v,\ -2\zeta\wn v - \wn^2x)$;
+        march RK4 from $\mathbf y_0 = (x_0, v_0)$; cross-check with \texttt{solve\_ivp}.
+  \item \textbf{Energy}: $E_n = \tfrac12 mv_n^2 + \tfrac12 kx_n^2$; check $E$ is non-increasing.
+  \item \textbf{Verification}: $\max_n|x_n - x(t_n)|$ must be tiny (order $h^4$).
+  \item \textbf{Plots}: $x$ vs $t$ with envelope and 2\,\% band; $v$ vs $t$; phase portrait $v$ vs $x$.
+  \item Interpret and compare regimes. Stop.
+\end{enumerate}
+\end{labsheet}
+
+\section{RK4 for the Damped System}\label{sec:rk4}
+
+Practical~2 introduced the classical fourth-order Runge--Kutta method for $\mathbf y' = \mathbf f(t, \mathbf y)$:
+\begin{align*}
+  \mathbf k_1 &= \mathbf f(t_n, \mathbf y_n), &
+  \mathbf k_2 &= \mathbf f\!\left(t_n + \tfrac h2, \mathbf y_n + \tfrac h2\mathbf k_1\right),\\
+  \mathbf k_3 &= \mathbf f\!\left(t_n + \tfrac h2, \mathbf y_n + \tfrac h2\mathbf k_2\right), &
+  \mathbf k_4 &= \mathbf f(t_n + h, \mathbf y_n + h\mathbf k_3),
+\end{align*}
+\[
+  \mathbf y_{n+1} = \mathbf y_n + \frac h6\left(\mathbf k_1 + 2\mathbf k_2 + 2\mathbf k_3 + \mathbf k_4\right).
+\]
+For the damped oscillator the right-hand side is
+$\mathbf f(t, (x, v)) = \big(v,\ -2\zeta\wn v - \wn^2 x\big)$. The listing below is the heart of
+the notebook.
+
+\begin{lstlisting}
+import numpy as np
+
+def damped_rhs(t, y, wn, zeta):
+    x, v = y
+    return np.array([v, -2*zeta*wn*v - wn**2*x])   # x' = v,  v' = -2 zeta wn v - wn^2 x
+
+def rk4(f, y0, t_end, h, *args):
+    n = int(round(t_end / h))
+    t = np.linspace(0, n*h, n + 1)
+    y = np.zeros((n + 1, len(y0))); y[0] = y0
+    for i in range(n):
+        k1 = f(t[i],       y[i],            *args)
+        k2 = f(t[i] + h/2, y[i] + h/2*k1,   *args)
+        k3 = f(t[i] + h/2, y[i] + h/2*k2,   *args)
+        k4 = f(t[i] + h,   y[i] + h*k3,     *args)
+        y[i+1] = y[i] + h/6*(k1 + 2*k2 + 2*k3 + k4)
+    return t, y
+
+t, y = rk4(damped_rhs, [np.radians(15), 0.0], 4.0, 0.01, 6.0, 0.2)
+print(np.degrees(y[-1, 0]))       # pitch angle after 4 s (deg)
+\end{lstlisting}
+
+\section{Verification}\label{sec:verify}
+
+Figure~\ref{fig:rk4check} compares RK4 with the closed-form solutions for the three pitch
+cases. With $h = \SI{0.01}{\second}$ ($h\wn = 0.06$) the maximum error is
+$3.0\times10^{-6}$, $2.0\times10^{-6}$ and $1.1\times10^{-5}$ degrees for $\zeta = 0.2$, 1 and 2.
+The overdamped case has the largest error because its fast root $r_2 = \SI{-22.4}{\per\second}$
+gives $h|r_2| = 0.22$: the step must be small compared with the \emph{fastest} time scale, not
+just with $1/\wn$. All three errors are far smaller than any sensor could measure, and halving $h$ divides the
+error by about $2^4 = 16$, confirming fourth-order accuracy. (For
+$\ddot x + 0.4\dot x + 4x = 0$, $x_0 = 1$, the ratio of maximum errors for $h = 0.02$ and $0.01$
+on $[0, 5]$ is 16.04; Problem~A7.)
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_rk4_check.pdf}
+\caption{Left: absolute RK4 error for the three pitch responses with $h = \SI{0.01}{\second}$
+(the dips are where the error changes sign). Right: maximum error against step size on
+log--log axes; all three regimes follow the slope-4 line.}
+\label{fig:rk4check}
+\end{figure}
+
+\begin{note}[Why verify against the formula?]
+When an exact solution exists, a numerical method is not needed to \emph{solve} the problem;
+it is needed for the problems \emph{next to it} that have no formula: a nonlinear damper,
+saturation of the motors, a gust that lasts a finite time. Verifying the code on the case
+we can solve exactly is how we earn the right to trust it on the cases we cannot.
+\end{note}
+%% =====================================================================
+\chapter{Drone Applications}\label{ch:apps}
+
+\begin{objectives}[In this chapter]
+Four engineering studies built on the theory: UAV pitch and roll attitude recovery after
+a wind gust; sizing the damper of a landing-gear shock absorber; tuning the derivative gain
+of a camera gimbal; and identifying the damping ratio of an airframe from a decaying
+oscillation record.
+\end{objectives}
+
+\noindent All four studies use the same equation,
+$J\ddot\theta + c\dot\theta + k\theta = 0$ or $m\ddot x + c\dot x + kx = 0$; only the meaning of
+the coefficients changes. The parameter values are \textbf{illustrative examples}
+representative of a small quadcopter, not measured data.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{@{}l l l l X@{}}
+\toprule
+\textbf{System} & \textbf{``mass''} & \textbf{``spring''} & \textbf{``damper''} & \textbf{design question}\\
+\midrule
+Pitch/roll axis & $J$ (\si{\kilo\gram\metre\squared}) & $K_p$ & $K_d + c_a$ & how should the drone recover from a gust?\\
+Landing gear & $m$ per leg & strut spring $k$ & oil orifice $c$ & how much damping for a hard touchdown?\\
+Camera gimbal & $J_g$ & motor $K_p$ & motor $K_d$ & which $K_d$ gives a steady picture fastest?\\
+Airframe test & --- & --- & --- & what is $\zeta$ of the real aircraft?\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+%% ---------------------------------------------------------------------
+\section{Application 1: UAV Attitude Recovery after a Wind Gust}\label{sec:gust}
+
+\subsection{The scenario}
+A \SI{1.5}{\kilo\gram} quadcopter hovers for an inspection photo. A gust pitches it nose-up by
+\ang{15} and dies away almost instantly, leaving the aircraft at $\theta_0 = \ang{15}$ with
+negligible rate. From then on the attitude loop acts alone:
+\[
+  J\ddot\theta + c\dot\theta + k\theta = 0,\qquad \theta(0) = \ang{15},\quad \dot\theta(0) = 0,
+\]
+with $J = \SI{0.030}{\kilo\gram\metre\squared}$ and $k = \SI{1.08}{\newton\metre\per\radian}$
+($\wn = \SI{6}{\radian\per\second}$). The designer can choose the effective damping $c$ (mostly the
+D-gain). Three candidate tunings are compared.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{plot_uav_pitch.pdf}
+\caption{UAV pitch angle (top) and pitch rate (bottom) after a \ang{15} gust for the three
+tunings. Dotted vertical lines mark the 2\,\% settling times; the shaded strip is the
+$\pm\ang{0.3}$ band.}
+\label{fig:uavpitch}
+\end{figure}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{@{}l c c c c X@{}}
+\toprule
+Tuning & $c$ (\si{\newton\metre\second\per\radian}) & $\zeta$ & $t_s$ (2\,\%) & peak rate & overshoot\\
+\midrule
+Soft D-gain & 0.072 & 0.2 & \SI{3.27}{\second} & \SI{68.1}{\degree\per\second} & to \ang{-7.90} at \SI{0.534}{\second}, then \ang{+4.16}\\
+Critical    & 0.36  & 1   & \SI{0.97}{\second} & \SI{33.1}{\degree\per\second} & none\\
+Stiff D-gain& 0.72  & 2   & \SI{2.48}{\second} & \SI{19.7}{\degree\per\second} & none\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Reading the results}
+\begin{itemize}
+  \item \textbf{Underdamped} ($\zeta = 0.2$). The drone swings through level to \ang{7.9}
+        nose-down, back to \ang{4.2} nose-up, and so on, settling only after \SI{3.3}{\second}.
+        For a photographer this is a blurred, wobbling frame; for the airframe it means the
+        highest angular rates (\SI{68}{\degree\per\second}) and the most motor activity.
+  \item \textbf{Critically damped} ($\zeta = 1$). Level in under a second, without crossing
+        level, with half the peak rate. This is the ``crisp'' recovery.
+  \item \textbf{Overdamped} ($\zeta = 2$). The gentlest rates but two and a half times slower than
+        critical. The drone appears to ``lean'' into the wind for a long time; in gusty air
+        the next gust arrives before it has recovered from the last.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{plot_uav_torques.pdf}
+\caption{Restoring torque $-k\theta$, damping torque $-c\dot\theta$ and their sum $J\ddot\theta$
+during the underdamped recovery. The damping torque always opposes the rate; it is largest
+when the drone sweeps through level at maximum rate.}
+\label{fig:uavtorques}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\textwidth]{plot_uav_phase.pdf}
+\caption{Phase portrait of the pitch recovery: an inward spiral for $\zeta = 0.2$ (each loop is
+one wobble), and node-like approaches without crossing the $\dot\theta$-axis for $\zeta = 1$
+and $\zeta = 2$.}
+\label{fig:uavphase}
+\end{figure}
+
+\subsection{Roll is not the same as pitch}
+A quadcopter is usually longer than it is wide (battery and camera on the long axis), so
+the roll inertia is smaller. Take $I_{xx} = \SI{0.020}{\kilo\gram\metre\squared}$ with the same gains
+$k = 1.08$ and $c = 0.36$. Then $\wn = \sqrt{1.08/0.020} = \SI{7.35}{\radian\per\second}$ and
+$\zeta = 0.36/(2\sqrt{1.08\times0.020}) = 1.22$: the gains that were critical in pitch are
+\emph{overdamped} in roll ($t_s = \SI{1.11}{\second}$). Critical damping in roll needs
+$c = 2\sqrt{1.08\times0.020} = \SI{0.294}{\newton\metre\second\per\radian}$. This is why flight
+controllers have separate pitch and roll gains \cite{quan2017}.
+
+\begin{droneapp}{Choosing the attitude damping}{choosegust}
+\begin{itemize}
+  \item Aim for $\zeta \approx 0.6$--$0.8$ for agile flight (fastest settling with a small, quick
+        overshoot) and $\zeta \approx 0.8$--$1$ for camera work (no visible wobble).
+  \item Avoid $\zeta < 0.3$: the overshoot exceeds 37\,\% and the aircraft rings.
+  \item Avoid $\zeta \gg 1$: the response becomes slow and the drone drifts with every gust.
+  \item The D-term amplifies gyro noise, so in practice $\zeta$ is limited by noise and motor
+        heating as well as by the ideal model.
+\end{itemize}
+\end{droneapp}
+
+%% ---------------------------------------------------------------------
+\section{Application 2: Landing-Gear Shock Absorber}\label{sec:gear}
+
+\subsection{The model}
+When a drone lands, each leg's spring--damper strut must bring the descending airframe to
+rest without bouncing it back into the air and without transmitting a damaging force.
+Treat one leg as a spring--mass--damper carrying a quarter of the aircraft mass. For an
+illustrative \SI{2.4}{\kilo\gram} drone: $m = \SI{0.6}{\kilo\gram}$,
+$k = \SI{6000}{\newton\per\metre}$, so $\wn = \SI{100}{\radian\per\second}$ and
+$c_c = \SI{120}{\newton\second\per\metre}$. At touchdown the strut is at its static position,
+$x(0) = 0$, and the airframe is moving down at $v_0 = \SI{1.5}{\metre\per\second}$ (a firm landing).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{ill_landing_gear.png}
+\caption{\textbf{Illustration (b)}: explanatory diagram of a drone landing-gear shock absorber
+dissipating impact energy. Left: the drone touches down at \SI{1.5}{\metre\per\second} carrying
+\SI{0.675}{\joule} of kinetic energy per leg. Centre: cut-away strut; the coil spring $k$
+stores energy and pushes back, while the piston forces oil through small orifices, producing
+the damper force $-c\dot x$ and turning energy into heat at the rate $c\dot x^2$. Right: the
+energy budget (kinetic, spring, dissipated) and the leg compression for $\zeta = 0.3$, computed
+from the model, compared with an undamped leg. \emph{Drawn programmatically with
+Python/Matplotlib from the model equations.}}
+\label{fig:ill-gear}
+\end{figure}
+
+\subsection{What matters to the designer}
+Two quantities limit the design:
+\begin{itemize}
+  \item the \textbf{peak compression} (the stroke must be long enough, or the leg bottoms out);
+  \item the \textbf{peak force transmitted to the airframe}, $F = kx + c\dot x$ (it loads the
+        frame, the battery mounts and the camera).
+\end{itemize}
+With no damper the leg compresses by $|v_0|/\wn = \SI{15}{\milli\metre}$ with a peak force
+$k|v_0|/\wn = \SI{90}{\newton}$ and then bounces for ever. Adding damping reduces the
+compression, but notice something surprising in Figure~\ref{fig:gear}: at the instant of
+touchdown the damper alone pushes with $c|v_0|$, so \emph{a very stiff damper produces a large
+force spike}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_landing_gear.pdf}
+\caption{Landing-gear leg after a \SI{1.5}{\metre\per\second} touchdown. Left: compression for
+four damping ratios. Centre: force transmitted to the airframe. Right: peak force (solid) and
+peak compression (dashed) against $\zeta$; the peak force is smallest near $\zeta \approx 0.265$.}
+\label{fig:gear}
+\end{figure}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}cccc@{}}
+\toprule
+$\zeta$ & $c$ (\si{\newton\second\per\metre}) & peak compression (mm) & peak force (N)\\
+\midrule
+0 (no damper) & 0 & 15.00 & 90.0\\
+0.2 & 24 & 11.34 & 73.9\\
+0.265 (optimum) & 31.8 & 10.49 & 72.9\\
+0.3 & 36 & 10.07 & 73.2\\
+0.5 & 60 & 8.19 & 90.0\\
+1 & 120 & 5.52 & 180.0\\
+2 & 240 & 3.28 & 360.0\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{droneapp}{Landing gear is \emph{not} tuned for critical damping}{gearlesson}
+Critical damping gives the shortest stroke (\SI{5.5}{\milli\metre}) but \emph{doubles} the peak
+force (\SI{180}{\newton}, all of it from the damper at the moment of contact). The minimum force
+occurs at $\zeta \approx 0.27$ for this model, at the cost of one small rebound. Real
+aircraft oleo struts handle this with orifices whose area changes with stroke (metering pins)
+and with nonlinear springs, so that the damping is light at first contact and heavier later
+\cite{currey1988}. For a small drone with fixed elastomer or spring legs, a damping ratio of
+about 0.2--0.4 is a sensible starting point; the right answer depends on whether the stroke
+or the force is the binding limit.
+\end{droneapp}
+
+%% ---------------------------------------------------------------------
+\section{Application 3: Camera Gimbal Damping Tuning}\label{sec:gimbal}
+
+A brushless gimbal holds the camera level with its own small feedback loop. For the tilt
+axis, with camera-plus-bracket inertia $J_g$, the motor torque under PD control gives
+\[
+  J_g\ddot\theta + K_d\dot\theta + K_p\theta = 0 .
+\]
+Illustrative values: $J_g = \SI{0.002}{\kilo\gram\metre\squared}$, $K_p = \SI{0.5}{\newton\metre\per\radian}$,
+so $\wn = \sqrt{0.5/0.002} = \SI{15.81}{\radian\per\second}$. The designer chooses $K_d$:
+\[
+  K_d = 2\zeta\sqrt{K_pJ_g} = 2\zeta\times\SI{0.03162}{\newton\metre\second\per\radian} .
+\]
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_gimbal.pdf}
+\caption{Gimbal tilt error after a jolt, for five derivative gains (left), and the 2\,\% settling
+time as a function of $K_d$ (right). Too little $K_d$ rings, too much $K_d$ creeps; the fastest
+settling is near $K_d \approx \SI{49}{\milli\newton\metre\second\per\radian}$ ($\zeta \approx 0.78$).}
+\label{fig:gimbal}
+\end{figure}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}ccccl@{}}
+\toprule
+$\zeta$ & $K_d$ (\si{\milli\newton\metre\second\per\radian}) & overshoot & $t_s$ (2\,\%) & picture\\
+\midrule
+0.1 & 6.3 & 72.9\,\% & \SI{2.43}{\second} & visible ringing\\
+0.4 & 25.3 & 25.4\,\% & \SI{0.532}{\second} & one clear bounce\\
+0.707 & 44.7 & 4.3\,\% & \SI{0.377}{\second} & barely visible overshoot\\
+1 & 63.2 & 0 & \SI{0.369}{\second} & no overshoot\\
+2 & 126.5 & 0 & \SI{0.941}{\second} & lags, drifts in\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{droneapp}{Gimbal tuning procedure}{gimbaltune}
+\begin{enumerate}
+  \item Set $K_p$ from the stiffness you need (how hard the camera resists a disturbance torque).
+  \item Compute the critical gain $K_{d,c} = 2\sqrt{K_pJ_g}$.
+  \item Start at $K_d \approx 0.7K_{d,c}$ and increase towards $K_{d,c}$ until no overshoot is visible.
+  \item If motor noise or vibration appears, the D-gain is amplifying sensor noise; back off.
+\end{enumerate}
+\end{droneapp}
+
+%% ---------------------------------------------------------------------
+\section{Application 4: Measuring Damping from a Decaying Record}\label{sec:logdecid}
+
+Everything above assumed we know $c$. On a real aircraft we usually do not: the attitude
+damping depends on the controller, the propellers and the frame together. The
+logarithmic decrement (Section~\ref{sec:logdec}) lets us \emph{measure} $\zeta$.
+
+\paragraph{Procedure.} With the drone on a test rig free to roll (or in hover, by injecting a
+short pulse), record the roll angle as it decays; pick the successive positive peaks
+$x_1, x_2, \dots$; fit a straight line to $\ln x_n$ against $n$. The slope is $-\delta$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_logdec_data.pdf}
+\caption{\textbf{Synthetic data}: a roll record generated from the model with
+$f_n = \SI{1.2}{\hertz}$, $\zeta = 0.06$ and added Gaussian noise (standard deviation \ang{0.12}),
+used to practise the method. It is \emph{not} a measured flight record. Left: record and
+detected peaks. Right: $\ln x_n$ against $n$ with the least-squares line.}
+\label{fig:logdec}
+\end{figure}
+
+\noindent For the synthetic record the detected peaks are approximately
+\ang{10.17}, \ang{7.05}, \ang{4.84}, \ang{3.34}, \ang{2.41}, \ang{1.71}, \ang{1.14},
+with mean spacing $T_d = \SI{0.83}{\second}$. The fit gives $\delta = 0.3603$, so
+\[
+  \zeta = \frac{0.3603}{\sqrt{4\pi^2 + 0.3603^2}} = 0.0572,\qquad
+  \wdd = \frac{2\pi}{0.83} = \SI{7.570}{\radian\per\second},\qquad
+  \wn = \frac{\wdd}{\sqrt{1-\zeta^2}} = \SI{7.583}{\radian\per\second}.
+\]
+The true values used to generate the data were $\zeta = 0.06$ and
+$\wn = 2\pi\times1.2 = \SI{7.540}{\radian\per\second}$: the method recovers both to within
+5\,\% and 0.6\,\% despite the noise. Using all seven peaks in a line fit, rather than just two,
+is what makes it robust.
+
+\begin{warning}[Pitfalls of the decrement method]
+\begin{itemize}
+  \item It assumes linear viscous damping. If $\ln x_n$ against $n$ is curved, the damping is
+        amplitude-dependent (e.g.\ dry friction gives a straight line in $x_n$, not in $\ln x_n$).
+  \item Noise affects small peaks most; do not use peaks that are comparable with the noise.
+  \item Two peaks one period apart give $\delta$; peaks $N$ periods apart must be divided by $N$.
+\end{itemize}
+\end{warning}
+%% =====================================================================
+\chapter{Worked Examples}\label{ch:worked}
+
+\begin{objectives}[How to use this chapter]
+Fourteen examples, graded from beginner to advanced. Cover the solution, try the example
+yourself, then compare step by step. Every number below was recomputed by
+\texttt{scripts/verify\_answers.py}, and every closed-form solution was checked with SymPy
+by substitution into the equation and initial conditions.
+\end{objectives}
+
+\section{Beginner Level}
+
+\begin{example}{W1 \quad Classify three systems}{w1}
+Classify (a) $m = 1$, $c = 2$, $k = 10$; (b) $m = 2$, $c = 8$, $k = 8$; (c) $m = 0.5$, $c = 6$, $k = 4$.
+\begin{solutionbox}
+\step{(a)} $\Delta = 4 - 40 = -36 < 0$; $\wn = \sqrt{10} = 3.1623$, $\zeta = 2/(2\sqrt{10}) = 0.3162$.
+Underdamped, with $\wdd = \wn\sqrt{1 - 0.1} = 3$ (roots $-1 \pm 3\iu$).
+\step{(b)} $\Delta = 64 - 64 = 0$; $\wn = \sqrt{8/2} = 2$, $\zeta = 8/(2\sqrt{16}) = 1$. Critically damped,
+double root $-2$.
+\step{(c)} $\Delta = 36 - 8 = 28 > 0$; $\wn = \sqrt 8 = 2.8284$, $\zeta = 6/(2\sqrt2) = 2.1213$.
+Overdamped, roots $(-6 \pm \sqrt{28})/1 = -0.7085$ and $-11.2915$.
+\answer{(a) underdamped, (b) critically damped, (c) overdamped.}
+\end{solutionbox}
+\end{example}
+
+\begin{example}{W2 \quad Underdamped initial value problem}{w2}
+Solve $\ddot x + 2\dot x + 5x = 0$, $x(0) = 1$, $\dot x(0) = 0$.
+\begin{solutionbox}
+\step{Roots.} $r^2 + 2r + 5 = 0 \Rightarrow r = -1 \pm 2\iu$. So $\zeta\wn = 1$, $\wdd = 2$
+($\wn = \sqrt5$, $\zeta = 1/\sqrt5 = 0.447$).
+\step{General solution.} $x = \e^{-t}(C_1\cos2t + C_2\sin2t)$.
+\step{Constants.} $C_1 = x_0 = 1$; $C_2 = (v_0 + \zeta\wn x_0)/\wdd = (0 + 1)/2 = \tfrac12$.
+\step{Amplitude--phase form.} $A = \sqrt{1 + 1/4} = 1.1180$,
+$\phi = \operatorname{atan2}(-0.5, 1) = -0.4636$ rad, so $x = 1.1180\,\e^{-t}\cos(2t - 0.4636)$.
+\step{Check.} SymPy confirms the solution; $x(\pi/2) = -\e^{-\pi/2} = -0.2079$, and the first zero
+crossing is where $\tan2t = -2$, at $t = (\pi - \arctan2)/2 = \SI{1.0172}{\second}$.
+\answer{$x(t) = \e^{-t}\left(\cos2t + \tfrac12\sin2t\right)$.}
+\end{solutionbox}
+\end{example}
+
+\begin{example}{W3 \quad Critically damped, with and without a push}{w3}
+Solve $\ddot x + 6\dot x + 9x = 0$ with (a) $x(0) = 2$, $\dot x(0) = 0$; (b) $x(0) = 2$, $\dot x(0) = -10$.
+\begin{solutionbox}
+\step{Roots.} $r^2 + 6r + 9 = (r + 3)^2 = 0$: double root $r = -3$ ($\wn = 3$, $\zeta = 1$).
+\step{(a)} By~\eqref{eq:critivp}: $x = [2 + (0 + 3\cdot2)t]\e^{-3t} = (2 + 6t)\e^{-3t}$. Positive for all
+$t \ge 0$: no crossing.
+\step{(b)} $x = [2 + (-10 + 6)t]\e^{-3t} = (2 - 4t)\e^{-3t}$. It crosses zero at $t = \SI{0.5}{\second}$.
+Its derivative $\dot x = (12t - 10)\e^{-3t}$ vanishes at $t = 5/6$, where
+$x = (2 - 10/3)\e^{-2.5} = -0.1094$: a single small undershoot.
+\answer{(a) $(2 + 6t)\e^{-3t}$; (b) $(2 - 4t)\e^{-3t}$, one crossing at \SI{0.5}{\second},
+minimum $-0.1094$ at $t = 0.8333$.}
+\end{solutionbox}
+\end{example}
+
+\begin{example}{W4 \quad Overdamped initial value problem}{w4}
+Solve $\ddot x + 5\dot x + 4x = 0$, $x(0) = 1$, $\dot x(0) = 0$.
+\begin{solutionbox}
+\step{Roots.} $r^2 + 5r + 4 = (r + 1)(r + 4) = 0$: $r_1 = -1$, $r_2 = -4$ ($\wn = 2$, $\zeta = 1.25$).
+\step{Constants.} By~\eqref{eq:overivp}: $C_1 = (0 - (-4)(1))/(-1 + 4) = 4/3$,
+$C_2 = ((-1)(1) - 0)/3 = -1/3$.
+\step{Solution.} $x = \tfrac43\e^{-t} - \tfrac13\e^{-4t}$. Check: $x(0) = 1$,
+$\dot x(0) = -\tfrac43 + \tfrac43 = 0$. \checkmark
+\step{A value.} $x(1) = \tfrac43\e^{-1} - \tfrac13\e^{-4} = 0.4844$. The slow term dominates after
+about \SI{1}{\second}.
+\answer{$x(t) = \tfrac43\e^{-t} - \tfrac13\e^{-4t}$.}
+\end{solutionbox}
+\end{example}
+
+\section{Intermediate Level}
+
+\begin{example}{W5 \quad Damping ratio from two measured peaks}{w5}
+A drone on a pitch test rig is released and two successive positive peaks of \ang{12.0} and
+\ang{7.5} are recorded \SI{0.80}{\second} apart. Find $\delta$, $\zeta$, $\wn$, $Q$, and (taking
+$J = \SI{0.030}{\kilo\gram\metre\squared}$) the effective $k$ and $c$.
+\begin{solutionbox}
+\step{Decrement.} $\delta = \ln(12.0/7.5) = \ln 1.6 = 0.4700$.
+\step{Damping ratio.} $\zeta = 0.4700/\sqrt{4\pi^2 + 0.4700^2} = 0.07460$ (the light-damping estimate
+$\delta/2\pi = 0.0748$ is very close).
+\step{Frequencies.} $\wdd = 2\pi/0.80 = \SI{7.854}{\radian\per\second}$;
+$\wn = \wdd/\sqrt{1 - \zeta^2} = \SI{7.876}{\radian\per\second}$.
+\step{Quality factor.} $Q = 1/(2\zeta) = 6.70$.
+\step{Coefficients.} $k = J\wn^2 = 0.030 \times 7.876^2 = \SI{1.861}{\newton\metre\per\radian}$;
+$c = 2\zeta J\wn = \SI{0.03525}{\newton\metre\second\per\radian}$.
+\answer{$\delta = 0.470$, $\zeta = 0.0746$, $\wn = \SI{7.88}{\radian\per\second}$, $Q = 6.70$,
+$k = \SI{1.86}{\newton\metre\per\radian}$, $c = \SI{0.0353}{\newton\metre\second\per\radian}$.}
+\end{solutionbox}
+\end{example}
+
+\begin{example}{W6 \quad Quality factor and energy per cycle}{w6}
+A carbon-fibre arm has $\zeta = 0.02$. Find $Q$, the logarithmic decrement, the fraction of
+energy lost per cycle, and the number of cycles for the amplitude to fall to $1/\e$.
+\begin{solutionbox}
+\step{$Q$.} $Q = 1/(2\times0.02) = 25$.
+\step{Decrement.} $\delta = 2\pi(0.02)/\sqrt{1 - 0.0004} = 0.12569$.
+\step{Energy per cycle.} Energy at the peaks scales as $x^2$, so the fraction kept per cycle is
+$\e^{-2\delta} = 0.7777$ and the fraction lost is $1 - 0.7777 = 0.2223$ (22.2\,\%).
+$2\pi/0.2223 = 28.3$, roughly $Q$; the approximation $Q \approx 2\pi E/\Delta E$ improves as $\zeta \to 0$.
+\step{Ring-down.} The amplitude falls by $\e^{-\delta}$ per cycle, so it reaches $1/\e$ after
+$1/\delta = 7.96$ cycles.
+\answer{$Q = 25$; $\delta = 0.1257$; 22.2\,\% of the energy lost per cycle; about 8 cycles to $1/\e$.}
+\end{solutionbox}
+\end{example}
+
+\begin{example}{W7 \quad Critical damping of a landing leg}{w7}
+A landing leg carries $m = \SI{0.6}{\kilo\gram}$ on $k = \SI{6000}{\newton\per\metre}$. Find $\wn$, the critical
+damping coefficient, and $\zeta$ if $c = \SI{60}{\newton\second\per\metre}$.
+\begin{solutionbox}
+\step{} $\wn = \sqrt{6000/0.6} = \SI{100}{\radian\per\second}$ ($f_n = \SI{15.9}{\hertz}$).
+\step{} $c_c = 2\sqrt{km} = 2\sqrt{3600} = \SI{120}{\newton\second\per\metre}$.
+\step{} $\zeta = 60/120 = 0.5$.
+\answer{$\wn = \SI{100}{\radian\per\second}$, $c_c = \SI{120}{\newton\second\per\metre}$, $\zeta = 0.5$.}
+\end{solutionbox}
+\end{example}
+
+\begin{example}{W8 \quad Underdamped UAV pitch recovery}{w8}
+For $J = \SI{0.030}{\kilo\gram\metre\squared}$, $k = \SI{1.08}{\newton\metre\per\radian}$, $\theta_0 = \ang{15}$,
+$\dot\theta_0 = 0$ and $\zeta = 0.2$, find $c$, $\wdd$, $T_d$, the first nose-down extreme and its
+time, the next nose-up peak, and the settling time.
+\begin{solutionbox}
+\step{Damping coefficient.} $\wn = 6$; $c = 2\zeta J\wn = 2(0.2)(0.030)(6) = \SI{0.072}{\newton\metre\second\per\radian}$.
+\step{Damped frequency.} $\wdd = 6\sqrt{1 - 0.04} = \SI{5.879}{\radian\per\second}$;
+$T_d = 2\pi/\wdd = \SI{1.069}{\second}$.
+\step{First extreme.} At $t_p = \pi/\wdd = \SI{0.5344}{\second}$:
+$\theta = -15\,\e^{-\pi\zeta/\sqrt{1-\zeta^2}} = -15 \times 0.5266 = \ang{-7.90}$.
+\step{Next peak.} At $t = T_d$: $15 \times 0.5266^2 = \ang{4.16}$.
+\step{Settling.} Estimate $4/(\zeta\wn) = \SI{3.33}{\second}$; exact (from the closed form)
+\SI{3.27}{\second}.
+\answer{$c = 0.072$, $\wdd = \SI{5.879}{\radian\per\second}$, first undershoot \ang{-7.90} at
+\SI{0.534}{\second}, then \ang{+4.16}, $t_s = \SI{3.27}{\second}$.}
+\end{solutionbox}
+\end{example}
+
+\begin{example}{W9 \quad Critically damped and overdamped pitch recovery}{w9}
+Repeat W8 with $\zeta = 1$ and with $\zeta = 2$. Compare the pitch angles at $t = \SI{0.5}{\second}$.
+\begin{solutionbox}
+\step{Critical.} $c = \SI{0.36}{\newton\metre\second\per\radian}$;
+$\theta = 15(1 + 6t)\e^{-6t}$ degrees. Settling: $(1 + 6t)\e^{-6t} = 0.02$ at
+$t = \SI{0.972}{\second}$. Peak rate $15\wn/\e = \SI{33.1}{\degree\per\second}$ at $t = 1/\wn$.
+\step{Overdamped.} $c = \SI{0.72}{\newton\metre\second\per\radian}$; roots
+$r_{1,2} = -12 \pm 6\sqrt3 = -1.6077,\ -22.392$. Constants (in degrees):
+$C_1 = 15(2 + \sqrt3)/(2\sqrt3) = 16.160$, $C_2 = -15(2 - \sqrt3)/(2\sqrt3) = -1.160$, so
+$\theta = 16.160\,\e^{-1.6077t} - 1.160\,\e^{-22.392t}$. Dominant time constant
+$1/1.6077 = \SI{0.622}{\second}$; settling time \SI{2.48}{\second}.
+\step{At $t = \SI{0.5}{\second}$.} Underdamped: \ang{-7.73} (already swinging nose-down);
+critical: $15 \times 4\e^{-3} = \ang{2.99}$; overdamped: \ang{7.23} (still half-way).
+\answer{Critical: $15(1 + 6t)\e^{-6t}$, $t_s = \SI{0.97}{\second}$. Overdamped:
+$16.160\e^{-1.608t} - 1.160\e^{-22.39t}$, $t_s = \SI{2.48}{\second}$.}
+\end{solutionbox}
+\end{example}
+
+\section{Advanced Level: UAV Stability Tuning}
+
+\begin{example}{W10 \quad Tuning a gimbal derivative gain}{w10}
+A gimbal axis has $J_g = \SI{0.002}{\kilo\gram\metre\squared}$ and $K_p = \SI{0.5}{\newton\metre\per\radian}$.
+Choose $K_d$ for $\zeta = 1/\sqrt2$; give the poles, overshoot, peak time and settling time.
+Compare with critical damping.
+\begin{solutionbox}
+\step{Natural frequency.} $\wn = \sqrt{0.5/0.002} = \SI{15.811}{\radian\per\second}$.
+\step{Gain.} $K_d = 2\zeta\sqrt{K_pJ_g} = \sqrt2 \times 0.031623 = \SI{0.04472}{\newton\metre\second\per\radian}$.
+\step{Poles.} $s = -\zeta\wn \pm \iu\wn\sqrt{1 - \zeta^2} = -11.18 \pm 11.18\iu$ (at \ang{45} to the
+negative real axis).
+\step{Specifications.} Overshoot $\e^{-\pi} = 4.32\,\%$; $\wdd = \SI{11.18}{\radian\per\second}$;
+$t_p = \pi/\wdd = \SI{0.281}{\second}$; settling estimate $4/(\zeta\wn) = \SI{0.358}{\second}$, exact
+\SI{0.377}{\second}.
+\step{Critical.} $K_{d,c} = 2\sqrt{K_pJ_g} = \SI{0.06325}{\newton\metre\second\per\radian}$ gives no overshoot
+and an exact settling time of \SI{0.369}{\second}.
+\answer{$K_d = \SI{0.0447}{\newton\metre\second\per\radian}$, poles $-11.18 \pm 11.18\iu$, 4.3\,\% overshoot,
+$t_s = \SI{0.377}{\second}$. With the 2\,\% criterion both tunings settle in about the same time,
+but $\zeta = 1$ has no overshoot.}
+\end{solutionbox}
+\end{example}
+
+\begin{example}{W11 \quad Landing-gear damper for minimum force}{w11}
+For the leg of W7 landing at $v_0 = \SI{1.5}{\metre\per\second}$ ($x_0 = 0$), find the peak compression
+and peak transmitted force $kx + c\dot x$ for $\zeta = 0.3$, $0.5$, $1$ and $2$, and the damping
+ratio that minimises the peak force.
+\begin{solutionbox}
+\step{Undamped reference.} $x_{\max} = |v_0|/\wn = \SI{15}{\milli\metre}$,
+$F_{\max} = k x_{\max} = \SI{90}{\newton}$.
+\step{Method.} Evaluate the closed form~\eqref{eq:underivp} or~\eqref{eq:critivp} or~\eqref{eq:overivp}
+with $x_0 = 0$, $v_0 = -1.5$ on a fine grid and take maxima (code in the notebook).
+\step{Results.} $\zeta = 0.3$: \SI{10.07}{\milli\metre}, \SI{73.2}{\newton}. $\zeta = 0.5$:
+\SI{8.19}{\milli\metre}, \SI{90.0}{\newton}. $\zeta = 1$: \SI{5.52}{\milli\metre}, \SI{180}{\newton}.
+$\zeta = 2$: \SI{3.28}{\milli\metre}, \SI{360}{\newton}.
+\step{Why the force grows.} For $\zeta \ge 0.5$ the maximum force occurs at the instant of contact,
+when $x = 0$ and the damper force is $c|v_0| = 2\zeta\sqrt{km}\,|v_0| = 180\zeta$ newtons.
+\step{Optimum.} A bounded scalar minimisation of the peak force gives $\zeta = 0.265$
+($c = \SI{31.8}{\newton\second\per\metre}$), with peak force \SI{72.9}{\newton} and compression
+\SI{10.5}{\milli\metre}.
+\answer{Minimum peak force \SI{72.9}{\newton} at $\zeta \approx 0.265$; critical damping would double the
+force to \SI{180}{\newton}.}
+\end{solutionbox}
+\end{example}
+
+\begin{example}{W12 \quad From poles to hardware}{w12}
+A designer wants the closed-loop poles of a \SI{2}{\kilo\gram} spring--damper system at $s = -3 \pm 4\iu$.
+Find $\wn$, $\zeta$, $k$, $c$ and the overshoot.
+\begin{solutionbox}
+\step{} $\wn = |s| = \sqrt{9 + 16} = 5$; $\zeta = 3/5 = 0.6$; $\wdd = 4$.
+\step{} $k = m\wn^2 = 2 \times 25 = \SI{50}{\newton\per\metre}$; $c = 2\zeta m\wn = 2(0.6)(2)(5) = \SI{12}{\newton\second\per\metre}$.
+\step{} Overshoot $\e^{-\pi(0.6)/0.8} = 9.48\,\%$.
+\answer{$\wn = \SI{5}{\radian\per\second}$, $\zeta = 0.6$, $k = \SI{50}{\newton\per\metre}$, $c = \SI{12}{\newton\second\per\metre}$, overshoot 9.48\,\%.}
+\end{solutionbox}
+\end{example}
+
+\begin{example}{W13 \quad Energy dissipated in one wobble}{w13}
+For the underdamped pitch response of W8 find the initial energy, the energy one damped period
+later, and the peak dissipated power; verify the energy balance.
+\begin{solutionbox}
+\step{Initial energy.} $E_0 = \tfrac12 k\theta_0^2 = \tfrac12(1.08)(0.26180)^2 = \SI{0.037011}{\joule}$.
+\step{After one period.} $\delta = 1.2825$; $E(T_d) = E_0\e^{-2\delta} = 0.07691E_0 = \SI{0.002847}{\joule}$.
+\step{Dissipated power.} $P = c\dot\theta^2$ with $c = 0.072$; its maximum over the first period is
+\SI{0.1016}{\watt}.
+\step{Energy balance.} $\int_0^{T_d}c\dot\theta^2\,\dd t = \SI{0.034164}{\joule}$ (trapezoidal rule on
+200\,001 points), equal to $E_0 - E(T_d)$ to better than $10^{-6}$ relative.
+\answer{$E_0 = \SI{37.0}{\milli\joule}$, $E(T_d) = \SI{2.85}{\milli\joule}$; 92.3\,\% dissipated in the
+first wobble.}
+\end{solutionbox}
+\end{example}
+
+\begin{example}{W14 \quad The fastest-settling damping ratio}{w14}
+For release from rest, which $\zeta$ minimises the 2\,\% settling time? What does it mean for the
+pitch example?
+\begin{solutionbox}
+\step{Set-up.} In dimensionless time $\wn t$ the response depends only on $\zeta$, so compute
+$\wn t_s$ from the closed form for $\zeta$ from 0.3 to 1.3 in steps of 0.0005.
+\step{Results.} $\wn t_s = 8.08$ at $\zeta = 0.5$; $5.96$ at $\zeta = 0.7071$; $5.83$ at $\zeta = 1$;
+$14.88$ at $\zeta = 2$. The minimum is $\wn t_s = 3.60$ at $\zeta \approx 0.78$, where the overshoot
+($\approx 2\,\%$) just fits inside the band.
+\step{Pitch example.} With $\wn = 6$: $t_s = 3.60/6 = \SI{0.60}{\second}$, compared with
+\SI{0.97}{\second} for critical damping.
+\answer{$\zeta \approx 0.78$, $\wn t_s \approx 3.60$ (\SI{0.60}{\second} for the drone). The optimum
+sits on a discontinuity of $t_s(\zeta)$, so in practice designers aim slightly above it.}
+\end{solutionbox}
+\end{example}
+%% =====================================================================
+\chapter{Laboratory Procedure and Python Implementation}\label{ch:lab}
+
+\begin{objectives}[Practical 4: what you will do in the lab]
+Solve the damped oscillator analytically (by hand and with SymPy) and numerically (RK4 and
+\texttt{solve\_ivp}) for all three regimes; simulate a UAV's pitch recovery after a \ang{15}
+gust; plot angle, angular velocity, decay envelopes and phase portraits; tabulate the
+performance measures; and identify $\zeta$ from a decaying record.
+\end{objectives}
+
+\section{Apparatus and Software}
+\begin{itemize}
+  \item A computer with a web browser and a Google account (for Google Colab), or a local
+        Python~3 installation with NumPy, SciPy, SymPy and Matplotlib.
+  \item The notebook \texttt{Practical4\_Damped\_Oscillations\_UAV.ipynb} supplied with this manual.
+  \item Scientific calculator, graph paper, this manual.
+  \item \emph{Optional demonstration:} a spring and a mass with a cup of water as a damper, or a
+        quadcopter frame on a pitch test rig, and a phone with a slow-motion camera.
+\end{itemize}
+
+\section{Procedure}
+\begin{enumerate}[label=\textbf{\arabic*.}]
+  \item Open \url{https://colab.research.google.com}, choose \emph{File $\to$ Upload notebook}, and
+        upload the notebook. Run the first cell to import the libraries.
+  \item Read the theory, algorithm and flowchart cells (Sections~1--3 of the notebook).
+  \item Run the SymPy cells: record the general solution for each regime in Table~\ref{tab:obs1}.
+  \item Run the classification cell for the three pitch tunings and record $\wn$, $\zeta$, the roots
+        and the regime.
+  \item Run the drone simulation cells: pitch angle, pitch rate, envelope and phase-portrait
+        plots. Read $t_p$, the first undershoot and $t_s$ from the plots and compare with the
+        printed values (Table~\ref{tab:obs2}).
+  \item Run the RK4 verification cell; record the maximum error for $h = 0.01$ and $h = 0.005$
+        (Table~\ref{tab:obs3}) and check that the ratio is close to 16.
+  \item Run the landing-gear and gimbal cells and note the damping ratios you would choose.
+  \item Run the logarithmic-decrement cell on the synthetic record and record $\delta$, $\zeta$, $\wn$.
+  \item \emph{Mini-project:} change the parameters in the ``Explore'' cell to your group's values
+        (Section~\ref{sec:miniproj}).
+  \item Write the result, precautions and answers to the viva questions in your journal.
+\end{enumerate}
+
+\section{Python Code Walk-Through}
+
+\subsection{Classifying and solving in closed form}
+\begin{lstlisting}
+import numpy as np
+
+def classify(m, c, k, tol=1e-9):
+    wn   = np.sqrt(k / m)                 # natural frequency (rad/s)
+    zeta = c / (2*np.sqrt(k*m))           # damping ratio
+    disc = c**2 - 4*m*k                   # discriminant
+    if abs(zeta - 1) < tol:  regime = "critically damped"
+    elif zeta < 1:           regime = "underdamped"
+    else:                    regime = "overdamped"
+    return wn, zeta, disc, regime
+
+def exact(t, wn, zeta, x0, v0):
+    """closed-form x(t) for x'' + 2 zeta wn x' + wn^2 x = 0"""
+    if abs(zeta - 1) < 1e-9:                                  # critical
+        return (x0 + (v0 + wn*x0)*t) * np.exp(-wn*t)
+    if zeta < 1:                                              # underdamped
+        wd = wn*np.sqrt(1 - zeta**2)
+        return np.exp(-zeta*wn*t) * (x0*np.cos(wd*t)
+                                     + (v0 + zeta*wn*x0)/wd*np.sin(wd*t))
+    q  = wn*np.sqrt(zeta**2 - 1)                              # overdamped
+    r1, r2 = -zeta*wn + q, -zeta*wn - q
+    C1 = (v0 - r2*x0)/(r1 - r2);  C2 = (r1*x0 - v0)/(r1 - r2)
+    return C1*np.exp(r1*t) + C2*np.exp(r2*t)
+\end{lstlisting}
+
+\subsection{The drone pitch simulation}
+\begin{lstlisting}
+import matplotlib.pyplot as plt
+J, k = 0.030, 1.08                       # illustrative pitch inertia and stiffness
+theta0 = np.radians(15.0)                # 15-degree gust
+t = np.linspace(0, 4, 2001)
+for zeta, col in [(0.2, 'tab:red'), (1.0, 'tab:green'), (2.0, 'tab:purple')]:
+    c = 2*zeta*np.sqrt(k*J)              # damping that gives this zeta
+    wn, z, disc, reg = classify(J, c, k)
+    th = exact(t, wn, z, theta0, 0.0)
+    plt.plot(t, np.degrees(th), color=col, label=f'{reg}, zeta={z:g}, c={c:.3f}')
+plt.axhspan(-0.3, 0.3, alpha=0.15)       # 2 % band
+plt.xlabel('t (s)'); plt.ylabel('pitch (deg)'); plt.legend(); plt.show()
+\end{lstlisting}
+
+\subsection{Settling time from data}
+\begin{lstlisting}
+def settling_time(t, x, x_ref, band=0.02):
+    """last time |x| leaves the band, linearly interpolated"""
+    out = np.where(np.abs(x) > band*abs(x_ref))[0]
+    if len(out) == 0: return 0.0
+    i = out[-1]
+    y0, y1 = abs(x[i]) - band*abs(x_ref), abs(x[i+1]) - band*abs(x_ref)
+    return t[i] + (t[i+1] - t[i]) * y0/(y0 - y1)
+\end{lstlisting}
+
+\section{Observation Tables}
+
+\begin{table}[H]
+\centering
+\caption{General solutions (fill in; SymPy output in the notebook).}\label{tab:obs1}
+\renewcommand{\arraystretch}{1.6}
+\begin{tabularx}{\textwidth}{@{}l l X@{}}
+\toprule
+Equation & Regime & General solution\\
+\midrule
+$\ddot x + 2\dot x + 5x = 0$ & & \\
+$\ddot x + 6\dot x + 9x = 0$ & & \\
+$\ddot x + 5\dot x + 4x = 0$ & & \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{UAV pitch recovery ($J = \SI{0.030}{\kilo\gram\metre\squared}$, $k = \SI{1.08}{\newton\metre\per\radian}$,
+$\theta_0 = \ang{15}$). Reference values computed by the verification script are given in brackets
+for checking.}\label{tab:obs2}
+\renewcommand{\arraystretch}{1.5}
+\begin{tabularx}{\textwidth}{@{}c c X X X X@{}}
+\toprule
+$\zeta$ & $c$ & roots & first undershoot (from plot) & $t_s$ from plot & $t_s$ printed\\
+\midrule
+0.2 & [0.072] & [$-1.2 \pm 5.879\iu$] & \hfill [\ang{-7.90}] & & [\SI{3.27}{\second}]\\
+1   & [0.36]  & [$-6$, $-6$] & \hfill [none] & & [\SI{0.97}{\second}]\\
+2   & [0.72]  & [$-1.608$, $-22.39$] & \hfill [none] & & [\SI{2.48}{\second}]\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{RK4 verification for $\ddot x + 0.4\dot x + 4x = 0$, $x_0 = 1$, $v_0 = 0$, on $[0, 5]$.}\label{tab:obs3}
+\renewcommand{\arraystretch}{1.5}
+\begin{tabular}{@{}c c c@{}}
+\toprule
+$h$ & $\max|x_n - x(t_n)|$ & ratio to next row\\
+\midrule
+0.02 & & \\
+0.01 & [$4.76\times10^{-9}$] & \\
+0.005 & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Logarithmic decrement from the synthetic roll record.}\label{tab:obs4}
+\renewcommand{\arraystretch}{1.5}
+\begin{tabularx}{\textwidth}{@{}c X X X X X X X@{}}
+\toprule
+$n$ & 1 & 2 & 3 & 4 & 5 & 6 & 7\\
+\midrule
+$x_n$ (deg) & & & & & & & \\
+$\ln x_n$ & & & & & & & \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Mini-Project: Tune Your Own Drone}\label{sec:miniproj}
+Each group is given a pitch inertia $J$ and stiffness $k$ (for example
+$J = \SI{0.045}{\kilo\gram\metre\squared}$, $k = \SI{1.8}{\newton\metre\per\radian}$).
+\begin{enumerate}
+  \item Compute $\wn$ and the critical damping $c_c$.
+  \item Find, with the notebook, the $c$ that minimises the 2\,\% settling time after a \ang{15} gust.
+  \item Find the smallest $c$ for which the first undershoot is less than \ang{1}.
+  \item Recommend a value and justify it in three sentences, mentioning overshoot, settling time and
+        sensor noise.
+\end{enumerate}
+
+\section{Result}
+\begin{labsheet}{Result (to be completed by the student)}
+\begin{enumerate}
+  \item The damped oscillator $m\ddot x + c\dot x + kx = 0$ was solved analytically and numerically in
+        all three regimes; the RK4 and closed-form solutions agree to \rule{2.5cm}{0.4pt}.
+  \item For the UAV pitch axis ($\wn = \SI{6}{\radian\per\second}$) the 2\,\% settling times were
+        \rule{1.5cm}{0.4pt}\,s ($\zeta = 0.2$), \rule{1.5cm}{0.4pt}\,s ($\zeta = 1$) and
+        \rule{1.5cm}{0.4pt}\,s ($\zeta = 2$).
+  \item The critically damped response returns fastest without crossing level; the underdamped
+        response overshoots to \rule{1.5cm}{0.4pt}; the overdamped response is \rule{2.5cm}{0.4pt}.
+  \item The synthetic roll record gives $\zeta = $ \rule{1.5cm}{0.4pt}.
+\end{enumerate}
+\end{labsheet}
+
+\section{Precautions and Sources of Error}
+\begin{itemize}
+  \item Convert degrees to radians before using $k$ or any trigonometric function.
+  \item Use a tolerance, not exact equality, to detect critical damping in code.
+  \item Choose $h$ small compared with the fastest time scale: $h \ll 1/|r_2|$ for an overdamped system
+        and $h \ll 1/\wn$ otherwise (RK4 is unstable if $h|r|$ exceeds about 2.8).
+  \item The linear model is valid for small angles; at large angles, motor saturation and
+        nonlinear aerodynamics change the response.
+  \item In the decrement method, ignore peaks that are comparable with the noise level.
+\end{itemize}
+
+\section{Viva-Voce Questions}
+\begin{enumerate}[label=\textbf{V\arabic*.}]
+  \item What is the physical meaning of the damping ratio $\zeta$? Why is it dimensionless?
+  \item Why is $c_c = 2\sqrt{km}$ called the critical damping coefficient?
+  \item Why does the critically damped solution contain the factor $t$?
+  \item Is the damped frequency larger or smaller than $\wn$? Why?
+  \item Define the logarithmic decrement. How would you measure it on a drone?
+  \item Show that $\dd E/\dd t = -c\dot x^2$. What happens if $c < 0$?
+  \item What is the quality factor of a critically damped system?
+  \item Where are the poles of an underdamped system in the $s$-plane? What do their real and
+        imaginary parts mean?
+  \item Why is a heavily overdamped attitude loop undesirable on a drone?
+  \item Why is a landing-gear damper not tuned for critical damping?
+  \item What do a spiral and a node in the phase plane correspond to physically?
+  \item Why do we verify RK4 against the exact solution if we already have the exact solution?
+\end{enumerate}
+
+%% =====================================================================
+\chapter{Practice Problem Bank}\label{ch:problems}
+
+\begin{objectives}[Instructions]
+Problems are graded \textbf{Beginner} (B), \textbf{Intermediate} (I) and \textbf{Advanced} (A).
+Coding challenges (C) use the notebook. Answers are in Chapter~\ref{ch:answers}. Drone
+parameter values are illustrative.
+\end{objectives}
+
+\section{Beginner}
+\begin{enumerate}[label=\textbf{B\arabic*.},leftmargin=2.6em]
+  \item Find the roots, $\wn$, $\zeta$ and the regime of $\ddot x + 4\dot x + 13x = 0$.
+  \item Find the roots, $\wn$, $\zeta$ and the regime of $\ddot x + 8\dot x + 16x = 0$.
+  \item Find the roots, $\wn$, $\zeta$ and the regime of $\ddot x + 7\dot x + 10x = 0$.
+  \item Find the critical damping coefficient for $m = \SI{2}{\kilo\gram}$, $k = \SI{50}{\newton\per\metre}$.
+  \item For $m = 1$, $c = 0.6$, $k = 9$ find $\wn$, $\zeta$ and $\wdd$.
+  \item What is the quality factor of a system with $\zeta = 0.025$?
+  \item Write the general solution of $\ddot x + 2\dot x + x = 0$.
+  \item Solve $\ddot x + 4\dot x + 3x = 0$, $x(0) = 0$, $\dot x(0) = 2$.
+  \item Find the envelope time constant for $\zeta = 0.1$, $\wn = \SI{10}{\radian\per\second}$.
+  \item Find the logarithmic decrement for $\zeta = 0.1$.
+  \item Find $\zeta$ for $m = 0.5$, $c = 3$, $k = 18$.
+  \item Convert \ang{15} to radians and \SI{0.5}{\radian} to degrees.
+\end{enumerate}
+
+\section{Intermediate}
+\begin{enumerate}[label=\textbf{I\arabic*.},leftmargin=2.6em]
+  \item Solve $\ddot x + 2\dot x + 10x = 0$, $x(0) = 1$, $\dot x(0) = 0$.
+  \item Two successive peaks of a gimbal oscillation are \SI{20}{\milli\metre} and \SI{14}{\milli\metre}. Find $\delta$ and $\zeta$.
+  \item A roll oscillation has a first peak of \ang{10} and a sixth peak (five cycles later) of \ang{2}.
+        Find $\delta$ and $\zeta$.
+  \item A drone has roll inertia \SI{0.02}{\kilo\gram\metre\squared} and roll stiffness \SI{0.8}{\newton\metre\per\radian}.
+        Find $\wn$ and the damping coefficient for critical damping.
+  \item Find the percentage overshoot for $\zeta = 0.5$.
+  \item Solve $\ddot x + 20\dot x + 100x = 0$, $x(0) = 0.1$, $\dot x(0) = -2$. When does $x$ cross zero
+        and what is its minimum value?
+  \item For $\zeta = 1.5$, $\wn = \SI{4}{\radian\per\second}$, find the roots and the dominant time constant.
+  \item A system has $m = 1$, $k = 100$, $c = 2$, $x_0 = 0.1$, $v_0 = 0$. Find $E_0$ and the energy at the
+        next positive peak.
+  \item A damper with $c = \SI{2}{\newton\second\per\metre}$ moves at \SI{0.5}{\metre\per\second}. What power
+        does it dissipate?
+  \item For the pitch example ($J = 0.030$, $k = 1.08$) find the critical $c$ and the 2\,\% settling
+        time after a \ang{15} gust released from rest.
+  \item For the underdamped pitch example ($\zeta = 0.2$) find $\theta$ at $t = \SI{1}{\second}$.
+  \item A resonator has $Q = 8$. What is $\zeta$?
+\end{enumerate}
+
+\section{Advanced}
+\begin{enumerate}[label=\textbf{A\arabic*.},leftmargin=2.6em]
+  \item Derive $\zeta = \delta/\sqrt{4\pi^2 + \delta^2}$ from the definition of $\delta$, and evaluate it
+        for $\delta = 1$.
+  \item A gimbal axis has $J = \SI{0.003}{\kilo\gram\metre\squared}$, $K_p = \SI{0.75}{\newton\metre\per\radian}$.
+        Find $\wn$, the $K_d$ for $\zeta = 0.6$, the overshoot and the peak time.
+  \item A landing leg has $m = \SI{0.5}{\kilo\gram}$, $k = \SI{5000}{\newton\per\metre}$ and touches down at
+        \SI{2}{\metre\per\second}. Find $c_c$; for $\zeta = 0.5$ find the peak compression and peak force,
+        and compare with no damping.
+  \item Choose $K_p$ and $K_d$ so that a pitch axis with $J = \SI{0.05}{\kilo\gram\metre\squared}$ has poles at
+        $-4 \pm 3\iu$. What are $\zeta$ and $\wn$?
+  \item Show numerically that the 2\,\% settling time (release from rest) is smallest near
+        $\zeta \approx 0.78$. Why is $t_s(\zeta)$ discontinuous?
+  \item For $m = 1$, $k = 16$, describe the pole paths as $c$ increases from 0. At what $c$ do the poles
+        meet? Where are they for $c = 4$ and $c = 20$?
+  \item Solve $\ddot x + 0.4\dot x + 4x = 0$, $x_0 = 1$, $v_0 = 0$ with RK4 on $[0, 5]$ with $h = 0.01$ and
+        $h = 0.02$; give $x(5)$, the maximum error, and the error ratio.
+  \item Prove, symbolically, that $\dd E/\dd t = -c\dot x^2$.
+\end{enumerate}
+
+\section{Coding Challenges}
+\begin{enumerate}[label=\textbf{C\arabic*.},leftmargin=2.6em]
+  \item Animate the storyboard: draw the side view of a quadcopter as a rotated line and update its
+        angle from $\theta(t)$ for each regime.
+  \item Replace the linear damper by a quadratic one, $c_2\dot x|\dot x|$, and compare with the linear
+        model using \texttt{solve\_ivp}. Is the decrement still constant?
+  \item Add a finite-duration gust torque $\tau_g(t)$ (a \SI{0.2}{\second} pulse) to the pitch equation
+        and plot the response for the three tunings.
+  \item Write a function that, given a recorded signal, finds the peaks, fits $\ln x_n$ and returns
+        $\zeta$ and $\wn$; test it on the synthetic record with three noise levels.
+\end{enumerate}
+
+%% =====================================================================
+\chapter{Answer Key}\label{ch:answers}
+
+All values below were produced by \texttt{scripts/verify\_answers.py}; closed-form answers were
+checked with SymPy by substitution into the equation and initial conditions.
+
+\section{Beginner}
+\begin{enumerate}[label=\textbf{B\arabic*.},leftmargin=2.6em]
+  \item $r = -2 \pm 3\iu$; $\wn = \sqrt{13} = 3.6056$; $\zeta = 2/\sqrt{13} = 0.5547$; underdamped.
+  \item $r = -4$ (double); $\wn = 4$; $\zeta = 1$; critically damped.
+  \item $r = -2, -5$; $\wn = \sqrt{10} = 3.1623$; $\zeta = 7/(2\sqrt{10}) = 1.1068$; overdamped.
+  \item $c_c = 2\sqrt{100} = \SI{20}{\newton\second\per\metre}$.
+  \item $\wn = 3$, $\zeta = 0.1$, $\wdd = 2.9850$.
+  \item $Q = 20$.
+  \item $x = (C_1 + C_2t)\e^{-t}$.
+  \item $x = \e^{-t} - \e^{-3t}$.
+  \item $\tau_e = 1/(\zeta\wn) = \SI{1}{\second}$.
+  \item $\delta = 2\pi(0.1)/\sqrt{0.99} = 0.6315$.
+  \item $\zeta = 3/(2\sqrt9) = 0.5$.
+  \item \SI{0.2618}{\radian}; \ang{28.648}.
+\end{enumerate}
+
+\section{Intermediate}
+\begin{enumerate}[label=\textbf{I\arabic*.},leftmargin=2.6em]
+  \item $x = \e^{-t}\left(\cos3t + \tfrac13\sin3t\right)$.
+  \item $\delta = \ln(20/14) = 0.3567$; $\zeta = 0.05668$.
+  \item $\delta = \tfrac15\ln5 = 0.3219$; $\zeta = 0.05116$.
+  \item $\wn = \sqrt{40} = \SI{6.3246}{\radian\per\second}$; $c_c = 2\sqrt{0.016} = \SI{0.2530}{\newton\metre\second\per\radian}$.
+  \item $100\e^{-\pi(0.5)/\sqrt{0.75}} = 16.30\,\%$.
+  \item $x = (0.1 - t)\e^{-10t}$; crosses zero at $t = \SI{0.1}{\second}$; minimum at $t = \SI{0.2}{\second}$,
+        $x_{\min} = -0.1\e^{-2} = -0.01353$.
+  \item $r = -1.5279$, $-10.4721$; $\tau_{\text{dom}} = \SI{0.6545}{\second}$.
+  \item $E_0 = \SI{0.5}{\joule}$; $\zeta = 0.1$, $\delta = 0.6315$; $E = 0.5\e^{-2\delta} = \SI{0.1414}{\joule}$.
+  \item $P = c v^2 = \SI{0.5}{\watt}$.
+  \item $c_c = \SI{0.36}{\newton\metre\second\per\radian}$; $t_s = \SI{0.9723}{\second}$.
+  \item $\theta(1) = \ang{3.79}$.
+  \item $\zeta = 1/(2Q) = 0.0625$.
+\end{enumerate}
+
+\section{Advanced}
+\begin{enumerate}[label=\textbf{A\arabic*.},leftmargin=2.6em]
+  \item From $\delta = 2\pi\zeta/\sqrt{1-\zeta^2}$: $\delta^2(1 - \zeta^2) = 4\pi^2\zeta^2 \Rightarrow
+        \zeta^2 = \delta^2/(4\pi^2 + \delta^2)$. For $\delta = 1$: $\zeta = 0.1572$.
+  \item $\wn = \SI{15.811}{\radian\per\second}$; $K_d = 2(0.6)\sqrt{0.00225} = \SI{0.05692}{\newton\metre\second\per\radian}$;
+        overshoot 9.48\,\%; $t_p = \pi/(0.8\wn) = \SI{0.2484}{\second}$.
+  \item $c_c = \SI{100}{\newton\second\per\metre}$; with $c = 50$: peak compression \SI{10.93}{\milli\metre},
+        peak force \SI{100.0}{\newton} (at contact, $c|v_0|$). Undamped: \SI{20}{\milli\metre} and \SI{100}{\newton},
+        bouncing for ever.
+  \item $(s + 4)^2 + 9 = s^2 + 8s + 25$, so $K_p = 25J = \SI{1.25}{\newton\metre\per\radian}$,
+        $K_d = 8J = \SI{0.4}{\newton\metre\second\per\radian}$; $\wn = 5$, $\zeta = 0.8$.
+  \item Minimum $\wn t_s \approx 3.60$ at $\zeta \approx 0.78$. As $\zeta$ decreases, each time a peak grows
+        just above the 2\,\% band the settling time jumps to the time of that later peak.
+  \item Poles $\pm4\iu$ at $c = 0$; they move round a circle of radius 4 and meet at $-4$ when
+        $c = 8$; at $c = 4$: $-2 \pm 3.464\iu$; at $c = 20$: $-0.8348$ and $-19.165$.
+  \item $x(5) = -0.336852$ (RK4 and exact agree to the digits shown); max error $4.76\times10^{-9}$
+        for $h = 0.01$; error ratio $16.04$ (fourth order).
+  \item $\dot E = m\dot x\ddot x + kx\dot x = \dot x(-c\dot x) = -c\dot x^2$ (SymPy returns
+        \texttt{-c*Derivative(x(t), t)**2}).
+\end{enumerate}
+
+\section{Coding Challenges: Hints}
+\begin{enumerate}[label=\textbf{C\arabic*.},leftmargin=2.6em]
+  \item Use the \texttt{FuncAnimation} class from \texttt{matplotlib.animation}; the endpoints of
+        the airframe line are $(\pm L\cos\theta, \pm L\sin\theta)$.
+  \item With quadratic damping the decrement decreases as the amplitude falls; plot $\ln x_n$ against $n$
+        and observe the curvature.
+  \item Use \texttt{solve\_ivp} with \texttt{max\_step} smaller than the pulse width so it is not stepped over.
+  \item Use \texttt{find\_peaks} from \texttt{scipy.signal} with a minimum distance of about
+        $0.7T_d$, then fit the line with \texttt{np.polyfit(n, np.log(peaks), 1)}.
+\end{enumerate}
+
+%% =====================================================================
+\chapter{Quick Reference}\label{app:ref}
+
+\section{Formula sheet}
+\begin{center}
+\renewcommand{\arraystretch}{1.45}
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+ODE & $m\ddot x + c\dot x + kx = 0 \iff \ddot x + 2\zeta\wn\dot x + \wn^2x = 0$\\
+Parameters & $\wn = \sqrt{k/m}$, \ $c_c = 2\sqrt{km}$, \ $\zeta = c/c_c$, \ $\Delta = c^2 - 4mk$\\
+Roots & $r = -\zeta\wn \pm \wn\sqrt{\zeta^2 - 1}$\\
+Underdamped & $\wdd = \wn\sqrt{1-\zeta^2}$; \ $x = \e^{-\zeta\wn t}\big[x_0\cos\wdd t + \frac{v_0 + \zeta\wn x_0}{\wdd}\sin\wdd t\big]$\\
+Critical & $x = [x_0 + (v_0 + \wn x_0)t]\e^{-\wn t}$\\
+Overdamped & $x = C_1\e^{r_1t} + C_2\e^{r_2t}$, \ $C_1 = \frac{v_0 - r_2x_0}{r_1 - r_2}$, \ $C_2 = \frac{r_1x_0 - v_0}{r_1 - r_2}$\\
+Decrement & $\delta = \ln(x_1/x_2) = 2\pi\zeta/\sqrt{1-\zeta^2}$, \ $\zeta = \delta/\sqrt{4\pi^2 + \delta^2}$\\
+Energy & $E = \tfrac12m\dot x^2 + \tfrac12kx^2$, \ $\dot E = -c\dot x^2$\\
+Quality factor & $Q = 1/(2\zeta) = \sqrt{km}/c$\\
+Specifications & $t_p = \pi/\wdd$, \ $M_p = \e^{-\pi\zeta/\sqrt{1-\zeta^2}}$, \ $t_s \approx 4/(\zeta\wn)$; fastest 2\,\% settling at $\zeta \approx 0.78$\\
+Poles & $|s| = \wn$, \ $\cos\beta = \zeta$, \ stable iff $\Re s < 0$ ($c > 0$)\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Symbols and units}
+\begin{center}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}l l l@{}}
+\toprule
+Symbol & Meaning & Unit\\
+\midrule
+$x$, $\theta$ & displacement, angle & m, rad\\
+$m$, $J$ & mass, moment of inertia & kg, \si{\kilo\gram\metre\squared}\\
+$c$ & damping coefficient & \si{\newton\second\per\metre} or \si{\newton\metre\second\per\radian}\\
+$k$ & stiffness & \si{\newton\per\metre} or \si{\newton\metre\per\radian}\\
+$K_p$, $K_d$ & proportional and derivative gains & \si{\newton\metre\per\radian}, \si{\newton\metre\second\per\radian}\\
+$\wn$, $\wdd$ & natural and damped angular frequency & \si{\radian\per\second}\\
+$\zeta$, $Q$, $\delta$ & damping ratio, quality factor, log decrement & ---\\
+$T_d$, $t_p$, $t_s$ & damped period, peak time, settling time & s\\
+$E$, $P$ & energy, power & J, W\\
+$s$, $r$ & pole, characteristic root & \si{\per\second}\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+%% =====================================================================
+\backmatter
+\begin{thebibliography}{99}
+\addcontentsline{toc}{chapter}{Bibliography}
+\markboth{Bibliography}{Bibliography}
+
+\bibitem{rao2017}
+S.~S. Rao,
+\emph{Mechanical Vibrations}, 6th ed.
+Hoboken, NJ: Pearson, 2017.
+
+\bibitem{french1971}
+A.~P. French,
+\emph{Vibrations and Waves} (M.I.T. Introductory Physics Series).
+New York: W.~W. Norton, 1971.
+
+\bibitem{ogata2010}
+K.~Ogata,
+\emph{Modern Control Engineering}, 5th ed.
+Upper Saddle River, NJ: Prentice Hall, 2010.
+
+\bibitem{beard2012}
+R.~W. Beard and T.~W. McLain,
+\emph{Small Unmanned Aircraft: Theory and Practice}.
+Princeton, NJ: Princeton University Press, 2012.
+
+\bibitem{nise2015}
+N.~S. Nise,
+\emph{Control Systems Engineering}, 7th ed.
+Hoboken, NJ: Wiley, 2015.
+
+\bibitem{franklin2015}
+G.~F. Franklin, J.~D. Powell and A.~Emami-Naeini,
+\emph{Feedback Control of Dynamic Systems}, 7th ed.
+Upper Saddle River, NJ: Pearson, 2015.
+
+\bibitem{inman2014}
+D.~J. Inman,
+\emph{Engineering Vibration}, 4th ed.
+Upper Saddle River, NJ: Pearson, 2014.
+
+\bibitem{thomson1998}
+W.~T. Thomson and M.~D. Dahleh,
+\emph{Theory of Vibration with Applications}, 5th ed.
+Upper Saddle River, NJ: Prentice Hall, 1998.
+
+\bibitem{kreyszig2011}
+E.~Kreyszig,
+\emph{Advanced Engineering Mathematics}, 10th ed.
+Hoboken, NJ: Wiley, 2011.
+
+\bibitem{boyce2017}
+W.~E. Boyce, R.~C. DiPrima and D.~B. Meade,
+\emph{Elementary Differential Equations and Boundary Value Problems}, 11th ed.
+Hoboken, NJ: Wiley, 2017.
+
+\bibitem{taylor2005}
+J.~R. Taylor,
+\emph{Classical Mechanics}.
+Sausalito, CA: University Science Books, 2005.
+
+\bibitem{strogatz2015}
+S.~H. Strogatz,
+\emph{Nonlinear Dynamics and Chaos}, 2nd ed.
+Boulder, CO: Westview Press, 2015.
+
+\bibitem{quan2017}
+Q.~Quan,
+\emph{Introduction to Multicopter Design and Control}.
+Singapore: Springer, 2017.
+
+\bibitem{stevens2016}
+B.~L. Stevens, F.~L. Lewis and E.~N. Johnson,
+\emph{Aircraft Control and Simulation}, 3rd ed.
+Hoboken, NJ: Wiley, 2016.
+
+\bibitem{currey1988}
+N.~S. Currey,
+\emph{Aircraft Landing Gear Design: Principles and Practices}.
+Washington, DC: AIAA Education Series, 1988.
+
+\bibitem{grewal}
+B.~S. Grewal,
+\emph{Higher Engineering Mathematics}, 44th ed.
+New Delhi: Khanna Publishers, 2017.
+
+\bibitem{kiusalaas2013}
+J.~Kiusalaas,
+\emph{Numerical Methods in Engineering with Python~3}.
+Cambridge: Cambridge University Press, 2013.
+\end{thebibliography}
+
+\paragraph{Suggested reading by chapter.}
+Chapter~\ref{ch:prereq}: \cite{kreyszig2011,grewal}; rigid-body attitude \cite{beard2012,stevens2016}.
+Chapters~\ref{ch:model}--\ref{ch:solve}: \cite[Ch.~2]{rao2017}, \cite[Ch.~3]{french1971},
+\cite[Ch.~3]{boyce2017}, \cite[Ch.~2]{kreyszig2011}, \cite[Ch.~5]{taylor2005}, \cite{inman2014,thomson1998}.
+Chapter~\ref{ch:energy}: $Q$ and energy \cite{french1971,taylor2005}; time-response specifications and
+poles \cite{ogata2010,nise2015,franklin2015}; phase plane \cite{strogatz2015}.
+Chapter~\ref{ch:numerics}: \cite{kiusalaas2013}.
+Chapter~\ref{ch:apps}: multirotor attitude control \cite{quan2017,beard2012}; landing gear
+\cite{currey1988}; vibration measurement \cite{rao2017,thomson1998}.
+
+\end{document}

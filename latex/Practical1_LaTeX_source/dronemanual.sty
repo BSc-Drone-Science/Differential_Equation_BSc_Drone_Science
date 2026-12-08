@@ -1,0 +1,220 @@
+%% dronemanual.sty -- reusable style for the B.Sc. Drone Science practical manuals
+%% Usage:  \documentclass[11pt,a4paper,openany]{book}
+%%         \usepackage{dronemanual}
+%%         \manualsetup{course=..., subject=..., code=..., practical=..., title=..., instructor=...}
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{dronemanual}[2026/12/05 Drone Science practical manual style v1.0]
+
+% ---------------------------------------------------------------- fonts & core
+\RequirePackage[T1]{fontenc}
+\RequirePackage{amsmath,amsthm,mathtools}
+\RequirePackage{newpxtext,newpxmath}
+\RequirePackage[scaled=0.92]{FiraSans}
+\RequirePackage[scaled=0.88]{beramono}
+\RequirePackage{microtype}
+\RequirePackage{anyfontsize}
+\RequirePackage[a4paper,top=25mm,bottom=25mm,inner=27mm,outer=22mm,headheight=23pt,headsep=8mm]{geometry}
+\RequirePackage{siunitx}
+\sisetup{per-mode=symbol,detect-all}
+\RequirePackage{graphicx}
+\RequirePackage[dvipsnames,table]{xcolor}
+\RequirePackage{booktabs,array,tabularx,multirow}
+\RequirePackage[inline]{enumitem}
+\RequirePackage{caption,subcaption}
+\RequirePackage{float}
+\RequirePackage{multicol}
+\RequirePackage{pgfkeys}
+\RequirePackage{etoolbox}
+\RequirePackage{fancyhdr}
+\RequirePackage{titlesec}
+\RequirePackage{titletoc}
+\RequirePackage{listings}
+\RequirePackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,shapes.misc,calc,
+  decorations.pathmorphing,decorations.markings,patterns,shadows,fit,backgrounds}
+\RequirePackage[siunitx,american]{circuitikz}
+\RequirePackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\RequirePackage[most]{tcolorbox}
+\RequirePackage{fontawesome5}
+
+% ---------------------------------------------------------------- palette
+\definecolor{dmNavy}{HTML}{12355B}
+\definecolor{dmTeal}{HTML}{0F7C8C}
+\definecolor{dmOrange}{HTML}{E07A1F}
+\definecolor{dmRed}{HTML}{C0392B}
+\definecolor{dmGreen}{HTML}{2E8B57}
+\definecolor{dmPurple}{HTML}{6C3483}
+\definecolor{dmSky}{HTML}{EEF4FA}
+\definecolor{dmGrey}{HTML}{5D6D7E}
+\definecolor{dmCode}{HTML}{F7F9FB}
+
+% ---------------------------------------------------------------- metadata
+\pgfkeys{/dm/.is family, /dm,
+  course/.store in=\dm@course,         course={},
+  semester/.store in=\dm@semester,     semester={},
+  subject/.store in=\dm@subject,       subject={},
+  code/.store in=\dm@code,             code={},
+  practical/.store in=\dm@practical,   practical={},
+  title/.store in=\dm@title,           title={},
+  subtitle/.store in=\dm@subtitle,     subtitle={},
+  instructor/.store in=\dm@instructor, instructor={},
+  year/.store in=\dm@year,             year={},
+}
+\newcommand{\manualsetup}[1]{\pgfkeys{/dm,#1}}
+\newcommand{\dmcourse}{\dm@course}
+\newcommand{\dmsemester}{\dm@semester}
+\newcommand{\dmsubject}{\dm@subject}
+\newcommand{\dmcode}{\dm@code}
+\newcommand{\dmpractical}{\dm@practical}
+\newcommand{\dmtitle}{\dm@title}
+\newcommand{\dmsubtitle}{\dm@subtitle}
+\newcommand{\dminstructor}{\dm@instructor}
+\newcommand{\dmyear}{\dm@year}
+
+% ---------------------------------------------------------------- headings
+\titleformat{\chapter}[display]
+  {\sffamily\color{dmNavy}}
+  {\begin{tikzpicture}[baseline]
+     \node[fill=dmTeal,text=white,rounded corners=3pt,inner sep=6pt,font=\sffamily\bfseries\large]
+       {\MakeUppercase{\chaptertitlename}~\thechapter};
+   \end{tikzpicture}}
+  {8pt}
+  {\Huge\bfseries\raggedright}
+  [{\color{dmOrange}\titlerule[1.5pt]}]
+\titleformat{name=\chapter,numberless}[display]
+  {\sffamily\color{dmNavy}}{}{0pt}{\Huge\bfseries}[{\color{dmOrange}\titlerule[1.5pt]}]
+\titlespacing*{\chapter}{0pt}{-10pt}{22pt}
+\titleformat{\section}{\sffamily\Large\bfseries\color{dmNavy}}
+  {\colorbox{dmNavy}{\textcolor{white}{\thesection}}}{0.6em}{}
+\titleformat{\subsection}{\sffamily\large\bfseries\color{dmTeal}}{\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}{\sffamily\normalsize\bfseries\color{dmGrey}}{\thesubsubsection}{0.6em}{}
+\setcounter{secnumdepth}{2}
+\setcounter{tocdepth}{1}
+
+% ---------------------------------------------------------------- headers
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.6pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{dmTeal}\leaders\hrule height \headrulewidth\hfill}}
+\fancyhead[LE]{\sffamily\small\color{dmGrey}\dm@code\ \textbullet\ \dm@subject}
+\fancyhead[RO]{\sffamily\small\color{dmGrey}\nouppercase{\leftmark}}
+\fancyfoot[LE,RO]{\sffamily\small\bfseries\color{dmNavy}\thepage}
+\fancyfoot[C]{\sffamily\scriptsize\color{dmGrey}\dm@practical}
+\fancypagestyle{plain}{\fancyhf{}\renewcommand{\headrulewidth}{0pt}%
+  \fancyfoot[LE,RO]{\sffamily\small\bfseries\color{dmNavy}\thepage}}
+
+% ---------------------------------------------------------------- captions, lists
+\captionsetup{font=small,labelfont={bf,sf,color=dmNavy},format=hang,margin=8pt}
+\setlist{itemsep=2pt,topsep=4pt}
+\setlist[itemize,1]{label=\textcolor{dmTeal}{\small\faCaretRight}}
+
+% ---------------------------------------------------------------- boxes
+\tcbset{dmbase/.style={enhanced,breakable,sharp corners=downhill,arc=3mm,boxrule=0.8pt,
+  left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\sffamily\bfseries,
+  before skip=10pt,after skip=10pt}}
+
+\newtcbtheorem[number within=chapter]{definition}{Definition}
+  {dmbase,colback=dmSky,colframe=dmNavy,coltitle=white,
+   attach boxed title to top left={xshift=4mm,yshift=-2mm},boxed title style={colback=dmNavy}}{def}
+\newtcbtheorem[use counter from=definition]{theorem}{Theorem}
+  {dmbase,colback=red!3,colframe=dmRed,coltitle=white,
+   attach boxed title to top left={xshift=4mm,yshift=-2mm},boxed title style={colback=dmRed}}{thm}
+\newtcbtheorem[use counter from=definition]{example}{Example}
+  {dmbase,colback=white,colframe=dmTeal,coltitle=white,colbacktitle=dmTeal,
+   borderline west={3pt}{0pt}{dmTeal}}{ex}
+\newtcbtheorem[number within=chapter]{droneapp}{\faPlane\ Drone Application}
+  {dmbase,colback=orange!4,colframe=dmOrange,coltitle=white,colbacktitle=dmOrange}{app}
+
+\newtcolorbox{note}[1][Note]{dmbase,colback=green!3,colframe=dmGreen,
+  title={\faLightbulb[regular]\ #1},coltitle=white,colbacktitle=dmGreen}
+\newtcolorbox{warning}[1][Common Mistake]{dmbase,colback=red!3,colframe=dmRed!80!black,
+  title={\faExclamationTriangle\ #1},coltitle=white,colbacktitle=dmRed!80!black}
+\newtcolorbox{keypoint}[1][Key Result]{enhanced,breakable,colback=dmNavy!6,colframe=dmNavy,
+  boxrule=1.4pt,arc=2mm,fonttitle=\sffamily\bfseries,title={\faKey\ #1},
+  coltitle=white,colbacktitle=dmNavy,halign title=center,before skip=10pt,after skip=10pt}
+\newtcolorbox{objectives}[1][Learning Objectives]{dmbase,colback=dmSky,colframe=dmTeal,
+  title={\faBullseye\ #1},coltitle=white,colbacktitle=dmTeal}
+\newtcolorbox{solutionbox}{enhanced,breakable,colback=dmCode,colframe=dmGrey!40,boxrule=0.4pt,
+  arc=1mm,left=6pt,right=6pt,title={\sffamily\bfseries\small Solution},coltitle=dmGrey,
+  colbacktitle=dmCode,attach title to upper={\quad}}
+\newtcolorbox{labsheet}[1]{dmbase,colback=white,colframe=dmPurple,title={\faFlask\ #1},
+  coltitle=white,colbacktitle=dmPurple}
+\newcommand{\answer}[1]{\par\smallskip\noindent\textcolor{dmGreen}{\faCheckCircle}~\textbf{Answer:} #1}
+\newcommand{\step}[1]{\par\smallskip\noindent\textcolor{dmTeal}{\sffamily\bfseries\small #1}\quad}
+
+% ---------------------------------------------------------------- code listings
+\lstdefinestyle{dmpython}{language=Python,basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{dmCode},frame=single,rulecolor=\color{dmGrey!40},
+  framesep=4pt,xleftmargin=8pt,xrightmargin=4pt,
+  keywordstyle=\color{dmNavy}\bfseries,commentstyle=\color{dmGreen}\itshape,
+  stringstyle=\color{dmOrange},numbers=left,numberstyle=\tiny\color{dmGrey},
+  breaklines=true,showstringspaces=false,columns=fullflexible,keepspaces=true,
+  upquote=true,
+  literate={≈}{{$\approx$}}1 {→}{{$\to$}}1 {τ}{{$\tau$}}1 {°}{{$^\circ$}}1}
+\lstset{style=dmpython}
+
+% ---------------------------------------------------------------- math shortcuts
+\newcommand{\dd}{\mathrm{d}}
+\newcommand{\diff}[2]{\frac{\dd #1}{\dd #2}}
+\newcommand{\IF}{\mu}
+\newcommand{\e}{\mathrm{e}}
+
+% ---------------------------------------------------------------- title page
+\newcommand{\makemanualtitle}{%
+\begin{titlepage}
+\begin{tikzpicture}[remember picture,overlay]
+  \shade[top color=dmNavy,bottom color=dmTeal!85!black]
+    (current page.north west) rectangle (current page.south east);
+  % faint grid (flight-plan look)
+  \begin{scope}[opacity=0.08]
+    \foreach \x in {0,1,...,22}{\draw[white] ($(current page.south west)+(\x,0)$) -- ++(0,30);}
+    \foreach \y in {0,1,...,30}{\draw[white] ($(current page.south west)+(0,\y)$) -- ++(22,0);}
+  \end{scope}
+  % exponential response curves
+  \begin{scope}[shift={($(current page.south west)+(1.5,5.6)$)},opacity=0.55]
+    \foreach \k/\c in {0.35/dmOrange,0.6/white,1.1/yellow!70!white}{
+      \draw[line width=1.6pt,\c,domain=0:18,samples=80] plot (\x,{3.4*(1-exp(-\k*\x))});}
+    \draw[white,dashed] (0,3.4) -- (18,3.4);
+  \end{scope}
+  % quadcopter emblem (top view)
+  \begin{scope}[shift={($(current page.north)+(0,-7.4)$)},scale=1.05]
+    \foreach \a in {45,135,225,315}{
+      \draw[line width=5pt,white!85!dmNavy] (0,0) -- (\a:2.3);
+      \fill[white,opacity=0.18] (\a:2.3) circle (1.15);
+      \draw[white,line width=0.9pt] (\a:2.3) circle (1.15);
+      \fill[dmOrange] (\a:2.3) circle (0.24);
+      \draw[white,line width=1.6pt] ($(\a:2.3)+(\a+70:1.05)$) -- ($(\a:2.3)+(\a+250:1.05)$);}
+    \fill[rounded corners=6pt,dmOrange] (-0.75,-0.75) rectangle (0.75,0.75);
+    \fill[white] (0,0) circle (0.3);
+    \node[font=\sffamily\bfseries\small,dmNavy] at (0,0) {$\mu$};
+  \end{scope}
+  % text blocks
+  \node[text=white,font=\sffamily\large\bfseries,anchor=north] at ($(current page.north)+(0,-1.6)$)
+    {\dm@course};
+  \node[text=white!85!dmSky,font=\sffamily\normalsize,anchor=north] at ($(current page.north)+(0,-2.3)$)
+    {\dm@semester};
+  \node[fill=dmOrange,text=white,font=\sffamily\bfseries\large,minimum width=0.8\paperwidth,
+        inner ysep=7pt,anchor=north] at ($(current page.north)+(0,-11.6)$)
+    {\dm@code\,:\ \dm@subject};
+  \node[text=white,font=\sffamily\Large\bfseries,anchor=north] at ($(current page.north)+(0,-13.2)$)
+    {\dm@practical};
+  \node[text=white,font=\sffamily\bfseries\fontsize{24}{30}\selectfont,align=center,anchor=north]
+    at ($(current page.north)+(0,-14.2)$) {\dm@title};
+  \node[text=white,font=\sffamily\large\itshape,align=center,anchor=north]
+    at ($(current page.north)+(0,-16.6)$) {\dm@subtitle};
+  \node[text=white,font=\sffamily\large,anchor=south] at ($(current page.south)+(0,4.1)$)
+    {Course Instructor};
+  \node[text=white,font=\sffamily\LARGE\bfseries,anchor=south] at ($(current page.south)+(0,3.1)$)
+    {\dm@instructor};
+  \node[text=white!85!dmSky,font=\sffamily\small,anchor=south] at ($(current page.south)+(0,2.0)$)
+    {Practical Manual \,\textbullet\, \dm@year};
+\end{tikzpicture}
+\null
+\end{titlepage}}
+
+% ---------------------------------------------------------------- hyperref (last)
+\RequirePackage[hidelinks,bookmarksnumbered]{hyperref}
+\hypersetup{colorlinks=true,linkcolor=dmNavy,citecolor=dmTeal,urlcolor=dmOrange}
+\RequirePackage{bookmark}
+\endinput

@@ -1,0 +1,2543 @@
+%% ======================================================================
+%%  Practical 2 -- Solution using the Runge-Kutta Method (RK4)
+%%  Numerical Solution of Differential Equations & Application to the
+%%  Motion of a UAV under Simple Forces
+%%  B.Sc. Drone Science, Semester IV, Minor-6 (Practical)
+%%  BDSFP4P02 : Differential Equations
+%%  Compile with:  latexmk -pdf Practical2_Runge_Kutta_RK4.tex
+%%  (needs dronemanual.sty and the figures/ folder next to this file)
+%% ======================================================================
+\documentclass[11pt,a4paper,openany]{book}
+\usepackage{dronemanual}
+
+\manualsetup{
+  course     = {B.Sc. Drone Science},
+  semester   = {Semester IV \,\textbullet\, Minor-6 : Practical},
+  subject    = {Differential Equations},
+  code       = {BDSFP4P02},
+  practical  = {Practical 2},
+  title      = {Solution using the\\[2pt] Runge--Kutta Method (RK4)},
+  subtitle   = {Numerical Solution of Differential Equations \&\\ Motion of a UAV under Simple Forces},
+  instructor = {Amogh Lanjewar},
+  year       = {Academic Year 2026--27},
+  emblem     = {$k_4$},
+}
+
+\graphicspath{{figures/}}
+\allowdisplaybreaks
+\raggedbottom
+\newcommand{\RKfour}{\textsf{RK4}}
+\newcommand{\vect}[1]{\mathbf{#1}}
+\newcommand{\Oh}{\mathcal{O}}
+% unique hyperref anchors for the per-chapter tcolorbox counters
+\makeatletter
+\def\theHtcb@cnt@definition{\thechapter.\arabic{tcb@cnt@definition}}
+\def\theHtcb@cnt@droneapp{\thechapter.\arabic{tcb@cnt@droneapp}}
+\makeatother
+
+\begin{document}
+\frontmatter
+\makemanualtitle
+
+%% ---------------------------------------------------------------------
+\chapter*{Preface}
+\addcontentsline{toc}{chapter}{Preface}
+\markboth{Preface}{Preface}
+
+In Practical~1 every differential equation we met had a formula for its answer. The
+integrating factor turned the climb of a drone under \emph{linear} drag into a neat
+exponential, and we could read the time constant and the terminal velocity straight off the
+formula. Real flight is rarely that polite. At the speeds a multirotor actually flies, the
+aerodynamic drag grows with the \emph{square} of the airspeed; the pilot does not hold the
+throttle fixed but ramps it up and down; the aircraft moves in two or three dimensions at
+once, and the drag in one direction depends on the speed in the others. The moment any of
+these effects is included, the equations of motion become \textbf{nonlinear} or
+\textbf{time-varying}, and in most cases no textbook formula for the solution exists.
+
+The flight controller on board a drone does not need a formula. It needs \emph{numbers}:
+where the aircraft will be a fraction of a second from now, given where it is and what forces
+act on it. Producing those numbers reliably is the job of a \textbf{numerical ODE solver},
+and the most widely taught, most widely used one is the classical
+\textbf{fourth-order Runge--Kutta method}, universally abbreviated \RKfour{}. It was
+developed by the German mathematicians Carl Runge (1895) and Wilhelm Kutta (1901), and more
+than a century later it remains the default first choice of engineers simulating vehicles,
+circuits and orbits.
+
+This manual accompanies Practical~2 of \emph{BDSFP4P02: Differential Equations}. It takes you
+from the very beginning (what a Taylor series is and why a computer must chop time into
+steps) through Euler's method and the improved Euler (Heun) method, to a complete
+derivation of \RKfour{}, its accuracy, its stability, and its extension to second-order
+equations of motion. The second half applies everything to the vertical and horizontal
+motion of a UAV under gravity, constant or ramped thrust, and quadratic drag, compares the
+numerical answers with exact solutions wherever these exist, and measures how the error
+shrinks as the step size $h$ is reduced. A large bank of worked hand calculations and graded
+practice problems with answers closes the manual.
+
+\paragraph{How to use this manual.}
+\begin{itemize}
+  \item \textbf{Before the lab session:} read Chapters~\ref{ch:prereq}--\ref{ch:rk4} and
+        work through the first two hand-calculation tables in Chapter~\ref{ch:worked} with a
+        calculator.
+  \item \textbf{During the lab session:} follow the procedure in Chapter~\ref{ch:lab}, run
+        the accompanying Google Colab notebook
+        (\texttt{Practical2\_\allowbreak RK4\_\allowbreak UAV\_\allowbreak Motion.ipynb}), and fill in the observation tables.
+  \item \textbf{After the lab session:} study the UAV applications in
+        Chapter~\ref{ch:apps}, attempt the practice problems of Chapter~\ref{ch:problems}
+        and prepare the viva-voce questions at the end of Chapter~\ref{ch:lab}.
+\end{itemize}
+
+\paragraph{Conventions.}
+The colour coding of Practical~1 is kept: \textcolor{dmNavy}{\textbf{blue}} boxes hold
+definitions, \textcolor{dmRed}{\textbf{red}} boxes theorems,
+\textcolor{dmTeal}{\textbf{teal}} boxes worked examples,
+\textcolor{dmOrange}{\textbf{orange}} boxes drone applications and
+\textcolor{dmGreen}{\textbf{green}} boxes tips. SI units are used throughout, upward and
+forward are positive, and $g = \SI{9.81}{\metre\per\second\squared}$. The step size is
+always $h$, the grid points are $t_n = t_0 + nh$, the exact solution is $y(t)$ and the
+numerical approximation at $t_n$ is $y_n \approx y(t_n)$.
+
+\paragraph{About the illustrations.}
+The three explanatory illustrations (Figures~\ref{fig:ill-discrete}, \ref{fig:ill-rk4}
+and~\ref{fig:ill-forces}) were drawn programmatically in Python with Matplotlib. All other diagrams are drawn in
+Ti\textit{k}Z, and every graph is plotted from the code in Chapter~\ref{ch:lab}. Every
+number in every table has been recomputed by a script and checked against the exact
+solution or a high-accuracy reference solver.
+
+\bigskip
+\hfill\begin{tabular}{r}
+\textbf{Amogh Lanjewar}\\
+\emph{Course Instructor, BDSFP4P02}
+\end{tabular}
+
+%% ---------------------------------------------------------------------
+\chapter*{Learning Outcomes}
+\addcontentsline{toc}{chapter}{Learning Outcomes}
+\markboth{Learning Outcomes}{Learning Outcomes}
+
+\begin{objectives}[Aim of Practical 2]
+To solve ordinary differential equations numerically with the \textbf{classical fourth-order
+Runge--Kutta method (RK4)}, by hand and in Python, and to apply it to the
+\textbf{motion of a UAV under simple forces}: gravity, constant or ramped thrust and
+quadratic aerodynamic drag. To compare RK4 with Euler's method and with exact solutions, and
+to measure how the error depends on the step size $h$.
+\end{objectives}
+
+\noindent After completing this practical you should be able to:
+\begin{enumerate}[label=\textbf{LO\arabic*.},leftmargin=3.2em]
+  \item \textbf{Explain} why numerical methods are needed for nonlinear and time-varying
+        equations of motion, and distinguish analytical from numerical solutions.
+  \item \textbf{Use} Taylor series to derive Euler's method and to define local and global
+        truncation error.
+  \item \textbf{Derive} the improved Euler (Heun / RK2) method and the classical RK4 method,
+        and interpret the slopes $k_1, k_2, k_3, k_4$ geometrically.
+  \item \textbf{Carry out} RK4 iterations by hand in a neat tabular form, for single
+        equations and for systems.
+  \item \textbf{Convert} a second-order equation of motion $m\ddot z = F(t,z,\dot z)$ into a
+        system of two first-order equations and solve it with vector RK4.
+  \item \textbf{Analyse} accuracy (local error $\Oh(h^5)$, global error $\Oh(h^4)$),
+        numerical stability (the RK4 stability region) and the choice of step size.
+  \item \textbf{Model} the vertical and horizontal motion of a multirotor with quadratic
+        drag, derive the exact $\tanh$ and $\ln\cosh$ solutions where they exist, and
+        simulate the cases where they do not.
+  \item \textbf{Implement} Euler, Heun and RK4 from scratch in Python, verify them against
+        \texttt{scipy.\allowbreak integrate.\allowbreak solve\_ivp}, and produce convergence and log--log error
+        plots.
+\end{enumerate}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{@{}l X c@{}}
+\toprule
+\textbf{Chapter} & \textbf{Content} & \textbf{Level}\\
+\midrule
+\ref{ch:prereq}  & Prerequisites: Taylor series, discretised time, errors, Newton's law & Beginner \\
+\ref{ch:why}     & Why numerical solvers? Where formulas fail & Beginner \\
+\ref{ch:euler}   & From Euler to Heun (RK2): the one-step family & Core \\
+\ref{ch:rk4}     & Classical RK4: derivation, accuracy, stability, step size & Core/Advanced \\
+\ref{ch:systems} & Systems and second-order equations of motion & Advanced \\
+\ref{ch:apps}    & UAV applications and accuracy studies & Applied \\
+\ref{ch:worked}  & Worked examples with hand-calculation tables & All levels \\
+\ref{ch:lab}     & Laboratory procedure, Python code, observations, viva & Practical \\
+\ref{ch:problems}& Practice problem bank & All levels \\
+\ref{ch:answers} & Hints and answer key & --- \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\tableofcontents
+
+%% =====================================================================
+\mainmatter
+\chapter{Prerequisites: The Toolkit You Need}\label{ch:prereq}
+
+\begin{objectives}[In this chapter]
+Taylor series in one and two variables; chopping time into steps; what an ``analytical'' and
+a ``numerical'' solution are; local and global truncation error and the big-$\Oh$ notation;
+Newton's second law for a point-mass UAV.
+\end{objectives}
+
+\section{Taylor Series: Predicting the Future from the Present}\label{sec:taylor}
+
+Every method in this manual is built from one idea: if we know a smooth function and its
+derivatives at one instant, we can \emph{predict} its value a short time later.
+
+\begin{definition}{Taylor series}{taylor}
+If $y(t)$ has derivatives of all orders near $t_0$, then for small $h$
+\[
+  y(t_0 + h) = y(t_0) + h\,y'(t_0) + \frac{h^2}{2!}\,y''(t_0) + \frac{h^3}{3!}\,y'''(t_0)
+  + \frac{h^4}{4!}\,y^{(4)}(t_0) + \cdots
+\]
+Truncating after the $h^p$ term leaves a \textbf{remainder}
+$R_p = \dfrac{h^{p+1}}{(p+1)!}\,y^{(p+1)}(\xi)$ for some $\xi$ between $t_0$ and $t_0+h$
+(Lagrange form).
+\end{definition}
+
+The remainder tells us how good a truncated series is: if the derivatives are bounded, the
+error of keeping $p+1$ terms behaves like a constant times $h^{p+1}$. Halving $h$ divides
+that error by $2^{p+1}$.
+
+\begin{example}{Taylor series of the exponential}{taylorexp}
+For $y(t) = \e^{t}$ every derivative equals $\e^{t}$, so at $t_0 = 0$
+\[
+  \e^{h} = 1 + h + \frac{h^2}{2} + \frac{h^3}{6} + \frac{h^4}{24} + \cdots
+\]
+With $h = 0.1$: one term gives $1$, two terms $1.1$, three $1.105$, four $1.105\,167$, five
+$1.105\,170\,8$. The exact value is $1.105\,170\,9$. Each extra term gains roughly one more
+correct digit, because each is about $h = 0.1$ times smaller than the previous.
+\end{example}
+
+\begin{note}[Remember this series]
+The truncated exponential $1 + z + z^2/2 + z^3/6 + z^4/24$ will reappear in
+Section~\ref{sec:stability} as the \emph{stability function} of RK4. RK4 is, in a precise
+sense, ``Taylor series to fourth order without computing any derivatives''.
+\end{note}
+
+\subsection{Taylor series of a solution of an ODE}
+Suppose $y$ solves $y' = f(t,y)$. Then the derivatives of $y$ can all be expressed through $f$:
+\begin{align*}
+  y'   &= f,\\
+  y''  &= \frac{\dd}{\dd t} f\big(t,y(t)\big) = f_t + f_y\,y' = f_t + f_y f,\\
+  y''' &= f_{tt} + 2 f_{ty} f + f_{yy} f^2 + f_y\big(f_t + f_y f\big),
+\end{align*}
+where subscripts denote partial derivatives. The expressions grow rapidly; for $y^{(4)}$ they
+fill several lines. A ``Taylor method'' of order 4 would need all of them, which is why
+Runge--Kutta methods, which avoid them, were invented.
+
+\subsection{Taylor series in two variables}
+Runge--Kutta derivations also need the expansion of $f(t,y)$ itself about a point:
+\begin{equation}\label{eq:taylor2}
+  f(t + \alpha h,\; y + \beta h) = f + \alpha h\, f_t + \beta h\, f_y
+  + \frac{h^2}{2}\big(\alpha^2 f_{tt} + 2\alpha\beta f_{ty} + \beta^2 f_{yy}\big) + \Oh(h^3),
+\end{equation}
+with $f$ and its partial derivatives evaluated at $(t,y)$.
+
+\begin{example}{Two-variable expansion}{taylor2ex}
+Let $f(t,y) = t + y$. Then $f_t = f_y = 1$ and all second derivatives vanish, so
+$f(t + h/2, y + h k/2) = t + y + h/2 + hk/2$ \emph{exactly}. For $f(t,y) = y^2$,
+$f(t, y + \beta h) = y^2 + 2y\beta h + \beta^2 h^2$: here the series stops after the
+quadratic term.
+\end{example}
+
+\section{Discretisation of Time}\label{sec:discretise}
+
+A computer cannot store a function at the infinitely many instants of an interval. It stores
+a finite list of numbers. We therefore replace the continuous time axis by a \textbf{grid}.
+
+\begin{definition}{Time grid and step size}{grid}
+Choose a start time $t_0$, an end time $t_{\text{end}}$ and a number of steps $N$. The
+\textbf{step size} is $h = (t_{\text{end}} - t_0)/N$ and the \textbf{grid points} are
+\[
+  t_n = t_0 + n h, \qquad n = 0, 1, 2, \dots, N.
+\]
+A \textbf{numerical solution} is a list $y_0, y_1, \dots, y_N$ with $y_n \approx y(t_n)$.
+\end{definition}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{ill_continuous_vs_discrete.png}
+\caption{Explanatory illustration (drawn in Python). \emph{Left:} in the
+real world a drone's state $y(t)$, for instance its altitude, exists at every instant and
+obeys the exact law $\dd y/\dd t = f(t,y)$. \emph{Right:} a computer keeps the state only at
+the grid times $t_n = t_0 + nh$ and steps from one stored value to the next with an update
+rule $y_{n+1} = y_n + h\,\Phi(t_n, y_n, h)$. The small gap between the orange numerical
+points and the dashed true path is the \emph{global error}.}
+\label{fig:ill-discrete}
+\end{figure}
+
+Figure~\ref{fig:ill-discrete} contrasts the two pictures. The essential consequences are:
+\begin{enumerate}
+  \item The derivative $\dd y/\dd t$ is replaced by information available on the grid,
+        for example the difference quotient $(y_{n+1} - y_n)/h$.
+  \item The whole method is a \textbf{recurrence}: knowing $y_n$, compute $y_{n+1}$; repeat.
+  \item Small $h$ means many steps and more work, but a better approximation. The art of
+        numerical ODE solving is to get the required accuracy with as few evaluations of $f$
+        as possible.
+\end{enumerate}
+
+\begin{droneapp}{Discrete time on a flight controller}{fcloop}
+A typical open-source flight controller runs its attitude loop at 1--8~kHz, i.e.\ with a
+``step'' of 0.125--1~ms, and its position estimator at a few hundred hertz. The
+inertial navigation filter on board integrates the accelerometer and gyroscope readings over
+each of these steps; that integration is exactly a numerical ODE solve. Simulators such as
+Gazebo or a hardware-in-the-loop rig likewise advance the drone's state with a fixed step,
+often with a Runge--Kutta method.
+\end{droneapp}
+
+\section{Analytical versus Numerical Solutions}\label{sec:anvsnum}
+
+\begin{definition}{Analytical and numerical solutions}{anvsnum}
+An \textbf{analytical} (closed-form) solution of an initial value problem
+$y' = f(t,y)$, $y(t_0) = y_0$, is a formula $y(t)$ built from elementary or standard functions
+that satisfies the equation for all $t$. A \textbf{numerical} solution is a table of
+approximate values $y_n \approx y(t_n)$ on a grid, produced by a finite algorithm.
+\end{definition}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{@{}>{\bfseries}l X X@{}}
+\toprule
+ & \textbf{Analytical} & \textbf{Numerical}\\
+\midrule
+Form & Formula valid for all $t$ & Table of values on a grid\\
+Accuracy & Exact (up to rounding when evaluated) & Approximate; error depends on $h$ and the method\\
+Insight & Shows parameter dependence (e.g.\ $v_T = \sqrt{a/b}$) & One run per set of parameters\\
+Availability & Only for special equations & Almost any well-posed equation\\
+Effort & Clever hand work & Routine computation\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+The two are partners, not rivals. In this practical we deliberately choose several drone
+models that \emph{do} have exact solutions, so that we can measure the error of the
+numerical method precisely, and then trust the method on models that have none.
+
+\section{Local and Global Truncation Error}\label{sec:errors}
+
+Two different errors must be kept apart.
+
+\begin{definition}{Local truncation error (LTE)}{lte}
+The \textbf{local truncation error} of a one-step method at step $n$ is the error committed in
+a \emph{single} step when the step starts from the \emph{exact} value:
+\[
+  \tau_{n+1} = y(t_{n+1}) - \Big[\,y(t_n) + h\,\Phi\big(t_n, y(t_n), h\big)\Big].
+\]
+A method is said to have \textbf{order $p$} if $\tau_{n+1} = \Oh(h^{p+1})$.
+\end{definition}
+
+\begin{definition}{Global truncation error (GTE)}{gte}
+The \textbf{global error} at time $t_n$ is the total error accumulated after $n$ steps,
+\[
+  E_n = y(t_n) - y_n .
+\]
+\end{definition}
+
+\begin{theorem}{Local error versus global error}{ltegte}
+For a stable one-step method of order $p$ applied on a fixed interval $[t_0, t_{\text{end}}]$
+with $f$ Lipschitz in $y$, the global error satisfies
+\[
+  \max_{n} |E_n| \le C\,h^{p},
+\]
+for a constant $C$ independent of $h$. One power of $h$ is ``lost'' in going from local to
+global error.
+\end{theorem}
+
+\paragraph{Why one power is lost.} To reach a fixed final time we take
+$N = (t_{\text{end}} - t_0)/h$ steps. Each contributes a local error of size about $K h^{p+1}$.
+If the errors simply added up, the total would be $N \cdot K h^{p+1} = K (t_{\text{end}}-t_0)\,h^{p}$.
+(In reality the earlier errors are also amplified or damped by the dynamics, which changes the
+constant $C$ but not the power of $h$.)
+
+\begin{keypoint}[Orders to remember]
+\begin{tabular}{@{}lccc@{}}
+Method & evaluations of $f$ per step & local error & global error\\
+\midrule
+Euler & 1 & $\Oh(h^2)$ & $\Oh(h)$\\
+Heun (RK2) & 2 & $\Oh(h^3)$ & $\Oh(h^2)$\\
+Classical RK4 & 4 & $\Oh(h^5)$ & $\Oh(h^4)$
+\end{tabular}
+\end{keypoint}
+
+\begin{definition}{Big-$\Oh$ notation}{bigoh}
+We write $E(h) = \Oh(h^p)$ as $h \to 0$ if there are constants $C$ and $h_0$ with
+$|E(h)| \le C h^p$ for all $0 < h \le h_0$. Practically: \emph{halving $h$ divides the error by
+about $2^p$}.
+\end{definition}
+
+\begin{note}[A useful rule of thumb]
+If halving the step divides the error by 2, the method is first order; by 4, second order;
+by 16, fourth order. This is exactly the experiment you will carry out in the lab
+(Section~\ref{sec:accuracy}).
+\end{note}
+
+\paragraph{Round-off error.} Besides truncation error, every arithmetic operation on a computer
+introduces a relative \textbf{round-off} error of about $10^{-16}$ in double precision. With
+an absurdly small $h$ the number of steps becomes huge and round-off accumulates; there is
+therefore a practical lower limit on useful step sizes. For RK4 in double precision this
+limit is rarely reached in drone problems: errors of $10^{-10}$ are already obtained with
+modest $h$.
+
+\section{Newton's Second Law for a Point-Mass UAV}\label{sec:newton}
+
+Throughout this practical the drone is a \textbf{point mass} $m$ located at its centre of
+mass. We ignore rotation (attitude dynamics) and treat the thrust direction as given.
+
+\begin{definition}{Equations of motion of a point mass}{newton}
+With position $\vect{r}(t)$, velocity $\vect{v} = \dot{\vect r}$ and total force
+$\vect{F}$,
+\[
+  \frac{\dd \vect{r}}{\dd t} = \vect{v}, \qquad
+  m\frac{\dd \vect{v}}{\dd t} = \vect{F}(t, \vect{r}, \vect{v}) .
+\]
+For a multirotor in still air
+$\vect{F} = \vect{T}(t) + m\vect{g} + \vect{D}(\vect{v})$: thrust, weight and aerodynamic drag.
+\end{definition}
+
+\subsection{The three forces}
+\begin{itemize}
+  \item \textbf{Weight} $m\vect g$: constant, vertically down, magnitude
+        $mg$ with $g = \SI{9.81}{\metre\per\second\squared}$.
+  \item \textbf{Thrust} $\vect T$: produced by the rotors along the body $z$-axis. In
+        hover $|\vect T| = mg$. It may be constant (fixed throttle) or vary with time (a
+        throttle ramp, a decaying battery).
+  \item \textbf{Drag} $\vect D$: opposes the velocity relative to the air. At low Reynolds
+        number (very slow motion) it is roughly \emph{linear}, $\vect D = -c\,\vect v$, which
+        is the model used in Practical~1. At normal flight speeds it is
+        \emph{quadratic}:
+        \[
+          \vect D = -\tfrac12 \rho\, C_D A\, |\vect v|\, \vect v = -k\,|\vect v|\,\vect v,
+          \qquad k = \tfrac12 \rho C_D A,
+        \]
+        with air density $\rho \approx \SI{1.225}{\kilo\gram\per\cubic\metre}$, drag
+        coefficient $C_D$ and reference area $A$.
+\end{itemize}
+
+\begin{example}{Size of the drag coefficient}{kvalue}
+A small quadcopter with frontal area $A = \SI{0.08}{\square\metre}$ and $C_D \approx 1.0$
+has $k = \tfrac12 (1.225)(1.0)(0.08) \approx \SI{0.049}{\kilo\gram\per\metre}$. We therefore
+use $k = \SI{0.05}{\kilo\gram\per\metre}$ for a \SI{1.5}{\kilo\gram} drone in most examples.
+At \SI{10}{\metre\per\second} the drag is $kv^2 = \SI{5}{\newton}$, a third of the weight.
+\end{example}
+
+\subsection{One-dimensional reductions}
+\paragraph{Vertical motion.} With $z$ the altitude (up positive) and $v = \dot z$,
+\begin{equation}\label{eq:vert}
+  \dot z = v, \qquad m \dot v = T(t) - mg - k\,v|v| .
+\end{equation}
+Writing $v|v|$ instead of $v^2$ keeps the drag opposing the motion when $v < 0$ (descent).
+
+\paragraph{Horizontal motion.} With $x$ the forward position and $u = \dot x$,
+\begin{equation}\label{eq:horiz}
+  \dot x = u, \qquad m\dot u = T_x(t) - k\,u|u| ,
+\end{equation}
+where $T_x = T\sin\theta$ is the forward component of thrust when the drone is pitched by an
+angle $\theta$.
+
+\begin{warning}[Sign of the drag term]
+Writing $-k v^2$ is correct only while $v > 0$. During descent ($v<0$) the drag must point
+\emph{up}, i.e.\ be positive, but $-kv^2$ is negative. Always use $-k\,v|v|$ (or
+$-k\,|\vect v|\,\vect v$ in vector form) in code.
+\end{warning}
+
+\section{Self-Check}
+Answer these before moving on (answers in brackets).
+\begin{enumerate}
+  \item Write the first four terms of the Taylor series of $\sin h$ about $0$.
+        \hfill[$h - h^3/6 + h^5/120 - h^7/5040$]
+  \item If $y' = ty$, express $y''$ in terms of $t$ and $y$. \hfill[$y'' = y + t^2 y$]
+  \item An integration from $t=0$ to $t=5$ uses $h = 0.25$. How many steps?\hfill[20]
+  \item A method has global error $\Oh(h^2)$. By what factor does the error fall when $h$ is
+        divided by 10? \hfill[100]
+  \item A \SI{2}{\kilo\gram} drone hovers. What is the thrust? \hfill[\SI{19.62}{\newton}]
+  \item What is $k$ if $\rho = 1.2$, $C_D = 1.1$, $A = \SI{0.1}{\square\metre}$?
+        \hfill[\SI{0.066}{\kilo\gram\per\metre}]
+\end{enumerate}
+%% =====================================================================
+\chapter{Why Numerical Solvers? Where Formulas Fail}\label{ch:why}
+
+\begin{objectives}[In this chapter]
+The initial value problem and when it has a unique solution; three drone models that have
+no closed-form solution; how the special cases that \emph{do} have one serve as benchmarks.
+\end{objectives}
+
+\section{The Initial Value Problem}
+
+\begin{definition}{Initial value problem (IVP)}{ivp}
+Given a function $f(t,y)$, an initial time $t_0$ and an initial value $y_0$, find $y(t)$ with
+\[
+  y'(t) = f\big(t, y(t)\big), \qquad y(t_0) = y_0 .
+\]
+When $y$ is a vector $\vect y \in \mathbb{R}^d$ and $\vect f$ is vector-valued this is a
+\textbf{system} of $d$ first-order equations.
+\end{definition}
+
+\begin{theorem}{Existence and uniqueness (Picard--Lindel\"of)}{picard}
+If $f$ is continuous in $t$ and \textbf{Lipschitz} in $y$ on a region around $(t_0,y_0)$,
+i.e.\ $|f(t,y_1) - f(t,y_2)| \le L\,|y_1 - y_2|$ for some constant $L$, then the IVP has
+exactly one solution on some interval around $t_0$.
+\end{theorem}
+
+All drone models in this manual satisfy the hypothesis: their right-hand sides are built
+from polynomials in $v$, the continuous function $v|v|$, and continuous thrust profiles.
+The theorem guarantees that there \emph{is} a unique trajectory; it does not tell us how to
+write it down. The Lipschitz constant $L$ also controls how quickly small errors can grow,
+which will matter in the error analysis.
+
+\section{When Can We Solve Exactly?}
+Practical~1 solved every \emph{linear} first-order equation $y' + P(t)y = Q(t)$ with an
+integrating factor. Some nonlinear equations can also be solved: separable equations
+$y' = g(t)h(y)$ and Bernoulli equations, for instance. The vertical climb with constant thrust
+and quadratic drag is separable and has the exact solution (derived in
+Section~\ref{sec:climbexact})
+\[
+  v(t) = v_T \tanh(\omega t), \qquad z(t) = \frac{1}{b}\ln\cosh(\omega t).
+\]
+But the class of exactly solvable equations is small, and it is not closed under the small
+modelling changes engineers make every day.
+
+\section{Three Drone Models with No Closed-Form Solution}\label{sec:nosol}
+
+\begin{droneapp}{Ramped thrust with quadratic drag}{ramp}
+The pilot pushes the throttle smoothly, so that the thrust rises linearly from hover,
+$T(t) = mg + r\,t$. Then
+\[
+  m \dot v = r\,t - k v^2 \qquad (v \ge 0).
+\]
+This is a \textbf{Riccati equation} $\dot v = \alpha t - \beta v^2$. Its solution can be
+written only with Airy functions, special functions that are not elementary, and once the
+thrust is capped at its maximum (a corner in $T(t)$) even that representation must be pieced
+together by hand. A numerical method handles it with no extra effort
+(Section~\ref{sec:rampapp}).
+\end{droneapp}
+
+\begin{droneapp}{Two-dimensional flight with quadratic drag}{twod}
+A drone pitched forward by an angle $\theta$ has forward and vertical thrust components, and
+the drag acts along the full velocity vector:
+\[
+  m\dot u = T\sin\theta - k\sqrt{u^2+w^2}\;u, \qquad
+  m\dot w = T\cos\theta - mg - k\sqrt{u^2+w^2}\;w .
+\]
+The two equations are \textbf{coupled} through the speed $\sqrt{u^2 + w^2}$. There is no
+closed-form solution for general initial conditions.
+\end{droneapp}
+
+\begin{droneapp}{Battery sag}{battery}
+As the battery discharges its voltage falls, and with it the maximum thrust. A simple model
+is $T(t) = T_0\,(1 - \gamma t)$. Combined with quadratic drag this is again a Riccati
+equation with time-varying coefficients and no elementary solution.
+\end{droneapp}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.66\textwidth]{plot_drag_laws.pdf}
+\caption{Linear drag $c v$ (used in Practical~1) and quadratic drag $k v^2$ for
+$c = \SI{0.5}{\newton\second\per\metre}$ and $k = \SI{0.05}{\kilo\gram\per\metre}$. Below
+\SI{10}{\metre\per\second} the linear law over-predicts drag; above, it under-predicts it
+badly. The quadratic law is the physically correct one at flight speeds, and it makes the
+equation of motion nonlinear.}
+\label{fig:draglaws}
+\end{figure}
+
+\section{The Strategy of This Practical}
+\begin{enumerate}
+  \item Build numerical methods of increasing accuracy: Euler $\to$ Heun $\to$ RK4
+        (Chapters~\ref{ch:euler} and~\ref{ch:rk4}).
+  \item Test them on problems with known exact solutions (linear drag; quadratic-drag climb,
+        fall and coast) and \emph{measure} the error and its order.
+  \item Having verified the method, apply it with confidence to the problems without exact
+        solutions (ramped thrust, 2-D flight), and cross-check against an independent
+        professional solver, \texttt{scipy.\allowbreak integrate.\allowbreak solve\_ivp}.
+\end{enumerate}
+
+\begin{note}[Verification before application]
+This ``verify on a known case, then apply to the unknown case'' workflow is how flight
+simulation software is validated in industry. Never trust a simulation that has not first
+reproduced a case whose answer you already know.
+\end{note}
+
+%% =====================================================================
+\chapter{From Euler to Heun: The One-Step Family}\label{ch:euler}
+
+\begin{objectives}[In this chapter]
+Euler's method from Taylor series and from geometry; its error and its weaknesses; the
+improved Euler (Heun, RK2) method as a predictor--corrector; the general two-stage
+Runge--Kutta family and its order conditions.
+\end{objectives}
+
+\section{Euler's Method}\label{sec:eulermethod}
+
+\subsection{Derivation from Taylor series}
+Keep only the first two terms of the Taylor series of the exact solution:
+\[
+  y(t_n + h) = y(t_n) + h\,y'(t_n) + \frac{h^2}{2}\,y''(\xi)
+  = y(t_n) + h\,f\big(t_n, y(t_n)\big) + \Oh(h^2).
+\]
+Dropping the remainder and replacing exact values by approximations gives
+
+\begin{keypoint}[Euler's method]
+\[
+  y_{n+1} = y_n + h\,f(t_n, y_n), \qquad t_{n+1} = t_n + h .
+\]
+\end{keypoint}
+
+\subsection{Geometric meaning}
+At the current point $(t_n,y_n)$ the ODE tells us the slope $f(t_n,y_n)$ of the solution
+curve passing through it. Euler's method walks along this \emph{tangent line} for a time $h$.
+If the true solution curves away from its tangent (it is convex or concave), the method
+falls off the curve, and the next step starts from the wrong curve. Errors accumulate.
+
+\subsection{Error of Euler's method}
+The local truncation error is the dropped Taylor term $\tau_{n+1} = \tfrac{h^2}{2}y''(\xi)$,
+so Euler is a \textbf{first-order} method: local error $\Oh(h^2)$, global error $\Oh(h)$.
+Halving $h$ only halves the final error, while doubling the work.
+
+\begin{example}{Euler by hand}{eulerhand}
+Solve $y' = t + y$, $y(0) = 1$ with $h = 0.1$ up to $t = 0.3$. The exact solution is
+$y = 2\e^{t} - t - 1$.
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}c c c c c c@{}}
+\toprule
+$n$ & $t_n$ & $y_n$ & $f(t_n,y_n) = t_n + y_n$ & $y_{n+1} = y_n + 0.1 f$ & exact $y(t_{n+1})$\\
+\midrule
+0 & 0.0 & 1.000000 & 1.000000 & 1.100000 & 1.110342\\
+1 & 0.1 & 1.100000 & 1.200000 & 1.220000 & 1.242806\\
+2 & 0.2 & 1.220000 & 1.420000 & 1.362000 & 1.399718\\
+\bottomrule
+\end{tabular}
+\end{center}
+After three steps the error is $1.399718 - 1.362000 = 0.0377$, about 2.7\%. For a
+navigation system that would be unacceptable.
+\end{example}
+
+\section{The Improved Euler (Heun) Method}\label{sec:heun}
+
+\subsection{Idea: average the slopes at both ends}
+The exact solution satisfies $y(t_{n+1}) = y(t_n) + \int_{t_n}^{t_{n+1}} f\big(t,y(t)\big)\,\dd t$.
+Euler approximates the integral by a rectangle using the left-hand slope. A much better
+approximation is the \textbf{trapezoidal rule}, which averages the slopes at both ends:
+\[
+  \int_{t_n}^{t_{n+1}} f\,\dd t \approx \frac{h}{2}\Big[f(t_n,y_n) + f(t_{n+1}, y_{n+1})\Big].
+\]
+The trouble is that $y_{n+1}$ is what we are trying to find. Heun's solution: first
+\emph{predict} $y_{n+1}$ with an Euler step, then use the prediction in the slope at the right
+end and \emph{correct}.
+
+\begin{keypoint}[Heun's method (improved Euler, RK2)]
+\begin{align*}
+  k_1 &= f(t_n, y_n), &&\text{slope at the start}\\
+  k_2 &= f(t_n + h,\; y_n + h\,k_1), &&\text{slope at the Euler-predicted end}\\
+  y_{n+1} &= y_n + \frac{h}{2}\,(k_1 + k_2). &&\text{average of the two slopes}
+\end{align*}
+\end{keypoint}
+
+\begin{example}{Heun by hand}{heunhand}
+Same problem $y' = t+y$, $y(0)=1$, $h = 0.1$.
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}c c c c c c c@{}}
+\toprule
+$n$ & $t_n$ & $y_n$ & $k_1$ & $y_n + h k_1$ & $k_2$ & $y_{n+1}$\\
+\midrule
+0 & 0.0 & 1.000000 & 1.000000 & 1.100000 & 1.200000 & 1.110000\\
+1 & 0.1 & 1.110000 & 1.210000 & 1.231000 & 1.431000 & 1.242050\\
+2 & 0.2 & 1.242050 & 1.442050 & 1.386255 & 1.686255 & 1.398465\\
+\bottomrule
+\end{tabular}
+\end{center}
+Error at $t = 0.3$: $1.399718 - 1.398465 = 0.00125$, thirty times smaller than Euler's, for
+twice the work.
+\end{example}
+
+\section{The General Two-Stage Runge--Kutta Family}\label{sec:rk2family}
+
+Why are the weights in Heun's method $\tfrac12,\tfrac12$? Let us derive \emph{all} two-stage
+methods of second order. Consider
+\[
+  k_1 = f(t_n,y_n),\quad k_2 = f(t_n + c\,h,\; y_n + a\,h\,k_1),\quad
+  y_{n+1} = y_n + h\,(b_1 k_1 + b_2 k_2),
+\]
+with unknown constants $a, b_1, b_2, c$. Expand $k_2$ with the two-variable Taylor
+series~\eqref{eq:taylor2}:
+\[
+  k_2 = f + c h\, f_t + a h\, f f_y + \Oh(h^2).
+\]
+Hence
+\[
+  y_{n+1} = y_n + h(b_1 + b_2) f + h^2 b_2\,\big(c\,f_t + a\,f f_y\big) + \Oh(h^3).
+\]
+Compare with the exact Taylor series
+$y(t_n+h) = y + h f + \tfrac{h^2}{2}(f_t + f f_y) + \Oh(h^3)$. Matching coefficients of $h$
+and of $h^2$ (separately for $f_t$ and $f f_y$):
+
+\begin{keypoint}[Order conditions for two-stage RK methods]
+\[
+  b_1 + b_2 = 1, \qquad b_2\,c = \tfrac12, \qquad b_2\,a = \tfrac12 .
+\]
+\end{keypoint}
+
+Three equations, four unknowns: there is a one-parameter family of second-order methods.
+Taking $b_2$ as the free parameter:
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}l c c c l@{}}
+\toprule
+Method & $b_2$ & $c = a$ & $b_1$ & Formula\\
+\midrule
+Heun (improved Euler) & $\tfrac12$ & $1$ & $\tfrac12$ & $y_n + \tfrac h2(k_1 + k_2)$\\
+Midpoint (modified Euler) & $1$ & $\tfrac12$ & $0$ & $y_n + h\,f\big(t_n+\tfrac h2, y_n + \tfrac h2 k_1\big)$\\
+Ralston & $\tfrac34$ & $\tfrac23$ & $\tfrac14$ & $y_n + \tfrac h4(k_1 + 3k_2)$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{note}[No free lunch]
+No choice of parameters can make a two-stage method third order, because matching the $h^3$
+terms would need more freedom than four constants provide. To reach order four we need
+(at least) four stages. That is the classical RK4.
+\end{note}
+
+\section{Butcher Tableaux}
+A general explicit $s$-stage Runge--Kutta method
+\[
+  k_i = f\Big(t_n + c_i h,\; y_n + h\sum_{j<i} a_{ij} k_j\Big),\quad i = 1,\dots,s,
+  \qquad y_{n+1} = y_n + h\sum_{i=1}^{s} b_i k_i
+\]
+is summarised by its \textbf{Butcher tableau}, invented by J.~C.~Butcher:
+\[
+  \begin{array}{c|c}
+    \vect c & A\\ \hline & \vect b^{\mathsf T}
+  \end{array}
+  \qquad
+  \text{Euler: }\;
+  \begin{array}{c|c} 0 & \\ \hline & 1 \end{array}
+  \qquad
+  \text{Heun: }\;
+  \begin{array}{c|cc} 0 & & \\ 1 & 1 & \\ \hline & \tfrac12 & \tfrac12 \end{array}
+  \qquad
+  \text{Midpoint: }\;
+  \begin{array}{c|cc} 0 & & \\ \tfrac12 & \tfrac12 & \\ \hline & 0 & 1 \end{array}
+\]
+The entries $c_i$ say \emph{when} within the step each slope is sampled, the row $a_{ij}$ says
+\emph{where} (which earlier slopes are used to reach the sample point), and $b_i$ are the
+\emph{weights} in the final average.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_three_methods.pdf}
+\caption{Euler, Heun and RK4 on $y' = t + y$, $y(0)=1$ with $h = 0.2$. (a)~Euler visibly
+falls below the exact curve; Heun and RK4 are indistinguishable from it at this scale.
+(b)~The global error on a log scale: each method improves on the previous by one to two
+orders of magnitude.}
+\label{fig:threemethods}
+\end{figure}
+
+%% =====================================================================
+\chapter{The Classical Fourth-Order Runge--Kutta Method}\label{ch:rk4}
+
+\begin{objectives}[In this chapter]
+The RK4 formulas and their geometric meaning; why the weights are $1,2,2,1$; the order
+conditions and a full check that RK4 satisfies them; the connection with Simpson's rule;
+error estimation and step-size selection; numerical stability; the algorithm and its
+flowchart.
+\end{objectives}
+
+\section{The RK4 Formulas}
+
+\begin{keypoint}[Classical fourth-order Runge--Kutta method (RK4)]
+For $y' = f(t,y)$, $y(t_0) = y_0$, step size $h$:
+\begin{align*}
+  k_1 &= f\big(t_n,\; y_n\big)\\
+  k_2 &= f\big(t_n + \tfrac h2,\; y_n + \tfrac h2\,k_1\big)\\
+  k_3 &= f\big(t_n + \tfrac h2,\; y_n + \tfrac h2\,k_2\big)\\
+  k_4 &= f\big(t_n + h,\; y_n + h\,k_3\big)\\[3pt]
+  y_{n+1} &= y_n + \frac{h}{6}\big(k_1 + 2k_2 + 2k_3 + k_4\big), \qquad t_{n+1} = t_n + h .
+\end{align*}
+Butcher tableau:\quad
+$\begin{array}{c|cccc}
+ 0 & & & & \\
+ \tfrac12 & \tfrac12 & & & \\
+ \tfrac12 & 0 & \tfrac12 & & \\
+ 1 & 0 & 0 & 1 & \\ \hline
+   & \tfrac16 & \tfrac13 & \tfrac13 & \tfrac16
+\end{array}$
+\end{keypoint}
+
+\section{What the Four Slopes Mean}\label{sec:fourslopes}
+
+Each $k_i$ is a \emph{slope}, a value of $f$, i.e.\ a rate of change such as an acceleration
+or a velocity. They are sampled at four places inside the step:
+
+\begin{description}[leftmargin=1.2em,font=\sffamily\bfseries\color{dmTeal}]
+  \item[$k_1$, the start.] The slope at the beginning of the interval: exactly what Euler
+        uses.
+  \item[$k_2$, first midpoint estimate.] Use $k_1$ to walk half a step to
+        $\big(t_n + \tfrac h2,\, y_n + \tfrac h2 k_1\big)$ and evaluate the slope there.
+  \item[$k_3$, improved midpoint estimate.] Walk half a step again from $y_n$, but now along the
+        better slope $k_2$, and evaluate the slope at the new midpoint.
+  \item[$k_4$, the end.] Walk a \emph{full} step from $y_n$ along $k_3$ and evaluate the slope
+        at the end of the interval.
+\end{description}
+The final step uses the weighted average slope
+$\bar k = \tfrac16(k_1 + 2k_2 + 2k_3 + k_4)$, in which the two midpoint estimates count
+double.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{ill_rk4_slopes.png}
+\caption{Explanatory illustration (drawn in Python), for $y' = y$.
+\emph{Left:} one RK4 step of a deliberately large size. The four coloured arrows are the
+slopes $k_1$ (start), $k_2$ and $k_3$ (two midpoint estimates) and $k_4$ (end); the inset
+shows their weights $1{:}2{:}2{:}1$. The averaged slope (teal line) lands within $0.013$ of
+the true curve, whereas Euler's single slope (dashed red) misses by $0.56$. \emph{Right:}
+over many steps Euler drifts further and further below the curve, while RK4 stays on it.}
+\label{fig:ill-rk4}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=2.6cm,y=1.25cm,
+  slope/.style={line width=1.6pt,-{Latex[length=2.6mm]}},
+  dot/.style={circle,fill,inner sep=1.8pt}]
+  % y' = 0.45 y, y0 = 0.8, h = 4 (drawn with x-scale so that h spans 4 units -> 4*2.6cm too wide;
+  % we draw t in [0,4] with x=2.6cm/1.3 by using coordinates t/1.3)
+  \def\lam{0.45}
+  \fill[dmSky] (0,0) rectangle (4/1.3,5.3);
+  \draw[-{Stealth},thick] (-0.15,0) -- (3.55,0) node[below left]{$t$};
+  \draw[-{Stealth},thick] (0,-0.1) -- (0,5.6) node[left]{$y$};
+  \draw[dmNavy,line width=2pt,domain=-0.15:4.4,samples=60] plot ({\x/1.3},{0.8*exp(\lam*\x)});
+  \node[dmNavy,right] at ({4.4/1.3},{0.8*exp(\lam*4.4)}) {$y(t)$};
+  % grid lines
+  \foreach \tt/\lab in {0/{t_n},2/{t_n+\frac h2},4/{t_n+h}}{
+    \draw[dashed,dmGrey] ({\tt/1.3},0) -- ({\tt/1.3},5.3);
+    \node[below] at ({\tt/1.3},0) {$\lab$};}
+  % values: y0=0.8 k1=0.36 P2=1.52 k2=0.684 P3=2.168 k3=0.9756 P4=4.7024 k4=2.11608
+  \coordinate (P1) at (0,0.8);
+  \coordinate (P2) at ({2/1.3},1.52);
+  \coordinate (P3) at ({2/1.3},2.168);
+  \coordinate (P4) at ({4/1.3},4.7024);
+  \draw[dmRed,dotted,thick] (P1) -- (P2);
+  \draw[dmOrange,dotted,thick] (P1) -- (P3);
+  \draw[dmPurple,dotted,thick] (P1) -- (P4);
+  % slope arrows (dx = 1 in t units)
+  \draw[slope,dmRed]    (P1) -- ++({1/1.3},0.36)   node[pos=1.1,below right,font=\small]{$k_1$};
+  \draw[slope,dmOrange] (P2) -- ++({1/1.3},0.684)  node[pos=0.75,above left,font=\small]{$k_2$};
+  \draw[slope,dmPurple] (P3) -- ++({1/1.3},0.9756) node[pos=0.8,above left,font=\small]{$k_3$};
+  \draw[slope,dmGreen]  (P4) -- ++({0.35/1.3},{0.35*2.11608}) node[right,font=\small]{$k_4$};
+  \foreach \P/\c in {P1/dmRed,P2/dmOrange,P3/dmPurple,P4/dmGreen}{\node[dot,\c] at (\P){};}
+  % Euler and RK4 results
+  \draw[dmRed,dashed,thick] (P1) -- ({4/1.3},2.24) node[dot,fill=dmRed]{} node[right,font=\small,align=left]{Euler $y_n+hk_1$};
+  \draw[dmTeal,line width=1.4pt] (P1) -- ({4/1.3},4.663) node[dot,fill=dmTeal]{};
+  \node[dmTeal,font=\small,right] at ({4/1.3+0.05},4.25) {RK4: $y_n+\frac h6(k_1+2k_2+2k_3+k_4)$};
+  % labels of sample points
+  \node[font=\scriptsize,dmOrange,below right] at (P2) {$y_n+\frac h2k_1$};
+  \node[font=\scriptsize,dmPurple,left] at (P3) {$y_n+\frac h2k_2$\;};
+  \node[font=\scriptsize,dmPurple,left] at (P4) {$y_n+hk_3$\;};
+  \node[font=\scriptsize,dmRed,left] at (P1) {$y_n$\;};
+  \draw[{Latex}-{Latex},dmNavy] (0,-0.75) -- node[fill=white,font=\small]{$h$} ({4/1.3},-0.75);
+\end{tikzpicture}
+\caption{Geometric interpretation of one RK4 step over $[t_n, t_n + h]$ (drawn for
+$y' = 0.45\,y$ with an exaggerated step). The dotted lines show how each sample point is
+reached from $y_n$ using the previous slope; the arrows show the slope $k_i$ evaluated there.
+Euler (dashed red) uses only $k_1$ and lands far below the curve; RK4 (teal) uses the weighted
+average and lands almost on it.}
+\label{fig:tikz-slopes}
+\end{figure}
+
+\section{Why the Weights Are 1, 2, 2, 1: Simpson's Rule}\label{sec:simpson}
+
+Consider the special case where $f$ depends on $t$ only: $y' = f(t)$. Then the solution is
+just an integral, $y(t_{n+1}) = y(t_n) + \int_{t_n}^{t_n+h} f(t)\,\dd t$. In RK4 the $y$-arguments
+no longer matter, so
+\[
+  k_1 = f(t_n),\quad k_2 = k_3 = f\big(t_n + \tfrac h2\big),\quad k_4 = f(t_n + h),
+\]
+and the RK4 update becomes
+\[
+  y_{n+1} = y_n + \frac{h}{6}\Big[f(t_n) + 4 f\big(t_n + \tfrac h2\big) + f(t_n+h)\Big],
+\]
+which is exactly \textbf{Simpson's $\tfrac13$ rule} for the integral over one panel of width
+$h$. Simpson's rule is exact for cubic polynomials and has error $-\tfrac{h^5}{2880}f^{(4)}(\xi)$,
+which already shows the $\Oh(h^5)$ local error of RK4. The midpoint gets weight $4/6$; RK4
+splits it into two estimates $k_2$ and $k_3$ because when $f$ depends on $y$ the midpoint value
+of $y$ is not known and must itself be estimated, first crudely ($k_2$) and then better
+($k_3$).
+
+\section{Derivation: the Order Conditions}\label{sec:orderconds}
+
+A full derivation of RK4 repeats the procedure of Section~\ref{sec:rk2family} to fourth
+order: expand each $k_i$ in a two-variable Taylor series up to $h^3$, substitute into
+$y_n + h\sum b_i k_i$, and match with the Taylor series of the exact solution up to $h^4$. The
+algebra is long, but the result can be stated compactly. With $c_i = \sum_j a_{ij}$, an
+explicit four-stage method has order four if and only if the following \textbf{eight order
+conditions} hold (Butcher's conditions; see \cite{butcher2016,hairer1993}):
+
+\begin{center}
+\renewcommand{\arraystretch}{1.45}
+\begin{tabular}{@{}c l c l@{}}
+\toprule
+Order & Condition & Required & Classical RK4 check\\
+\midrule
+1 & $\sum_i b_i$ & $1$ & $\tfrac16 + \tfrac13 + \tfrac13 + \tfrac16 = 1$\\
+2 & $\sum_i b_i c_i$ & $\tfrac12$ & $\tfrac13\cdot\tfrac12 + \tfrac13\cdot\tfrac12 + \tfrac16\cdot 1 = \tfrac12$\\
+3 & $\sum_i b_i c_i^2$ & $\tfrac13$ & $\tfrac13\cdot\tfrac14 + \tfrac13\cdot\tfrac14 + \tfrac16 = \tfrac13$\\
+3 & $\sum_{i,j} b_i a_{ij} c_j$ & $\tfrac16$ & $\tfrac13\cdot\tfrac14 + \tfrac16\cdot\tfrac12 = \tfrac16$\\
+4 & $\sum_i b_i c_i^3$ & $\tfrac14$ & $\tfrac13\cdot\tfrac18 + \tfrac13\cdot\tfrac18 + \tfrac16 = \tfrac14$\\
+4 & $\sum_{i,j} b_i c_i a_{ij} c_j$ & $\tfrac18$ & $\tfrac13\cdot\tfrac12\cdot\tfrac14 + \tfrac16\cdot 1\cdot\tfrac12 = \tfrac18$\\
+4 & $\sum_{i,j} b_i a_{ij} c_j^2$ & $\tfrac1{12}$ & $\tfrac13\cdot\tfrac18 + \tfrac16\cdot\tfrac14 = \tfrac1{12}$\\
+4 & $\sum_{i,j,k} b_i a_{ij} a_{jk} c_k$ & $\tfrac1{24}$ & $\tfrac16\cdot 1\cdot\tfrac12\cdot\tfrac12 = \tfrac1{24}$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{How to read the check.} For classical RK4, $\vect c = (0, \tfrac12, \tfrac12, 1)$,
+$\vect b = (\tfrac16, \tfrac13, \tfrac13, \tfrac16)$ and the only non-zero $a_{ij}$ are
+$a_{21} = a_{32} = \tfrac12$ and $a_{43} = 1$. The inner sums are
+$(A\vect c)_i = \sum_j a_{ij}c_j = (0,\, 0,\, \tfrac14,\, \tfrac12)$ and
+$(A\vect c^2)_i = (0,\, 0,\, \tfrac18,\, \tfrac14)$, which give the entries in the table.
+
+\subsection{A full check on the test equation}
+For the linear test equation $y' = \lambda y$ we can verify the order directly. Write
+$z = h\lambda$:
+\begin{align*}
+  k_1 &= \lambda y_n,\\
+  k_2 &= \lambda\big(y_n + \tfrac h2 k_1\big) = \lambda y_n\big(1 + \tfrac z2\big),\\
+  k_3 &= \lambda\big(y_n + \tfrac h2 k_2\big) = \lambda y_n\big(1 + \tfrac z2 + \tfrac{z^2}4\big),\\
+  k_4 &= \lambda\big(y_n + h k_3\big) = \lambda y_n\big(1 + z + \tfrac{z^2}{2} + \tfrac{z^3}{4}\big).
+\end{align*}
+Therefore
+\[
+  y_{n+1} = y_n + \frac{z}{6}\,y_n\Big[6 + 3z + z^2 + \frac{z^3}{4}\Big]
+  = \Big(1 + z + \frac{z^2}{2} + \frac{z^3}{6} + \frac{z^4}{24}\Big)\,y_n .
+\]
+The exact solution satisfies $y(t_{n+1}) = \e^{z} y(t_n)$, and the bracket is precisely the
+Taylor series of $\e^{z}$ up to $z^4$. The first discrepancy is the $z^5/120$ term: local error
+$\Oh(h^5)$, global error $\Oh(h^4)$.
+
+\begin{theorem}{Accuracy of RK4}{rk4order}
+If $f$ is sufficiently smooth (four times continuously differentiable), the classical RK4
+method has local truncation error $\Oh(h^5)$ and global error $\Oh(h^4)$ on any fixed interval.
+Halving the step size reduces the global error by a factor of about $2^4 = 16$.
+\end{theorem}
+
+\section{How Local Errors Become a Global Error}\label{sec:accumulate}
+
+Theorem~\ref{thm:ltegte} can be proved in a few lines for Euler's method, and the proof shows
+exactly where the ``lost'' power of $h$ goes. Let $L$ be the Lipschitz constant of $f$ and
+$|y''| \le M$ on the interval, so that every local error satisfies
+$|\tau_{n+1}| \le \tfrac12 M h^2$.
+
+\step{Error recursion.} Subtract the Euler update $y_{n+1} = y_n + hf(t_n,y_n)$ from the exact
+relation $y(t_{n+1}) = y(t_n) + hf\big(t_n,y(t_n)\big) + \tau_{n+1}$:
+\[
+  E_{n+1} = E_n + h\Big[f\big(t_n,y(t_n)\big) - f(t_n,y_n)\Big] + \tau_{n+1}.
+\]
+\step{Bound.} The Lipschitz condition gives
+$|E_{n+1}| \le (1 + hL)\,|E_n| + \tfrac12 M h^2$.
+\step{Unroll.} With $E_0 = 0$ and the geometric sum
+$\sum_{j<n}(1+hL)^j = \big[(1+hL)^n - 1\big]/(hL)$,
+\[
+  |E_n| \le \frac{Mh}{2L}\Big[(1+hL)^n - 1\Big] \le \frac{Mh}{2L}\Big[\e^{L(t_n - t_0)} - 1\Big],
+\]
+using $1 + hL \le \e^{hL}$.
+
+\begin{keypoint}[What the bound says]
+The global error of Euler's method is at most a constant times $h$: first order. The factor
+$\e^{L(t_n-t_0)}$ shows that errors made early are amplified by the dynamics; long simulations
+of sensitive systems need smaller steps. The same argument applied to RK4, whose local
+error is $\Oh(h^5)$, gives a global error $\Oh(h^4)$.
+\end{keypoint}
+
+The proof also explains the picture in Figure~\ref{fig:ill-rk4}: each step starts on a
+slightly wrong solution curve (the error $E_n$), and the neighbouring solution curves of the
+ODE can carry that error forward, magnified by up to $1 + hL$ per step.
+
+\section{Choosing the Step Size}\label{sec:stepsize}
+
+\subsection{Physical time scales}
+The step must resolve the fastest change in the solution. If the dynamics have a time
+constant $\tau$ (Practical~1: $\tau = m/c$ for linear drag), a safe starting choice for RK4
+is
+\[
+  h \approx \frac{\tau}{10} \quad\text{to}\quad \frac{\tau}{5}.
+\]
+For quadratic drag near terminal velocity the effective time constant is
+$\tau = 1/(2\omega)$ with $\omega = \sqrt{ab}$ (Section~\ref{sec:climbexact}); for our standard
+climb $\tau \approx \SI{1.46}{\second}$, so $h = \SIrange{0.1}{0.25}{\second}$ is comfortable.
+
+\subsection{Step doubling and Richardson extrapolation}\label{sec:richardson}
+When the exact solution is unknown, compute the solution twice: once with step $h$ (result
+$y_h$) and once with step $h/2$ (result $y_{h/2}$). For a method of order $p$,
+$y - y_h \approx C h^p$ and $y - y_{h/2} \approx C (h/2)^p$. Eliminating $C$:
+
+\begin{keypoint}[Error estimate by step halving]
+\[
+  y - y_{h/2} \approx \frac{y_{h/2} - y_h}{2^{p} - 1}
+  \;\overset{p=4}{=}\; \frac{y_{h/2} - y_h}{15} .
+\]
+Adding this estimate to $y_{h/2}$ gives an improved value (\textbf{Richardson
+extrapolation}).
+\end{keypoint}
+
+\begin{example}{Step halving}{halving}
+For $y' = -2y$, $y(0)=1$, RK4 to $t=1$ gives $y_{0.2} = 0.135416015$ and
+$y_{0.1} = 0.135339548$. The estimate of the error in $y_{0.1}$ is
+$(0.135339548 - 0.135416015)/15 = -5.10\times10^{-6}$. The true error is
+$\e^{-2} - 0.135339548 = -4.27\times10^{-6}$. The estimate has the right sign and size.
+\end{example}
+
+\subsection{Adaptive step-size control}
+Professional solvers estimate the local error at every step, using either step halving or
+an \emph{embedded pair} of methods of orders $p$ and $p+1$ that share most of their stages,
+and then enlarge or shrink $h$ to keep the estimated error near a user tolerance. SciPy's
+default \texttt{solve\_ivp(method="RK45")} uses the Dormand--Prince 5(4) pair
+\cite{dormand1980}. You will compare your fixed-step RK4 with it in the lab.
+
+\section{Numerical Stability}\label{sec:stability}
+
+Accuracy is about small $h$. \textbf{Stability} is about what happens when $h$ is not small
+compared with the time scale of the problem: does the numerical solution stay bounded when the
+true solution decays?
+
+\subsection{The test equation}
+Linearise any ODE about a trajectory and its local behaviour is that of
+$y' = \lambda y$, with $\lambda = \partial f/\partial y$. For $\operatorname{Re}\lambda < 0$ the
+exact solution decays. Every Runge--Kutta method applied to the test equation gives
+$y_{n+1} = R(z)\,y_n$ with $z = h\lambda$, where $R$ is the \textbf{stability function}:
+\[
+  R_{\text{Euler}}(z) = 1 + z,\qquad
+  R_{\text{Heun}}(z) = 1 + z + \tfrac{z^2}{2},\qquad
+  R_{\text{RK4}}(z) = 1 + z + \tfrac{z^2}{2} + \tfrac{z^3}{6} + \tfrac{z^4}{24}.
+\]
+
+\begin{definition}{Region of absolute stability}{stabregion}
+The \textbf{region of absolute stability} of a method is the set of complex $z = h\lambda$ for
+which $|R(z)| \le 1$. If $h\lambda$ lies outside it, the numerical solution grows without
+bound even though the exact solution decays.
+\end{definition}
+
+For real negative $\lambda$ the stability intervals are:
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Method & stability interval on the real axis & largest stable $h$ for $\lambda<0$\\
+\midrule
+Euler & $-2 \le h\lambda \le 0$ & $h \le 2/|\lambda|$\\
+Heun (RK2) & $-2 \le h\lambda \le 0$ & $h \le 2/|\lambda|$\\
+RK4 & $-2.785 \le h\lambda \le 0$ & $h \le 2.785/|\lambda|$\\
+\bottomrule
+\end{tabular}
+\end{center}
+The RK4 bound $-2.7853$ is the negative root of $R_{\text{RK4}}(x) = 1$. On the imaginary
+axis (oscillatory problems) RK4 is stable for $|h\lambda| \le 2\sqrt2 \approx 2.83$, whereas
+Euler is unstable for every $h > 0$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.66\textwidth]{plot_stability_regions.pdf}
+\caption{Regions of absolute stability in the complex $h\lambda$ plane. RK4's region (teal)
+contains those of Heun (orange) and Euler (red) and also covers part of the imaginary axis.}
+\label{fig:stability}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_instability.pdf}
+\caption{Instability in action on $y' = -10y$. (a)~Euler: $h=0.15$ ($h\lambda = -1.5$)
+oscillates but decays; $h=0.21$ ($h\lambda = -2.1$) blows up. (b)~RK4: $h = 0.25$
+($h\lambda = -2.5$) is still stable; $h = 0.29$ ($h\lambda = -2.9$) lies outside the stability
+interval and grows.}
+\label{fig:instability}
+\end{figure}
+
+\begin{droneapp}{Stability limit for quadratic drag}{dragstab}
+For $\dot v = a - b\,v|v|$ the local ``$\lambda$'' is
+$\partial f/\partial v = -2b|v|$. It is most negative at the terminal velocity $v_T$, where
+$\lambda = -2bv_T = -2\omega$. For our standard drone ($m = \SI{1.5}{\kilo\gram}$,
+$T = \SI{20}{\newton}$, $k = \SI{0.05}{\kilo\gram\per\metre}$) $\omega = \SI{0.343}{\per\second}$,
+so RK4 is stable for $h \lesssim 2.785/0.685 \approx \SI{4.1}{\second}$. Stability is not the
+issue for this problem; accuracy is. Stiff problems (very fast motor or battery dynamics
+coupled to slow flight dynamics) are a different story and call for implicit methods.
+\end{droneapp}
+
+\section{Cost versus Accuracy}
+RK4 costs four evaluations of $f$ per step against one for Euler. Is it worth it? Almost
+always. Figure~\ref{fig:workprecision} plots the error against the total number of function
+evaluations for the drone climb problem of Chapter~\ref{ch:apps}. For an error of
+$10^{-3}$~m, Euler would need more than $10^{4}$ evaluations whereas RK4 needs fewer than $100$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.66\textwidth]{plot_work_precision.pdf}
+\caption{Work--precision diagram for the quadratic-drag climb over \SI{10}{\second}. For any
+error target below about \SI{1}{\metre}, RK4 is the cheapest of the three methods.}
+\label{fig:workprecision}
+\end{figure}
+
+\section{The RK4 Algorithm and Flowchart}\label{sec:algorithm}
+
+\begin{labsheet}{Algorithm RK4 (fixed step)}
+\textbf{Input:} function $f(t,y)$; initial time $t_0$; initial value $y_0$; step $h$; number of
+steps $N$.\\
+\textbf{Output:} arrays $t_0,\dots,t_N$ and $y_0,\dots,y_N$.
+\begin{enumerate}[label=\textbf{Step \arabic*.},leftmargin=4.2em]
+  \item Set $n = 0$; store $(t_0, y_0)$.
+  \item While $n < N$:
+  \begin{enumerate}[label=(\alph*)]
+    \item $k_1 = f(t_n, y_n)$
+    \item $k_2 = f(t_n + h/2,\; y_n + h k_1/2)$
+    \item $k_3 = f(t_n + h/2,\; y_n + h k_2/2)$
+    \item $k_4 = f(t_n + h,\; y_n + h k_3)$
+    \item $y_{n+1} = y_n + (h/6)(k_1 + 2k_2 + 2k_3 + k_4)$
+    \item $t_{n+1} = t_n + h$; store $(t_{n+1}, y_{n+1})$
+    \item $n \leftarrow n + 1$
+  \end{enumerate}
+  \item Output the table and plot $y_n$ against $t_n$. Stop.
+\end{enumerate}
+\end{labsheet}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=7mm,
+  base/.style={draw,thick,font=\sffamily\small,align=center,minimum width=46mm,minimum height=8mm},
+  term/.style={base,rounded rectangle,fill=dmNavy,text=white,minimum width=30mm},
+  io/.style={base,trapezium,trapezium left angle=72,trapezium right angle=108,fill=dmSky,draw=dmNavy,minimum width=40mm},
+  proc/.style={base,rectangle,rounded corners=2pt,fill=white,draw=dmTeal},
+  kbox/.style={base,rectangle,fill=dmTeal!8,draw=dmTeal,minimum width=62mm,align=left},
+  dec/.style={base,diamond,aspect=2.4,fill=orange!10,draw=dmOrange,minimum width=30mm,inner sep=1pt},
+  arr/.style={-{Latex[length=2.5mm]},thick,dmNavy}]
+  \node[term] (start) {Start};
+  \node[io,below=of start] (in) {Input $f(t,y)$, $t_0$, $y_0$, $h$, $N$};
+  \node[proc,below=of in] (init) {$n \leftarrow 0$;\ store $(t_0,y_0)$};
+  \node[dec,below=of init] (dec) {$n < N$\,?};
+  \node[kbox,below=9mm of dec] (ks) {%
+    $k_1 = f(t_n,\,y_n)$\\
+    $k_2 = f(t_n+\tfrac h2,\,y_n+\tfrac h2 k_1)$\\
+    $k_3 = f(t_n+\tfrac h2,\,y_n+\tfrac h2 k_2)$\\
+    $k_4 = f(t_n+h,\,y_n+h k_3)$};
+  \node[proc,below=of ks,minimum width=62mm] (upd) {$y_{n+1} = y_n + \tfrac h6(k_1+2k_2+2k_3+k_4)$\\ $t_{n+1} = t_n + h$};
+  \node[proc,below=of upd] (store) {store $(t_{n+1},y_{n+1})$;\ \ $n \leftarrow n+1$};
+  \node[io,right=18mm of dec] (out) {Output table,\\ plot $y_n$ vs $t_n$};
+  \node[term,below=of out] (stop) {Stop};
+  \draw[arr] (start) -- (in);
+  \draw[arr] (in) -- (init);
+  \draw[arr] (init) -- (dec);
+  \draw[arr] (dec) -- node[right,font=\sffamily\small]{Yes} (ks);
+  \draw[arr] (ks) -- (upd);
+  \draw[arr] (upd) -- (store);
+  \draw[arr] (store.west) -- ++(-12mm,0) |- (dec.west);
+  \draw[arr] (dec) -- node[above,font=\sffamily\small]{No} (out);
+  \draw[arr] (out) -- (stop);
+\end{tikzpicture}
+\caption{Flowchart of the fixed-step RK4 algorithm.}
+\label{fig:flowchart}
+\end{figure}
+
+\begin{warning}[Common mistakes in RK4]
+\begin{itemize}
+  \item Using $y_n + h k_1$ (a full step) instead of $y_n + \tfrac h2 k_1$ in $k_2$.
+  \item Evaluating $k_3$ from $k_1$ instead of from $k_2$.
+  \item Forgetting to advance the \emph{time} argument: $k_2, k_3$ use $t_n + h/2$ and $k_4$
+        uses $t_n + h$. For autonomous equations ($f$ independent of $t$) this mistake is
+        invisible; for ramped thrust it silently ruins the accuracy.
+  \item Weights $\tfrac h4$ or $\tfrac h6(k_1+k_2+k_3+k_4)$ instead of
+        $\tfrac h6(k_1+2k_2+2k_3+k_4)$.
+  \item In systems: updating $z$ with the new $v$ before computing all slopes. All
+        components of $\vect k_i$ must be computed from the \emph{same} intermediate state.
+\end{itemize}
+\end{warning}
+%% =====================================================================
+\chapter{Systems and Second-Order Equations of Motion}\label{ch:systems}
+
+\begin{objectives}[In this chapter]
+Reducing a second-order equation to a first-order system; RK4 in vector form; a fully
+worked step for a drone's altitude and velocity; the state vector for two-dimensional flight.
+\end{objectives}
+
+\section{From One Second-Order Equation to Two First-Order Equations}
+
+Newton's law gives a \emph{second-order} equation for the position:
+\[
+  m\,\ddot z = F(t, z, \dot z).
+\]
+RK4 as written in Chapter~\ref{ch:rk4} handles only first-order equations. The remedy is to
+introduce the velocity as a second unknown.
+
+\begin{keypoint}[Reduction of order]
+Define the \textbf{state vector} $\vect y = \begin{pmatrix} z\\ v\end{pmatrix}$ with $v = \dot z$.
+Then
+\[
+  \frac{\dd}{\dd t}\begin{pmatrix} z\\ v\end{pmatrix}
+  = \begin{pmatrix} v\\ F(t,z,v)/m\end{pmatrix}
+  \equiv \vect f(t, \vect y),
+  \qquad
+  \vect y(t_0) = \begin{pmatrix} z_0\\ v_0\end{pmatrix}.
+\]
+\end{keypoint}
+
+The same trick works for any order: an $n$-th order equation
+$y^{(n)} = g(t, y, y', \dots, y^{(n-1)})$ becomes a system of $n$ first-order equations for
+$\big(y, y', \dots, y^{(n-1)}\big)$.
+
+\begin{example}{Reducing a damped oscillator}{oscred}
+$y'' + 3y' + 2y = 0$, $y(0)=1$, $y'(0)=0$. Set $y_1 = y$, $y_2 = y'$:
+\[
+  y_1' = y_2, \qquad y_2' = -2y_1 - 3y_2, \qquad y_1(0) = 1,\ y_2(0) = 0 .
+\]
+\end{example}
+
+\begin{example}{Reducing the drone climb}{climbred}
+$m\ddot z = T - mg - k\dot z|\dot z|$. With $a = (T - mg)/m$ and $b = k/m$:
+\[
+  \dot z = v, \qquad \dot v = a - b\,v|v| .
+\]
+\end{example}
+
+\section{RK4 in Vector Form}
+
+The RK4 formulas are applied \emph{componentwise}, with every $\vect k_i$ now a vector of
+slopes, one per state variable:
+\begin{align*}
+  \vect k_1 &= \vect f(t_n, \vect y_n), &
+  \vect k_2 &= \vect f\big(t_n + \tfrac h2,\, \vect y_n + \tfrac h2 \vect k_1\big),\\
+  \vect k_3 &= \vect f\big(t_n + \tfrac h2,\, \vect y_n + \tfrac h2 \vect k_2\big), &
+  \vect k_4 &= \vect f\big(t_n + h,\, \vect y_n + h \vect k_3\big),
+\end{align*}
+\[
+  \vect y_{n+1} = \vect y_n + \frac h6\big(\vect k_1 + 2\vect k_2 + 2\vect k_3 + \vect k_4\big).
+\]
+For the drone, each $\vect k_i = (k_i^{z}, k_i^{v})$: the first component is a velocity
+(the slope of $z$) and the second an acceleration (the slope of $v$).
+
+\begin{note}[The structure of the slopes]
+Because $\dot z = v$, the $z$-slope of each stage is simply the $v$-value at that stage's
+sample point: $k_1^z = v_n$, $k_2^z = v_n + \tfrac h2 k_1^v$, $k_3^z = v_n + \tfrac h2 k_2^v$,
+$k_4^z = v_n + h k_3^v$. This is a useful check on hand calculations.
+\end{note}
+
+\section{A Worked Step for the Drone Climb}\label{sec:systemstep}
+
+\begin{example}{One RK4 step for altitude and velocity}{systemstep}
+A \SI{2}{\kilo\gram} drone starts from hover at $z=0$, $v=0$ when the thrust is set to
+$T = \SI{24}{\newton}$. Drag coefficient $k = \SI{0.1}{\kilo\gram\per\metre}$. Then
+$a = (24 - 19.62)/2 = \SI{2.19}{\metre\per\second\squared}$ and $b = 0.1/2 = \SI{0.05}{\per\metre}$.
+Take $h = \SI{0.5}{\second}$.
+
+\step{Stage 1} at $(z,v) = (0, 0)$:\quad
+$k_1^z = 0$,\quad $k_1^v = 2.19 - 0.05(0)^2 = 2.19$.
+
+\step{Stage 2} at $\big(0 + 0.25\cdot 0,\; 0 + 0.25\cdot 2.19\big) = (0,\, 0.5475)$:\quad
+$k_2^z = 0.5475$,\quad $k_2^v = 2.19 - 0.05(0.5475)^2 = 2.175012$.
+
+\step{Stage 3} at $\big(0 + 0.25\cdot 0.5475,\; 0 + 0.25\cdot 2.175012\big) = (0.136875,\, 0.543753)$:\quad
+$k_3^z = 0.543753$,\quad $k_3^v = 2.19 - 0.05(0.543753)^2 = 2.175217$.
+
+\step{Stage 4} at $\big(0 + 0.5\cdot 0.543753,\; 0 + 0.5\cdot 2.175217\big) = (0.271877,\, 1.087608)$:\quad
+$k_4^z = 1.087608$,\quad $k_4^v = 2.19 - 0.05(1.087608)^2 = 2.130855$.
+
+\step{Update}
+\begin{align*}
+  z_1 &= 0 + \tfrac{0.5}{6}\big(0 + 2(0.5475) + 2(0.543753) + 1.087608\big) = 0.272510\ \text{m},\\
+  v_1 &= 0 + \tfrac{0.5}{6}\big(2.19 + 2(2.175012) + 2(2.175217) + 2.130855\big) = 1.085109\ \text{m/s}.
+\end{align*}
+\answer{Exact values (Section~\ref{sec:climbexact}): $z(0.5) = 0.272510$~m,
+$v(0.5) = 1.085116$~m/s. The RK4 errors are below $10^{-5}$.}
+\end{example}
+
+\section{The State Vector for Two-Dimensional Flight}
+
+For flight in a vertical plane the state has four components,
+$\vect y = (x, z, u, w)^{\mathsf T}$, with forward and vertical positions and velocities, and
+\[
+  \vect f(t,\vect y) = \begin{pmatrix}
+    u\\ w\\ \big(T_x(t) - k\,V u\big)/m\\ \big(T_z(t) - mg - k\,V w\big)/m
+  \end{pmatrix},
+  \qquad V = \sqrt{u^2 + w^2}.
+\]
+Nothing in the RK4 algorithm changes: the code that works for a scalar works unchanged for a
+NumPy array of any length. Three-dimensional flight simply adds $(y, v_y)$ to make a
+six-component state.
+
+\begin{droneapp}{Why a state vector is natural for drones}{statevec}
+Flight controllers and state estimators (for example, extended Kalman filters) all work with
+a state vector: position, velocity, attitude, sensor biases. The prediction step of such a
+filter is exactly ``integrate $\dot{\vect y} = \vect f(t,\vect y)$ forward by one time
+step'', and RK4 is a standard choice for it.
+\end{droneapp}
+
+%% =====================================================================
+\chapter{UAV Applications and Accuracy Studies}\label{ch:apps}
+
+\begin{objectives}[In this chapter]
+Model and simulate a UAV under gravity, thrust and drag: warm-up with linear drag; vertical
+climb with quadratic drag (exact solution and RK4); motor failure; horizontal coasting;
+ramped thrust (no exact solution); two-dimensional pitched flight. Then measure accuracy
+against step size and confirm the orders of Euler, Heun and RK4.
+\end{objectives}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{ill_uav_forces.png}
+\caption{Explanatory illustration (drawn in Python): a quadcopter in
+forward climbing flight. The rotor thrust $\vect T$ acts along the tilted body axis, the weight
+$m\vect g$ acts vertically down, and the aerodynamic drag $\vect D = -k|\vect v|\vect v$ opposes
+the velocity $\vect v$ and grows with the square of the speed (inset). The faded copies show
+the motion trail; the white streamlines show the air flowing past the drone in its own frame.}
+\label{fig:ill-forces}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=1.0,
+  force/.style={-{Latex[length=4mm,width=2.6mm]},line width=2.2pt}]
+  \begin{scope}[rotate=-12]
+  \draw[thick,fill=dmSky] (-2.6,-0.15) rectangle (2.6,0.15);
+  \foreach \s in {-1,1}{
+    \draw[thick,fill=gray!40] (\s*2.35,0.15) rectangle (\s*2.05,0.5);
+    \draw[very thick,dmNavy] (\s*2.2-0.9,0.62) -- (\s*2.2+0.9,0.62);
+    \draw[thick] (\s*2.2,0.5) -- (\s*2.2,0.62);}
+  \draw[thick,fill=dmOrange!80,rounded corners=4pt] (-0.8,-0.45) rectangle (0.8,0.45);
+  \node[font=\sffamily\bfseries\small,white] at (0,0) {$m$};
+  \draw[force,dmGreen] (0,0.45) -- (0,3.0) node[above]{$\vect T$\ \small(thrust)};
+  \draw[dashed,dmGrey] (0,0) -- (0,-1.2);
+  \end{scope}
+  \fill (0,0) circle (1.4pt);
+  \draw[force,dmRed] (0,-0.45) -- (0,-2.8) node[below]{$m\vect g$\ \small(weight)};
+  \draw[force,dmNavy,dashed] (0.5,0.2) -- ++(28:2.6) node[right]{$\vect v$\ \small(velocity)};
+  \draw[force,dmOrange] (-0.4,-0.2) -- ++(208:1.9) node[below left]{$\vect D=-k|\vect v|\vect v$};
+  % pitch angle
+  \draw[dmGrey,thin] (0,0) -- (0,2.2);
+  \draw[dmGreen!70!black,-{Stealth}] (0,1.7) arc (90:78:1.7) node[midway,above,font=\small]{$\theta$};
+  % axes
+  \begin{scope}[shift={(4.6,-2.2)}]
+    \draw[-{Stealth[length=3mm]},thick,dmNavy] (0,0) -- (1.2,0) node[right]{$x$ (forward)};
+    \draw[-{Stealth[length=3mm]},thick,dmNavy] (0,0) -- (0,1.2) node[above]{$z$ (up)};
+  \end{scope}
+  \node[draw=dmNavy,thick,rounded corners,fill=white,font=\small,align=left] at (-6.2,2.4)
+       {$m\dot u = T\sin\theta - kVu$\\[2pt] $m\dot w = T\cos\theta - mg - kVw$\\[2pt] $V = \sqrt{u^2+w^2}$};
+  \node[draw=dmNavy,thick,rounded corners,fill=white,font=\small,align=left] at (-6.2,-2.2)
+       {vertical only ($\theta = 0$):\\ $m\dot v = T - mg - kv|v|$};
+\end{tikzpicture}
+\caption{Free-body diagram of a point-mass UAV pitched forward by $\theta$. Thrust acts along
+the body axis, weight vertically down, and drag opposite to the velocity.}
+\label{fig:fbd}
+\end{figure}
+
+\paragraph{Standard parameters.} Unless stated otherwise:
+$m = \SI{1.5}{\kilo\gram}$, $g = \SI{9.81}{\metre\per\second\squared}$ (so $mg = \SI{14.715}{\newton}$),
+$k = \SI{0.05}{\kilo\gram\per\metre}$ ($b = k/m = \tfrac1{30}\,\si{\per\metre}$).
+
+\section{Warm-Up: Linear Drag (Link with Practical 1)}\label{sec:lineardrag}
+
+In Practical~1 we solved $m\dot v = T - mg - cv$ exactly:
+$v(t) = v_T\big(1 - \e^{-t/\tau}\big)$, $v_T = (T-mg)/c$, $\tau = m/c$. With
+$T = \SI{18}{\newton}$, $c = \SI{0.5}{\newton\second\per\metre}$: $v_T = \SI{6.57}{\metre\per\second}$,
+$\tau = \SI{3}{\second}$. This exact solution is the perfect first test for our solvers.
+
+\begin{table}[H]
+\centering
+\caption{Linear-drag climb with the large step $h = \SI{1}{\second}$: velocity in m/s.}
+\label{tab:linear}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}c S[table-format=1.4] S[table-format=1.4] S[table-format=1.4] S[table-format=1.4] c@{}}
+\toprule
+$t$ (s) & {Euler} & {Heun} & {RK4} & {Exact} & $|$RK4 error$|$\\
+\midrule
+0 & 0.0000 & 0.0000 & 0.0000 & 0.0000 & 0\\
+1 & 2.1900 & 1.8250 & 1.8622 & 1.8624 & $2.1\times10^{-4}$\\
+2 & 3.6500 & 3.1431 & 3.1965 & 3.1968 & $3.1\times10^{-4}$\\
+3 & 4.6233 & 4.0950 & 4.1527 & 4.1530 & $3.3\times10^{-4}$\\
+4 & 5.2722 & 4.7825 & 4.8379 & 4.8382 & $3.1\times10^{-4}$\\
+5 & 5.7048 & 5.2790 & 5.3288 & 5.3291 & $2.8\times10^{-4}$\\
+6 & 5.9932 & 5.6376 & 5.6806 & 5.6808 & $2.4\times10^{-4}$\\
+7 & 6.1855 & 5.8966 & 5.9327 & 5.9329 & $2.0\times10^{-4}$\\
+8 & 6.3136 & 6.0837 & 6.1133 & 6.1135 & $1.7\times10^{-4}$\\
+9 & 6.3991 & 6.2188 & 6.2428 & 6.2429 & $1.3\times10^{-4}$\\
+10 & 6.4561 & 6.3163 & 6.3355 & 6.3356 & $1.1\times10^{-4}$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.68\textwidth]{plot_linear_drag.pdf}
+\caption{Linear-drag climb, $h = \SI{1}{\second}$. Even with a step one third of the time
+constant, RK4 reproduces the exact Practical~1 solution to four significant figures. Euler
+overshoots by up to \SI{0.47}{\metre\per\second}.}
+\label{fig:lineardrag}
+\end{figure}
+
+\section{Vertical Climb with Quadratic Drag}\label{sec:climb}
+
+\subsection{Model}
+With constant thrust $T > mg$ and upward velocity $v \ge 0$:
+\begin{equation}\label{eq:climbquad}
+  \dot z = v, \qquad \dot v = a - b v^2, \qquad a = \frac{T - mg}{m},\quad b = \frac{k}{m},
+  \qquad z(0) = v(0) = 0 .
+\end{equation}
+With $T = \SI{20}{\newton}$: $a = \SI{3.5233}{\metre\per\second\squared}$,
+$b = \SI{0.03333}{\per\metre}$.
+
+\subsection{Exact solution}\label{sec:climbexact}
+The velocity equation is separable. Define the \textbf{terminal velocity} $v_T = \sqrt{a/b}$
+(where $\dot v = 0$) and the rate $\omega = \sqrt{ab}$. Then
+\[
+  \int_0^{v} \frac{\dd v}{a - b v^2} = \int_0^{t}\dd t
+  \quad\Longrightarrow\quad
+  \frac{1}{b}\int_0^{v}\frac{\dd v}{v_T^2 - v^2} = \frac{1}{b\,v_T}\operatorname{artanh}\frac{v}{v_T} = t .
+\]
+Since $b v_T = \sqrt{ab} = \omega$, and integrating once more for $z$ (using
+$\int \tanh = \ln\cosh$ and $v_T/\omega = 1/b$):
+
+\begin{keypoint}[Climb under quadratic drag: exact solution]
+\[
+  v(t) = v_T \tanh(\omega t), \qquad z(t) = \frac{1}{b}\,\ln\cosh(\omega t),
+  \qquad v_T = \sqrt{\frac{a}{b}},\quad \omega = \sqrt{ab}.
+\]
+For the standard drone, $v_T = \SI{10.281}{\metre\per\second}$, $\omega = \SI{0.3427}{\per\second}$.
+\end{keypoint}
+
+\begin{note}[Checking the solution]
+$\dot v = v_T\omega\,\mathrm{sech}^2(\omega t) = v_T\omega\big(1 - \tanh^2\omega t\big)
+= a - b v^2$, because $v_T\omega = a$ and $v_T\omega/v_T^2 = b$. \checkmark
+\end{note}
+
+\subsection{RK4 versus Euler versus exact}
+
+\begin{table}[H]
+\centering
+\caption{Quadratic-drag climb, $h = \SI{1}{\second}$. Altitude $z$ in m and velocity $v$ in m/s.}
+\label{tab:climb}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}c S[table-format=2.4] S[table-format=2.4] S[table-format=2.4] S[table-format=2.4] S[table-format=2.4] S[table-format=2.4]@{}}
+\toprule
+ & \multicolumn{3}{c}{altitude $z$ (m)} & \multicolumn{3}{c}{velocity $v$ (m/s)}\\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+$t$ (s) & {Euler} & {RK4} & {Exact} & {Euler} & {RK4} & {Exact}\\
+\midrule
+0 & 0.0000 & 0.0000 & 0.0000 & 0.0000 & 0.0000 & 0.0000\\
+1 & 0.0000 & 1.7282 & 1.7282 & 3.5233 & 3.3912 & 3.3916\\
+2 & 3.5233 & 6.5554 & 6.5555 & 6.6329 & 6.1161 & 6.1174\\
+3 & 10.1562 & 13.6607 & 13.6605 & 8.6897 & 7.9463 & 7.9488\\
+4 & 18.8459 & 22.2041 & 22.2040 & 9.6960 & 9.0328 & 9.0358\\
+5 & 28.5419 & 31.5691 & 31.5699 & 10.0856 & 9.6315 & 9.6341\\
+6 & 38.6275 & 41.3771 & 41.3790 & 10.2183 & 9.9479 & 9.9499\\
+7 & 48.8458 & 51.4166 & 51.4194 & 10.2612 & 10.1115 & 10.1128\\
+8 & 59.1070 & 61.5749 & 61.5784 & 10.2748 & 10.1951 & 10.1960\\
+9 & 69.3817 & 71.7937 & 71.7978 & 10.2791 & 10.2375 & 10.2381\\
+10 & 79.6608 & 82.0433 & 82.0477 & 10.2804 & 10.2591 & 10.2594\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two features of Table~\ref{tab:climb} deserve comment. First, Euler's altitude after one step is
+\emph{zero}: Euler updates $z$ with the \emph{old} velocity $v_0 = 0$. RK4's $z$-slopes, by
+contrast, use the velocity at the midpoints and end of the step. Second, Euler's
+velocity overshoots, approaching $v_T$ too fast, because it uses the acceleration at the start
+of each step, which is always the largest in the step.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_climb_quadratic.pdf}
+\caption{Climb under quadratic drag with $h = \SI{1}{\second}$. (a)~Altitude: Euler lags by
+\SI{2.4}{\metre} at $t = \SI{10}{\second}$, RK4 by \SI{4}{\milli\metre}. (b)~Velocity: both
+approach the terminal velocity $v_T = \SI{10.28}{\metre\per\second}$, Euler too early.}
+\label{fig:climbquad}
+\end{figure}
+
+\section{Motor Failure: Falling with Quadratic Drag}\label{sec:fall}
+
+If all motors stop, $T = 0$ and the drone falls. With downward velocity negative,
+\[
+  \dot z = v, \qquad \dot v = -g - b\,v|v| = -g + b v^2 \quad (v<0).
+\]
+For the falling speed $s = -v > 0$ this is $\dot s = g - b s^2$, the same equation as the climb
+with $a$ replaced by $g$. Hence
+
+\begin{keypoint}[Free fall with quadratic drag]
+\[
+  v(t) = -v_T\tanh\!\Big(\frac{g t}{v_T}\Big),\qquad
+  z(t) = z_0 - \frac1b\ln\cosh\!\Big(\frac{g t}{v_T}\Big),\qquad
+  v_T = \sqrt{\frac{g}{b}} = \sqrt{\frac{mg}{k}} .
+\]
+For the standard drone the terminal falling speed is $v_T = \SI{17.16}{\metre\per\second}$
+(\SI{62}{\kilo\metre\per\hour}).
+\end{keypoint}
+
+\begin{table}[H]
+\centering
+\caption{Fall from rest, RK4 with $h = \SI{0.5}{\second}$: distance fallen and falling speed.}
+\label{tab:fall}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}c S[table-format=2.4] S[table-format=2.4] S[table-format=2.4] S[table-format=2.4]@{}}
+\toprule
+$t$ (s) & {distance, RK4 (m)} & {distance, exact (m)} & {speed, RK4 (m/s)} & {speed, exact (m/s)}\\
+\midrule
+0 & 0.0000 & 0.0000 & 0.0000 & 0.0000\\
+1 & 4.6588 & 4.6589 & 8.8634 & 8.8642\\
+2 & 16.4171 & 16.4171 & 13.9905 & 13.9926\\
+3 & 31.6258 & 31.6263 & 16.0779 & 16.0799\\
+4 & 48.1327 & 48.1340 & 16.8039 & 16.8051\\
+5 & 65.0780 & 65.0798 & 17.0423 & 17.0428\\
+6 & 82.1659 & 82.1680 & 17.1191 & 17.1193\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_motor_failure.pdf}
+\caption{Motor failure at \SI{100}{\metre}. (a)~Height above ground: drag delays impact from
+\SI{4.5}{\second} (vacuum) to \SI{7.04}{\second}. (b)~Falling speed saturates at
+$v_T = \SI{17.16}{\metre\per\second}$. RK4 with $h = \SI{0.5}{\second}$ lies on the exact
+curves; Euler visibly does not.}
+\label{fig:fall}
+\end{figure}
+
+\begin{droneapp}{Impact speed and parachute sizing}{impact}
+Solving $z(t) = 0$ from $z_0 = \SI{100}{\metre}$ gives $t = \SI{7.041}{\second}$ and an impact
+speed of \SI{17.14}{\metre\per\second}, almost the terminal speed. The kinetic energy is
+$\tfrac12(1.5)(17.14)^2 \approx \SI{220}{\joule}$. Regulations in many countries limit the
+impact energy of drones flown over people, which is why recovery parachutes are fitted: a
+parachute multiplies $k$ by a large factor and reduces $v_T = \sqrt{mg/k}$ accordingly.
+\end{droneapp}
+
+\section{Horizontal Motion: Acceleration and Coasting}\label{sec:horizontal}
+
+\subsection{Accelerating forward}
+With constant forward thrust $T_x$, $m\dot u = T_x - k u|u|$ has the same $\tanh$ solution
+as the climb with $a = T_x/m$: $u(t) = u_T\tanh(\omega t)$, $u_T = \sqrt{T_x/k}$.
+
+\subsection{Coasting with thrust off}
+If the forward thrust is removed at speed $u_0$, then $\dot x = u$, $\dot u = -b u^2$ ($u>0$).
+Separating variables, $-1/u = -bt - 1/u_0$, so
+
+\begin{keypoint}[Coasting under quadratic drag]
+\[
+  u(t) = \frac{u_0}{1 + b u_0 t}, \qquad x(t) = \frac{1}{b}\ln\big(1 + b u_0 t\big).
+\]
+The speed decays only like $1/t$, much more slowly than the exponential decay produced by
+linear drag, and the distance grows without bound (logarithmically).
+\end{keypoint}
+
+\begin{table}[H]
+\centering
+\caption{Coasting from $u_0 = \SI{12}{\metre\per\second}$, $b = \tfrac1{30}\,\si{\per\metre}$,
+with the large step $h = \SI{2}{\second}$.}
+\label{tab:coast}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}c S[table-format=2.4] S[table-format=2.4] S[table-format=2.4] S[table-format=2.3] S[table-format=2.3] S[table-format=2.3]@{}}
+\toprule
+ & \multicolumn{3}{c}{speed $u$ (m/s)} & \multicolumn{3}{c}{distance $x$ (m)}\\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+$t$ (s) & {Euler} & {RK4} & {Exact} & {Euler} & {RK4} & {Exact}\\
+\midrule
+0 & 12.0000 & 12.0000 & 12.0000 & 0.000 & 0.000 & 0.000\\
+2 & 2.4000 & 6.6293 & 6.6667 & 24.000 & 17.303 & 17.634\\
+4 & 2.0160 & 4.5977 & 4.6154 & 28.800 & 28.260 & 28.665\\
+6 & 1.7450 & 3.5192 & 3.5294 & 32.832 & 36.277 & 36.713\\
+8 & 1.5420 & 2.8505 & 2.8571 & 36.322 & 42.599 & 43.053\\
+10 & 1.3835 & 2.3953 & 2.4000 & 39.406 & 47.818 & 48.283\\
+14 & 1.1508 & 1.8155 & 1.8182 & 44.685 & 56.132 & 56.612\\
+20 & 0.9222 & 1.3319 & 1.3333 & 51.086 & 65.425 & 65.917\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_horizontal_coast.pdf}
+\caption{Coasting with the thrust off, $h = \SI{2}{\second}$. Euler's first step removes 80\%
+of the speed because the deceleration $b u_0^2 = \SI{4.8}{\metre\per\second\squared}$ at the
+start is applied for the whole step. RK4 stays close to the exact curves even with this
+coarse step.}
+\label{fig:coast}
+\end{figure}
+
+\section{Ramped Thrust: No Exact Solution}\label{sec:rampapp}
+
+Now the pilot ramps the throttle from hover: $T(t) = mg + r t$ with $r = \SI{1}{\newton\per\second}$,
+capped at $T_{\max} = \SI{25}{\newton}$ (reached at $t = \SI{10.285}{\second}$). The model
+\[
+  \dot z = v,\qquad \dot v = \frac{T(t) - mg - k v|v|}{m}
+\]
+is a Riccati equation with a non-smooth forcing term. We have no exact solution, so we compare
+RK4 ($h = \SI{0.1}{\second}$) with SciPy's high-order adaptive solver DOP853 run at a tolerance
+of $10^{-11}$, which serves as the reference.
+
+\begin{table}[H]
+\centering
+\caption{Ramped thrust: RK4 ($h = \SI{0.1}{\second}$) versus the \texttt{solve\_ivp} (DOP853) reference.}
+\label{tab:ramp}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}c S[table-format=2.3] S[table-format=3.4] S[table-format=3.4] S[table-format=2.4] S[table-format=2.4]@{}}
+\toprule
+$t$ (s) & {$T(t)$ (N)} & {$z$ RK4 (m)} & {$z$ reference} & {$v$ RK4 (m/s)} & {$v$ reference}\\
+\midrule
+0    & 14.715 & 0.0000   & 0.0000   & 0.0000  & 0.0000\\
+2.5  & 17.215 & 1.7068   & 1.7068   & 2.0140  & 2.0140\\
+5    & 19.715 & 12.3140  & 12.3140  & 6.6125  & 6.6125\\
+7.5  & 22.215 & 34.1262  & 34.1262  & 10.5758 & 10.5758\\
+10   & 24.715 & 64.0347  & 64.0347  & 13.1853 & 13.1853\\
+12.5 & 25.000 & 98.7441  & 98.7442  & 14.2293 & 14.2293\\
+15   & 25.000 & 134.4922 & 134.4923 & 14.3319 & 14.3319\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_ramp_thrust.pdf}
+\caption{Ramped thrust. (a)~Thrust profile, capped at \SI{25}{\newton}. (b)~Velocity: RK4 and
+the reference coincide. (c)~Their difference stays below $10^{-4}$; it jumps at the corner of
+$T(t)$ ($t = \SI{10.285}{\second}$), where $f$ is not smooth and RK4 temporarily loses its
+fourth-order accuracy.}
+\label{fig:ramp}
+\end{figure}
+
+\begin{note}[Non-smooth inputs]
+RK4's $\Oh(h^4)$ accuracy assumes that $f$ is smooth. At a corner or jump of the input, place a
+grid point exactly at the switching time (here choose $h$ so that $10.285/h$ is an integer, or
+integrate the two phases separately). This restores full accuracy.
+\end{note}
+
+\section{Two-Dimensional Pitched Flight}\label{sec:twod}
+
+A drone pitched forward by $\theta = 20^\circ$ with $T = \SI{19}{\newton}$ starts from rest.
+Its thrust components are $T\sin\theta = \SI{6.498}{\newton}$ forward and
+$T\cos\theta = \SI{17.854}{\newton}$ up (net \SI{3.139}{\newton} after the weight). We integrate the
+four-component system of Figure~\ref{fig:fbd} with RK4, $h = \SI{0.05}{\second}$, for
+\SI{20}{\second}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_2d_flight.pdf}
+\caption{Two-dimensional flight. (a)~Flight path: after a curved start the drone climbs along a
+straight line. (b)~The velocity components approach the steady values $u = \SI{10.82}{\metre\per\second}$,
+$w = \SI{5.23}{\metre\per\second}$. The largest difference between RK4 and the
+\texttt{solve\_ivp} reference over the whole flight is $5\times10^{-8}$.}
+\label{fig:twod}
+\end{figure}
+
+\paragraph{Steady state by hand.} In steady flight the drag balances the net thrust vector:
+$kV(u,w) = (T\sin\theta,\ T\cos\theta - mg)$. Its magnitude gives
+$kV^2 = \sqrt{6.498^2 + 3.139^2} = \SI{7.217}{\newton}$, so $V = \SI{12.01}{\metre\per\second}$,
+$u = 6.498/(kV) = \SI{10.82}{\metre\per\second}$ and $w = 3.139/(kV) = \SI{5.23}{\metre\per\second}$:
+the flight path climbs at $25.8^\circ$. The RK4 solution at $t = \SI{20}{\second}$ gives
+$u = 10.818$, $w = 5.226$, in full agreement.
+
+\section{Parameter Study: Thrust and Drag}\label{sec:params}
+
+Once a solver has been verified it becomes a design tool. Figure~\ref{fig:params} shows the
+climb velocity of the standard \SI{1.5}{\kilo\gram} drone for three thrust settings and three drag
+coefficients, computed with RK4 ($h = \SI{0.25}{\second}$). Table~\ref{tab:params} lists the key
+numbers from the exact formulas: the terminal velocity $v_T = \sqrt{a/b}$, the time to reach
+90\% of it, $t_{90} = \operatorname{artanh}(0.9)/\omega = 1.4722/\omega$, and the altitude after
+\SI{10}{\second}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_parameter_study.pdf}
+\caption{Parameter study with RK4. (a)~More thrust raises the terminal velocity and shortens
+the transient. (b)~Halving the drag coefficient raises $v_T$ by a factor $\sqrt2$ but makes the
+approach to it slower. Dotted lines are the terminal velocities.}
+\label{fig:params}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Climb characteristics of a \SI{1.5}{\kilo\gram} drone (exact formulas, confirmed by RK4).}
+\label{tab:params}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}c c S[table-format=1.4] S[table-format=2.3] S[table-format=1.4] S[table-format=1.3] S[table-format=3.2]@{}}
+\toprule
+$T$ (N) & $k$ (kg/m) & {$a$ (m/s$^2$)} & {$v_T$ (m/s)} & {$\omega$ (1/s)} & {$t_{90}$ (s)} & {$z(10)$ (m)}\\
+\midrule
+17 & 0.05  & 1.5233 & 6.760  & 0.2253 & 6.533 & 47.14\\
+20 & 0.05  & 3.5233 & 10.281 & 0.3427 & 4.296 & 82.05\\
+25 & 0.05  & 6.8567 & 14.342 & 0.4781 & 3.079 & 122.63\\
+20 & 0.025 & 3.5233 & 14.540 & 0.2423 & 6.075 & 104.28\\
+20 & 0.10  & 3.5233 & 7.270  & 0.4847 & 3.038 & 62.30\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{droneapp}{Reading the table as a designer}{design}
+To climb faster a designer can add thrust (bigger motors, more battery weight) or reduce
+drag (a streamlined canopy). Thrust helps twice: it raises $v_T$ \emph{and} shortens $t_{90}$.
+Reducing drag raises $v_T$ but lengthens the transient, because the drone spends longer
+accelerating towards a higher limit. A survey or delivery mission that climbs only a few tens of
+metres is dominated by the transient, so for it extra thrust is worth more than
+streamlining.
+\end{droneapp}
+
+\section{Accuracy Study: Error versus Step Size}\label{sec:accuracy}
+
+We now carry out the decisive experiment. Solve the quadratic-drag climb~\eqref{eq:climbquad}
+on $[0, 10]$~s with Euler, Heun and RK4 for $h = 2, 1, 0.5, \dots, 0.03125$~s, and record the
+maximum altitude error over all grid points.
+
+\begin{table}[H]
+\centering
+\caption{Maximum altitude error (m) on $[0, \SI{10}{\second}]$ and observed order
+$p = \log_2\big(E(h)/E(h/2)\big)$.}
+\label{tab:orders}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}l c c c c c c@{}}
+\toprule
+$h$ (s) & Euler error & $p$ & Heun error & $p$ & RK4 error & $p$\\
+\midrule
+2       & $8.111$                & ---   & $8.766\times10^{-1}$ & ---   & $6.904\times10^{-2}$ & ---\\
+1       & $3.504$                & 1.21  & $2.044\times10^{-1}$ & 2.10  & $4.379\times10^{-3}$ & 3.98\\
+0.5     & $1.613$                & 1.12  & $4.420\times10^{-2}$ & 2.21  & $2.803\times10^{-4}$ & 3.97\\
+0.25    & $7.755\times10^{-1}$   & 1.06  & $1.013\times10^{-2}$ & 2.13  & $1.779\times10^{-5}$ & 3.98\\
+0.125   & $3.802\times10^{-1}$   & 1.03  & $2.414\times10^{-3}$ & 2.07  & $1.121\times10^{-6}$ & 3.99\\
+0.0625  & $1.882\times10^{-1}$   & 1.01  & $5.886\times10^{-4}$ & 2.04  & $7.037\times10^{-8}$ & 3.99\\
+0.03125 & $9.363\times10^{-2}$   & 1.01  & $1.453\times10^{-4}$ & 2.02  & $4.407\times10^{-9}$ & 4.00\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{keypoint}[Observed orders]
+The measured orders converge to $1$, $2$ and $4$, exactly as theory predicts. With
+$h = \SI{0.125}{\second}$, RK4's altitude is correct to about one micrometre over a
+\SI{10}{\second}, \SI{82}{\metre} climb; Euler is still \SI{38}{\centi\metre} off.
+\end{keypoint}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\textwidth]{plot_loglog_error.pdf}
+\caption{Log--log plot of the error against the step size. On log--log axes $E = Ch^p$ is a
+straight line of slope $p$; the dotted guide lines have slopes 1, 2 and 4.}
+\label{fig:loglog}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_stepsize_convergence.pdf}
+\caption{Convergence of the trajectories as $h$ is reduced. (a)~Euler approaches the exact
+altitude curve slowly. (b)~RK4 is already on the curve at $h = \SI{1}{\second}$ and
+indistinguishable from it at every smaller step.}
+\label{fig:convergence}
+\end{figure}
+%% =====================================================================
+\chapter{Worked Examples with Hand-Calculation Tables}\label{ch:worked}
+
+\begin{objectives}[In this chapter]
+Practise RK4 by hand, from a simple linear equation to nonlinear drone motion and a
+two-component system. Keep six decimal places throughout; round only the final answer.
+\end{objectives}
+
+\begin{note}[A tidy layout for hand calculations]
+For each step write one row with: $n$, $t_n$, $y_n$, then the four sample points and slopes,
+then $\Sigma = k_1 + 2k_2 + 2k_3 + k_4$ and $y_{n+1} = y_n + \tfrac h6\Sigma$. A calculator with
+memory registers (or a spreadsheet) avoids copying errors. Always check $k_1$ of the next row
+by recomputing $f(t_{n+1},y_{n+1})$.
+\end{note}
+
+\section{Beginner Level}
+
+\begin{example}{RK4 for $y' = t + y$ (three iterations)}{wA}
+Solve $y' = t + y$, $y(0) = 1$ with $h = 0.1$ up to $t = 0.3$. Exact: $y = 2\e^{t} - t - 1$.
+
+\step{Iteration 1 in detail} ($t_0 = 0$, $y_0 = 1$):
+\begin{align*}
+  k_1 &= f(0,\, 1) = 0 + 1 = 1.000000\\
+  k_2 &= f(0.05,\; 1 + 0.05\cdot 1) = f(0.05,\, 1.05) = 1.100000\\
+  k_3 &= f(0.05,\; 1 + 0.05\cdot 1.1) = f(0.05,\, 1.055) = 1.105000\\
+  k_4 &= f(0.1,\; 1 + 0.1\cdot 1.105) = f(0.1,\, 1.1105) = 1.210500\\
+  y_1 &= 1 + \tfrac{0.1}{6}\big(1 + 2.2 + 2.21 + 1.2105\big) = 1 + \tfrac{0.1}{6}(6.6205) = 1.110342
+\end{align*}
+
+\step{All iterations}
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.25}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}c c c c c c c c c c@{}}
+\toprule
+$n$ & $t_n$ & $y_n$ & $k_1$ & $k_2$ & $k_3$ & $k_4$ & $\Sigma$ & $y_{n+1}$ & exact\\
+\midrule
+0 & 0.0 & 1.000000 & 1.000000 & 1.100000 & 1.105000 & 1.210500 & 6.620500 & 1.110342 & 1.110342\\
+1 & 0.1 & 1.110342 & 1.210342 & 1.320859 & 1.326385 & 1.442980 & 7.947809 & 1.242805 & 1.242806\\
+2 & 0.2 & 1.242805 & 1.442805 & 1.564945 & 1.571052 & 1.699910 & 9.414711 & 1.399717 & 1.399718\\
+\bottomrule
+\end{tabular}
+\end{center}
+\answer{$y(0.3) \approx 1.399717$; exact $1.399718$. Error $6.2\times10^{-7}$.}
+\end{example}
+
+\begin{example}{Euler, Heun and RK4 side by side}{wcompare}
+For the same problem, the values at $t = 0.3$ ($h = 0.1$, three steps) are:
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}l c c c c@{}}
+\toprule
+Method & $f$-evaluations & $y_3$ & error & relative error\\
+\midrule
+Euler & 3 & 1.362000 & $3.77\times10^{-2}$ & 2.7\%\\
+Heun & 6 & 1.398465 & $1.25\times10^{-3}$ & 0.09\%\\
+RK4 & 12 & 1.399717 & $6.2\times10^{-7}$ & 0.00004\%\\
+\midrule
+Exact & --- & 1.399718 & --- & ---\\
+\bottomrule
+\end{tabular}
+\end{center}
+Four times the work of Euler buys an error sixty thousand times smaller.
+\end{example}
+
+\begin{example}{A textbook test problem: $y' = y - t^2 + 1$}{wE}
+Solve $y' = y - t^2 + 1$, $y(0) = 0.5$, $h = 0.2$, two steps. Exact:
+$y = (t+1)^2 - 0.5\,\e^{t}$. This test problem is used throughout Burden and Faires
+\cite{burden2016}.
+
+\step{Iteration 1} ($t_0 = 0$, $y_0 = 0.5$):
+\begin{align*}
+  k_1 &= 0.5 - 0 + 1 = 1.500000\\
+  k_2 &= f(0.1,\; 0.5 + 0.1\cdot 1.5) = f(0.1,\, 0.65) = 0.65 - 0.01 + 1 = 1.640000\\
+  k_3 &= f(0.1,\; 0.5 + 0.1\cdot 1.64) = f(0.1,\, 0.664) = 1.654000\\
+  k_4 &= f(0.2,\; 0.5 + 0.2\cdot 1.654) = f(0.2,\, 0.8308) = 0.8308 - 0.04 + 1 = 1.790800\\
+  y_1 &= 0.5 + \tfrac{0.2}{6}(1.5 + 3.28 + 3.308 + 1.7908) = 0.5 + \tfrac{0.2}{6}(9.8788) = 0.829293
+\end{align*}
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.25}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}c c c c c c c c c c@{}}
+\toprule
+$n$ & $t_n$ & $y_n$ & $k_1$ & $k_2$ & $k_3$ & $k_4$ & $\Sigma$ & $y_{n+1}$ & exact\\
+\midrule
+0 & 0.0 & 0.500000 & 1.500000 & 1.640000 & 1.654000 & 1.790800 & 9.878800 & 0.829293 & 0.829299\\
+1 & 0.2 & 0.829293 & 1.789293 & 1.918223 & 1.931116 & 2.055516 & 11.543486 & 1.214076 & 1.214088\\
+\bottomrule
+\end{tabular}
+\end{center}
+\answer{$y(0.4) \approx 1.214076$; exact $1.214088$; error $1.2\times10^{-5}$.}
+\end{example}
+
+\section{Intermediate Level: Drone Velocity}
+
+\begin{example}{Linear-drag climb with a large step}{wD}
+$1.5\,\dot v = 18 - 14.715 - 0.5\,v$, i.e.\ $f(t,v) = (3.285 - 0.5v)/1.5$, $v(0) = 0$, $h = \SI{1}{\second}$.
+
+\step{Iteration 1}
+\begin{align*}
+  k_1 &= f(0,\, 0) = 3.285/1.5 = 2.190000\\
+  k_2 &= f(0.5,\; 0 + 0.5\cdot 2.19) = f(0.5,\, 1.095) = (3.285 - 0.5475)/1.5 = 1.825000\\
+  k_3 &= f(0.5,\; 0 + 0.5\cdot 1.825) = f(0.5,\, 0.9125) = 1.885833\\
+  k_4 &= f(1,\; 0 + 1\cdot 1.885833) = 1.561389\\
+  v_1 &= 0 + \tfrac16\big(2.19 + 3.65 + 3.771667 + 1.561389\big) = \tfrac{11.173056}{6} = 1.862176
+\end{align*}
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.25}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}c c c c c c c c c c@{}}
+\toprule
+$n$ & $t_n$ & $v_n$ & $k_1$ & $k_2$ & $k_3$ & $k_4$ & $\Sigma$ & $v_{n+1}$ & exact\\
+\midrule
+0 & 0 & 0.000000 & 2.190000 & 1.825000 & 1.885833 & 1.561389 & 11.173056 & 1.862176 & 1.862389\\
+1 & 1 & 1.862176 & 1.569275 & 1.307729 & 1.351320 & 1.118835 & 8.006207 & 3.196544 & 3.196850\\
+\bottomrule
+\end{tabular}
+\end{center}
+\answer{$v(2) \approx \SI{3.1965}{\metre\per\second}$, exact \SI{3.1969}{\metre\per\second}
+(Practical~1, Observation Table~1: 3.197).}
+\end{example}
+
+\begin{example}{Quadratic-drag climb: velocity only (three iterations)}{wB}
+$m = \SI{2}{\kilo\gram}$, $T = \SI{24}{\newton}$, $k = \SI{0.1}{\kilo\gram\per\metre}$:
+$\dot v = 2.19 - 0.05\,v^2$, $v(0) = 0$, $h = \SI{0.5}{\second}$.
+Exact: $v = v_T\tanh(\omega t)$ with $v_T = \sqrt{2.19/0.05} = 6.618157$,
+$\omega = \sqrt{2.19\cdot0.05} = 0.330908$.
+
+\step{Iteration 1}
+\begin{align*}
+  k_1 &= 2.19 - 0.05(0)^2 = 2.190000\\
+  k_2 &= 2.19 - 0.05(0 + 0.25\cdot 2.19)^2 = 2.19 - 0.05(0.5475)^2 = 2.175012\\
+  k_3 &= 2.19 - 0.05(0 + 0.25\cdot 2.175012)^2 = 2.19 - 0.05(0.543753)^2 = 2.175217\\
+  k_4 &= 2.19 - 0.05(0 + 0.5\cdot 2.175217)^2 = 2.19 - 0.05(1.087608)^2 = 2.130855\\
+  v_1 &= 0 + \tfrac{0.5}{6}\big(2.19 + 4.350024 + 4.350433 + 2.130855\big) = \tfrac{0.5}{6}(13.021313) = 1.085109
+\end{align*}
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.25}
+\setlength{\tabcolsep}{3.6pt}
+\begin{tabular}{@{}c c c c c c c c c c@{}}
+\toprule
+$n$ & $t_n$ & $v_n$ & $k_1$ & $k_2$ & $k_3$ & $k_4$ & $\Sigma$ & $v_{n+1}$ & exact\\
+\midrule
+0 & 0.0 & 0.000000 & 2.190000 & 2.175012 & 2.175217 & 2.130855 & 13.021313 & 1.085109 & 1.085116\\
+1 & 0.5 & 1.085109 & 2.131127 & 2.059121 & 2.062018 & 1.966102 & 12.339507 & 2.113402 & 2.113418\\
+2 & 1.0 & 2.113402 & 1.966677 & 1.850680 & 1.858193 & 1.727160 & 11.111583 & 3.039367 & 3.039396\\
+\bottomrule
+\end{tabular}
+\end{center}
+\answer{$v(1.5) \approx \SI{3.0394}{\metre\per\second}$ (error $2.9\times10^{-5}$). Euler with
+the same step gives $1.095$, $2.160$, $3.138$: an error of \SI{0.10}{\metre\per\second} at
+$t = \SI{1.5}{\second}$.}
+\end{example}
+
+\section{Advanced Level: Systems}
+
+\begin{example}{Altitude and velocity together (second iteration)}{wC}
+Continue Example~\ref{ex:systemstep} (same drone, $h = 0.5$) from $(z_1, v_1) = (0.272510,\, 1.085109)$
+at $t_1 = 0.5$.
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}l c c c c@{}}
+\toprule
+Stage & sample $z$ & sample $v$ & $k^z = v$ & $k^v = 2.19 - 0.05v^2$\\
+\midrule
+1: $\vect y_1$ & 0.272510 & 1.085109 & 1.085109 & 2.131127\\
+2: $\vect y_1 + \tfrac h2\vect k_1$ & 0.543787 & 1.617891 & 1.617891 & 2.059121\\
+3: $\vect y_1 + \tfrac h2\vect k_2$ & 0.676982 & 1.599890 & 1.599890 & 2.062018\\
+4: $\vect y_1 + h\vect k_3$ & 1.072454 & 2.116118 & 2.116118 & 1.966102\\
+\midrule
+$\Sigma = k_1 + 2k_2 + 2k_3 + k_4$ & & & 9.636789 & 12.339507\\
+\bottomrule
+\end{tabular}
+\end{center}
+\[
+  z_2 = 0.272510 + \tfrac{0.5}{6}(9.636789) = 1.075576, \qquad
+  v_2 = 1.085109 + \tfrac{0.5}{6}(12.339507) = 2.113401 .
+\]
+(Carrying all digits gives $z_2 = 1.075575$, $v_2 = 2.113402$; a difference of one unit in the
+last place from the hand values is due to rounding intermediate values to six decimals.)
+\answer{At $t = \SI{1}{\second}$: $z \approx \SI{1.075575}{\metre}$ (exact 1.075581),
+$v \approx \SI{2.113402}{\metre\per\second}$ (exact 2.113418).}
+\end{example}
+
+\begin{example}{Motor failure: two RK4 steps for the fall}{wF}
+Standard drone ($b = 1/30$), motors stop at $t = 0$ with $z = 0$, $v = 0$ (heights measured from
+the failure point). $\dot z = v$, $\dot v = -9.81 - b\,v|v|$, $h = 0.5$.
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.3}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}c l c c c c@{}}
+\toprule
+$n$ & stage & sample $z$ & sample $v$ & $k^z$ & $k^v$\\
+\midrule
+0 & 1 & 0.000000 & 0.000000 & 0.000000 & $-9.810000$\\
+  & 2 & 0.000000 & $-2.452500$ & $-2.452500$ & $-9.609508$\\
+  & 3 & $-0.613125$ & $-2.402377$ & $-2.402377$ & $-9.617619$\\
+  & 4 & $-1.201189$ & $-4.808810$ & $-4.808810$ & $-9.039178$\\
+  & \multicolumn{3}{r}{$\Rightarrow\ z_1 = -1.209880,\quad v_1 = -4.775286$} & &\\
+\midrule
+1 & 1 & $-1.209880$ & $-4.775286$ & $-4.775286$ & $-9.049888$\\
+  & 2 & $-2.403702$ & $-7.037758$ & $-7.037758$ & $-8.158999$\\
+  & 3 & $-2.969320$ & $-6.815036$ & $-6.815036$ & $-8.261843$\\
+  & 4 & $-4.617398$ & $-8.906208$ & $-8.906208$ & $-7.165982$\\
+  & \multicolumn{3}{r}{$\Rightarrow\ z_2 = -4.658804,\quad v_2 = -8.863416$} & &\\
+\bottomrule
+\end{tabular}
+\end{center}
+\answer{After \SI{1}{\second} the drone has fallen \SI{4.6588}{\metre} (exact 4.6589) and is
+falling at \SI{8.8634}{\metre\per\second} (exact 8.8642). Without drag it would have fallen
+\SI{4.905}{\metre} at \SI{9.81}{\metre\per\second}.}
+\end{example}
+
+\begin{example}{Choosing a stable step}{wstab}
+A motor's speed-controller loop is modelled by $y' = -50\,y$. What is the largest step for which
+RK4 is stable? \emph{Solution.} Stability needs $h|\lambda| \le 2.785$, so
+$h \le 2.785/50 = \SI{0.0557}{\second}$. For accuracy, choose about $\tau/10 = 0.02/10 = \SI{0.002}{\second}$.
+Euler would need $h \le 2/50 = \SI{0.04}{\second}$ merely to be stable.
+\end{example}
+
+%% =====================================================================
+\chapter{Laboratory Procedure and Python Implementation}\label{ch:lab}
+
+\begin{objectives}[Aim]
+To implement Euler, Heun and RK4 in Python from scratch, verify them against exact solutions
+and \texttt{scipy.\allowbreak integrate.\allowbreak solve\_ivp}, simulate the vertical and horizontal motion of a UAV
+under gravity, thrust and quadratic drag, and determine the order of accuracy from an
+error-versus-step-size study.
+\end{objectives}
+
+\paragraph{Apparatus.} A computer with a web browser and a Google account (Google Colab), or a
+local Python~3 installation with NumPy, SciPy and Matplotlib. The notebook
+\texttt{Practical2\_\allowbreak RK4\_\allowbreak UAV\_\allowbreak Motion.ipynb}. A scientific calculator for the hand
+calculations.
+
+\section{Procedure}
+\begin{enumerate}[label=\textbf{\arabic*.}]
+  \item Open \url{https://colab.research.google.com}, choose \emph{File $\to$ Upload notebook}
+        and upload \texttt{Practical2\_\allowbreak RK4\_\allowbreak UAV\_\allowbreak Motion.ipynb}.
+  \item Run the set-up cell (imports, plotting style, physical constants).
+  \item Read the theory cells (aim, equations, algorithm, flowchart).
+  \item Run the cells that define \texttt{euler\_step}, \texttt{heun\_step} and
+        \texttt{rk4\_step}, and the generic driver \texttt{solve}.
+  \item \textbf{Hand-check.} Run the cell that prints the RK4 table for $y' = t+y$; compare it
+        line by line with your hand calculation of Example~\ref{ex:wA}.
+  \item \textbf{Drone climb.} Run the quadratic-drag climb with $h = 1$ and compare Euler, RK4
+        and the exact solution (Table~\ref{tab:climb}). Record the values in Observation
+        Table~1.
+  \item \textbf{SciPy check.} Run the \texttt{solve\_ivp} comparison and note the largest
+        difference.
+  \item \textbf{Convergence.} Run the step-size study and record the errors and observed
+        orders in Observation Table~2. Produce the log--log plot.
+  \item \textbf{Applications.} Run the motor-failure, coasting, ramped-thrust and 2-D cells.
+        Change at least one parameter (mass, thrust, $k$) for your group and record the effect.
+  \item Write the result and answer the viva questions.
+\end{enumerate}
+
+\section{Python Code Walk-Through}
+
+\subsection{The three steppers}
+\begin{lstlisting}
+import numpy as np
+
+def euler_step(f, t, y, h):
+    """One Euler step: follow the slope at the start for the whole step."""
+    return y + h * f(t, y)
+
+def heun_step(f, t, y, h):
+    """One improved-Euler (Heun, RK2) step: average start and predicted-end slopes."""
+    k1 = f(t, y)
+    k2 = f(t + h, y + h * k1)
+    return y + h / 2 * (k1 + k2)
+
+def rk4_step(f, t, y, h):
+    """One classical RK4 step. Works for scalars and for NumPy state vectors."""
+    k1 = f(t,         y)                 # slope at the start
+    k2 = f(t + h / 2, y + h / 2 * k1)    # slope at the midpoint, using k1
+    k3 = f(t + h / 2, y + h / 2 * k2)    # slope at the midpoint, using k2
+    k4 = f(t + h,     y + h * k3)        # slope at the end, using k3
+    return y + h / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
+\end{lstlisting}
+
+\subsection{The driver}
+\begin{lstlisting}
+def solve(step, f, t0, y0, h, n_steps):
+    """Advance y' = f(t, y) from (t0, y0) with n_steps fixed steps of size h."""
+    y = np.atleast_1d(np.asarray(y0, dtype=float))
+    t = t0 + h * np.arange(n_steps + 1)          # the time grid t_n = t0 + n h
+    Y = np.empty((n_steps + 1, y.size))          # one row per grid point
+    Y[0] = y
+    for n in range(n_steps):
+        Y[n + 1] = step(f, t[n], Y[n], h)
+    return t, Y
+\end{lstlisting}
+
+\subsection{The drone model and its exact solution}
+\begin{lstlisting}
+g, m, k, T = 9.81, 1.5, 0.05, 20.0      # SI units
+a, b = (T - m * g) / m, k / m           # a = 3.5233 m/s^2, b = 0.0333 1/m
+vT, w = np.sqrt(a / b), np.sqrt(a * b)  # terminal velocity, rate
+
+def climb(t, s):
+    """State s = [z, v]. Returns [dz/dt, dv/dt]. Drag always opposes v."""
+    z, v = s
+    return np.array([v, a - b * v * abs(v)])
+
+def climb_exact(t):
+    return np.log(np.cosh(w * t)) / b, vT * np.tanh(w * t)
+
+t, Y_rk4 = solve(rk4_step,   climb, 0.0, [0.0, 0.0], 1.0, 10)
+t, Y_eul = solve(euler_step, climb, 0.0, [0.0, 0.0], 1.0, 10)
+z_ex, v_ex = climb_exact(t)
+print(f"z(10): Euler {Y_eul[-1,0]:.4f}  RK4 {Y_rk4[-1,0]:.4f}  exact {z_ex[-1]:.4f}")
+# z(10): Euler 79.6608  RK4 82.0433  exact 82.0477
+\end{lstlisting}
+
+\subsection{Comparison with SciPy}
+\begin{lstlisting}
+from scipy.integrate import solve_ivp
+sol = solve_ivp(climb, (0, 10), [0, 0], method="RK45",
+                rtol=1e-9, atol=1e-11, t_eval=t)
+print("max |RK4 - solve_ivp| =", np.max(np.abs(Y_rk4.T - sol.y)))
+\end{lstlisting}
+\texttt{solve\_ivp} chooses its own steps; with \texttt{rtol=1e-9} it is far more accurate than
+our $h=1$ RK4 and serves as a reference. With the default tolerance ($10^{-3}$) it is
+\emph{less} accurate than RK4 with $h = 0.25$; see Problem~C3.
+
+\subsection{Error study}
+\begin{lstlisting}
+hs = [2, 1, 0.5, 0.25, 0.125, 0.0625, 0.03125]
+for name, step in [("Euler", euler_step), ("Heun", heun_step), ("RK4", rk4_step)]:
+    errs = []
+    for h in hs:
+        t, Y = solve(step, climb, 0, [0, 0], h, round(10 / h))
+        errs.append(np.max(np.abs(Y[:, 0] - climb_exact(t)[0])))
+    p = np.log2(np.array(errs[:-1]) / np.array(errs[1:]))  # observed orders
+    print(name, np.round(p, 2))
+    plt.loglog(hs, errs, "o-", label=name)
+\end{lstlisting}
+
+\section{Observation Tables}
+
+Values for the standard drone are filled in as a model; record your own group's run in the
+last column.
+
+\begin{table}[H]
+\centering
+\caption*{\textbf{Observation Table 1:} quadratic-drag climb, $m = \SI{1.5}{\kilo\gram}$,
+$T = \SI{20}{\newton}$, $k = \SI{0.05}{\kilo\gram\per\metre}$, $h = \SI{1}{\second}$.}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}c S[table-format=2.4] S[table-format=2.4] S[table-format=2.4] S[table-format=1.1e-1] c@{}}
+\toprule
+$t$ (s) & {$z$ Euler} & {$z$ RK4} & {$z$ exact} & {$|$RK4 err$|$} & Your group's $z$ RK4\\
+\midrule
+1  & 0.0000  & 1.7282  & 1.7282  & 4.5e-5 & \rule{2.4cm}{0.4pt}\\
+2  & 3.5233  & 6.5554  & 6.5555  & 7.4e-5 & \rule{2.4cm}{0.4pt}\\
+4  & 18.8459 & 22.2041 & 22.2040 & 9.1e-5 & \rule{2.4cm}{0.4pt}\\
+6  & 38.6275 & 41.3771 & 41.3790 & 1.8e-3 & \rule{2.4cm}{0.4pt}\\
+8  & 59.1070 & 61.5749 & 61.5784 & 3.6e-3 & \rule{2.4cm}{0.4pt}\\
+10 & 79.6608 & 82.0433 & 82.0477 & 4.4e-3 & \rule{2.4cm}{0.4pt}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption*{\textbf{Observation Table 2:} maximum altitude error on $[0, \SI{10}{\second}]$ and observed order.}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}c c c c c c@{}}
+\toprule
+$h$ (s) & Euler error & RK4 error & RK4 order $p$ & Your RK4 error & Your $p$\\
+\midrule
+1     & 3.504 & $4.379\times10^{-3}$ & ---  & \rule{2cm}{0.4pt} & \rule{1.2cm}{0.4pt}\\
+0.5   & 1.613 & $2.803\times10^{-4}$ & 3.97 & \rule{2cm}{0.4pt} & \rule{1.2cm}{0.4pt}\\
+0.25  & 0.776 & $1.779\times10^{-5}$ & 3.98 & \rule{2cm}{0.4pt} & \rule{1.2cm}{0.4pt}\\
+0.125 & 0.380 & $1.121\times10^{-6}$ & 3.99 & \rule{2cm}{0.4pt} & \rule{1.2cm}{0.4pt}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption*{\textbf{Observation Table 3:} effect of parameters on the terminal velocity
+$v_T = \sqrt{(T - mg)/k}$ (fill in from your simulation at $t = \SI{20}{\second}$).}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}c c c c c c@{}}
+\toprule
+$m$ (kg) & $T$ (N) & $k$ (kg/m) & $v_T$ formula (m/s) & $v(20)$ RK4 (m/s) & Remark\\
+\midrule
+1.5 & 20 & 0.05 & 10.281 & 10.281 & standard\\
+1.5 & 25 & 0.05 & \rule{1.5cm}{0.4pt} & \rule{1.5cm}{0.4pt} & \rule{2cm}{0.4pt}\\
+1.5 & 20 & 0.10 & \rule{1.5cm}{0.4pt} & \rule{1.5cm}{0.4pt} & \rule{2cm}{0.4pt}\\
+2.0 & 25 & 0.05 & \rule{1.5cm}{0.4pt} & \rule{1.5cm}{0.4pt} & \rule{2cm}{0.4pt}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Mini-Project: A Safe Climb Profile}
+\begin{labsheet}{Mini-project (optional, for groups)}
+A delivery drone ($m = \SI{1.5}{\kilo\gram}$, $k = \SI{0.05}{\kilo\gram\per\metre}$, maximum thrust
+\SI{25}{\newton}) must climb from the ground to a cruise altitude of \SI{60}{\metre} as quickly
+as possible, but its vertical speed must never exceed \SI{8}{\metre\per\second} (a typical
+limit set by the flight controller for safe climbs).
+\begin{enumerate}
+  \item Simulate a full-thrust climb with RK4. When is \SI{8}{\metre\per\second} exceeded?
+  \item Design a thrust profile $T(t)$: full thrust until the speed reaches about
+        \SI{7.5}{\metre\per\second}, then the constant thrust that holds
+        \SI{8}{\metre\per\second} ($T = mg + k\cdot 8^2$). Compute that thrust.
+  \item Simulate the profile and find the time to reach \SI{60}{\metre}. Remember to put a grid
+        point at the switching time.
+  \item Compare with a constant thrust whose terminal velocity is exactly
+        \SI{8}{\metre\per\second}. Which reaches \SI{60}{\metre} first and by how much?
+\end{enumerate}
+\end{labsheet}
+
+\section{Result}
+\begin{keypoint}[Result]
+\begin{enumerate}
+  \item The RK4 method was implemented and verified: hand calculations and code agree to six
+        decimal places; RK4 agrees with \texttt{solve\_ivp} to within the expected
+        truncation error.
+  \item For the UAV climb under quadratic drag ($m = \SI{1.5}{\kilo\gram}$, $T = \SI{20}{\newton}$,
+        $k = \SI{0.05}{\kilo\gram\per\metre}$) the terminal velocity is
+        $v_T = \SI{10.28}{\metre\per\second}$ and the altitude after \SI{10}{\second} is
+        \SI{82.05}{\metre}.
+  \item The observed orders of accuracy are 1 (Euler), 2 (Heun) and 4 (RK4), in agreement with
+        theory.
+  \item With $h = \SI{1}{\second}$ the RK4 altitude error is \SI{4.4}{\milli\metre}, against
+        \SI{2.39}{\metre} for Euler.
+\end{enumerate}
+\end{keypoint}
+
+\section{Precautions and Sources of Error}
+\begin{itemize}
+  \item Use $v|v|$, not $v^2$, in the drag term, so that drag opposes motion in both
+        directions.
+  \item Keep units consistent (N, kg, m, s). A thrust in grams-force must be converted.
+  \item Choose $h$ well below the time scale of the problem; check by halving $h$.
+  \item Put a grid point exactly at any switching time of the thrust profile.
+  \item In systems, compute every component of $\vect k_i$ before forming the next sample
+        point.
+  \item Remember the model limitations: a point mass with no attitude dynamics, still air,
+        constant $\rho$ and $C_D$, and instant thrust response.
+\end{itemize}
+
+\section{Viva-Voce Questions}
+\begin{enumerate}
+  \item Why do we need numerical methods if exact methods exist?
+  \item What is the difference between local and global truncation error?
+  \item Derive Euler's method from the Taylor series. What is its order?
+  \item What are the predictor and the corrector in Heun's method?
+  \item Write the four slopes of RK4 and explain where each is evaluated.
+  \item Why are the weights of RK4 $1, 2, 2, 1$? What has Simpson's rule to do with it?
+  \item If $h$ is halved, by what factor does the RK4 global error decrease?
+  \item How is a second-order equation of motion solved with RK4?
+  \item What is the stability function of RK4? What is its stability interval on the real axis?
+  \item Why does the drag term contain $v|v|$ instead of $v^2$?
+  \item Derive the terminal velocity of a climbing drone with quadratic drag.
+  \item How would you estimate the error of an RK4 solution if no exact solution is known?
+  \item Why does RK4 lose accuracy at a corner of the thrust profile? How is this fixed?
+  \item What does \texttt{solve\_ivp} do differently from your fixed-step RK4?
+  \item Name two situations on a real drone where an ODE is integrated numerically.
+\end{enumerate}
+%% =====================================================================
+\chapter{Practice Problem Bank}\label{ch:problems}
+
+\begin{objectives}[How to use the problem bank]
+Problems are graded \textbf{Basic} (one or two RK steps by hand), \textbf{Intermediate}
+(drone models, error estimation), \textbf{Advanced} (derivations and exact solutions) and
+\textbf{Coding Challenges} (to be done in the Colab notebook). Hints and answers are in
+Chapter~\ref{ch:answers}. Keep six decimal places in hand calculations.
+\end{objectives}
+
+\section{Basic Problems}
+\begin{enumerate}[label=\textbf{B\arabic*.},leftmargin=2.6em]
+  \item Use one RK4 step with $h = 0.1$ to approximate $y(0.1)$ for $y' = -2y$, $y(0) = 1$.
+        Compare with the exact value $\e^{-0.2}$.
+  \item Use one RK4 step with $h = 0.2$ for $y' = 1 + y^2$, $y(0) = 0$. The exact solution
+        is $y = \tan t$.
+  \item Use one RK4 step with $h = 0.5$ for $y' = y - t$, $y(0) = 2$. Verify that
+        $y = \e^{t} + t + 1$ is the exact solution and find the error.
+  \item Apply two steps of Heun's method with $h = 0.1$ to $y' = -y + t$, $y(0) = 1$.
+        Exact: $y = t - 1 + 2\e^{-t}$.
+  \item Write $y'' + 3y' + 2y = 0$, $y(0) = 1$, $y'(0) = 0$ as a first-order system and
+        perform one RK4 step with $h = 0.1$.
+  \item A drone hovers: $T = mg$ and $v(0) = 0$ with quadratic drag. What values do
+        $k_1,\dots,k_4$ take, and what does RK4 predict? Is this correct?
+  \item Show that for $y' = f(t)$ (no $y$-dependence) one RK4 step equals Simpson's rule.
+  \item How many RK4 steps and how many evaluations of $f$ are needed to simulate
+        \SI{12}{\second} of flight with $h = \SI{0.05}{\second}$?
+\end{enumerate}
+
+\section{Intermediate Problems}
+\begin{enumerate}[label=\textbf{I\arabic*.},leftmargin=2.6em]
+  \item A \SI{1.2}{\kilo\gram} drone with linear drag $c = \SI{0.4}{\newton\second\per\metre}$
+        climbs from rest with $T = \SI{15}{\newton}$. Perform two RK4 steps of
+        $h = \SI{0.5}{\second}$ for $v$ and compare with the exact solution of Practical~1.
+  \item A \SI{1}{\kilo\gram} drone with $k = \SI{0.04}{\kilo\gram\per\metre}$ climbs from rest
+        with $T = \SI{12}{\newton}$. Find $a$, $b$ and $v_T$; perform two RK4 steps of
+        $h = \SI{0.5}{\second}$ for $v$; compare with $v_T\tanh(\omega t)$.
+  \item For $y' = -2y$, $y(0) = 1$, RK4 gives $y(1) \approx 0.135416015$ with $h = 0.2$ and
+        $0.135339548$ with $h = 0.1$. Estimate the error of the second value and the
+        Richardson-extrapolated value.
+  \item A drone coasts with $u_0 = \SI{10}{\metre\per\second}$ and
+        $b = \SI{0.02}{\per\metre}$. Do one RK4 step of $h = \SI{1}{\second}$ for $u$ and compare
+        with $u_0/(1 + bu_0t)$.
+  \item What is the largest stable RK4 step for $y' = -50y$? For Euler?
+  \item A method gives global errors $3.2\times10^{-5}$ with $h = 0.2$ and $2.0\times10^{-6}$ with
+        $h = 0.1$. Estimate its order.
+  \item Find the terminal falling speed of a \SI{0.9}{\kilo\gram} drone with
+        $k = \SI{0.03}{\kilo\gram\per\metre}$. Compare with the standard drone and explain.
+  \item Do one RK4 step ($h = \SI{0.5}{\second}$) of the system $\dot z = v$,
+        $\dot v = -9.81 - b v|v|$ with $b = 1/30$ from $z = 0$, $v = 0$ (motor failure), and
+        compare with Example~\ref{ex:wF}.
+\end{enumerate}
+
+\section{Advanced Problems}
+\begin{enumerate}[label=\textbf{A\arabic*.},leftmargin=2.6em]
+  \item Derive the stability function $R(z)$ of RK4 and show that the real stability
+        boundary is the negative root of $1 + x/2 + x^2/6 + x^3/24 = 0$. Find it numerically.
+  \item The standard drone ($b = 1/30$) suffers motor failure at \SI{100}{\metre}. Using
+        the exact solution, find the time of impact and the impact speed. Then check with
+        RK4 ($h = \SI{0.1}{\second}$) and linear interpolation of the crossing.
+  \item The standard drone is moving upward at $v_0 = \SI{15}{\metre\per\second}$ when the
+        thrust is cut. Show that $\dot v = -g - bv^2$ during the ascent gives
+        $t_{\text{apex}} = \frac{v_T}{g}\arctan\frac{v_0}{v_T}$ and
+        $z_{\max} = \frac{1}{2b}\ln\!\big(1 + \frac{b v_0^2}{g}\big)$ with $v_T = \sqrt{g/b}$.
+        Evaluate them.
+  \item Derive the order conditions for two-stage explicit RK methods and verify that
+        Ralston's method ($b_1 = \tfrac14$, $b_2 = \tfrac34$, $c = a = \tfrac23$) satisfies them.
+  \item Explain why Euler's method gives $z_1 = 0$ for the climb from rest for any $h$,
+        while RK4 gives $z_1 \approx \tfrac12 a h^2$. Show the latter from the RK4 formulas.
+  \item Ramped thrust $T(t) = mg + t$ (N), capped at \SI{25}{\newton}, standard drone.
+        Explain why there is no elementary solution and compute $v(15)$ and $z(15)$ with RK4.
+  \item Show that RK4 applied to $y' = \lambda y$ gives the exact solution's Taylor series up
+        to $z^4$, and find the leading term of the local error.
+\end{enumerate}
+
+\section{Coding Challenges}
+\begin{enumerate}[label=\textbf{C\arabic*.},leftmargin=2.6em]
+  \item \textbf{Adaptive RK4.} Write \texttt{rk4\_adaptive(f, t0, y0, t\_end, tol)} that takes
+        one step of size $h$ and two of $h/2$, estimates the error as
+        $|y_{h/2} - y_h|/15$, accepts the step if it is below \texttt{tol}, and adjusts $h$ by
+        the factor $0.9\,(\texttt{tol}/\text{err})^{1/5}$.
+  \item \textbf{2-D flight.} Simulate the pitched flight of Section~\ref{sec:twod} and find the
+        steady velocity components and flight-path angle. Verify them by hand.
+  \item \textbf{RK4 versus RK45.} Solve the standard climb with \texttt{solve\_ivp} (method
+        RK45) for the relative tolerances $10^{-3}$, $10^{-6}$ and $10^{-9}$. Record the number
+        of function evaluations (\texttt{nfev}) and the error in $z(10)$, and compare with
+        fixed-step RK4.
+  \item \textbf{Battery sag.} Use $T(t) = 20\,(1 - 0.01t)$~N for the standard drone. Plot $z(t)$
+        and $v(t)$ for \SI{60}{\second}. When does the drone stop climbing?
+  \item \textbf{Shooting.} Find the constant thrust that takes the standard-mass drone
+        ($k = 0.05$) from rest to exactly \SI{50}{\metre} in \SI{8}{\second}. Use RK4 inside a
+        bisection loop.
+  \item \textbf{Visualise.} Animate the 2-D flight with \texttt{matplotlib.animation} and draw
+        the thrust, weight and drag vectors at each frame.
+\end{enumerate}
+
+%% =====================================================================
+\chapter{Hints and Answer Key}\label{ch:answers}
+
+All answers were computed with the code of Chapter~\ref{ch:lab} and checked against exact
+solutions where they exist.
+
+\section{Basic}
+\begin{enumerate}[label=\textbf{B\arabic*.},leftmargin=2.6em]
+  \item $z = -0.2$: $y_1 = 1 + z + z^2/2 + z^3/6 + z^4/24 = 0.818733$; exact $0.818731$;
+        error $2.6\times10^{-6}$.
+  \item $k_1 = 1$, $k_2 = 1.01$, $k_3 = 1.010201$, $k_4 = 1.040820$; $y_1 = 0.202707$;
+        exact $\tan 0.2 = 0.202710$.
+  \item $k_1 = 2$, $k_2 = 2.25$, $k_3 = 2.3125$, $k_4 = 2.65625$; $y_1 = 3.148438$; exact
+        $3.148721$; error $2.8\times10^{-4}$.
+  \item $y_1 = 0.910000$, $y_2 = 0.838050$; exact $0.909675$, $0.837462$.
+        \emph{Hint:} $k_1 = -y_n + t_n$, $k_2 = -(y_n + hk_1) + t_n + h$.
+  \item $y_1' = y_2$, $y_2' = -2y_1 - 3y_2$. After one step: $y(0.1) \approx 0.990942$,
+        $y'(0.1) \approx -0.172208$; exact $0.990944$, $-0.172213$.
+  \item All four slopes are zero, so $v_1 = 0$: hover is an equilibrium and RK4 preserves it
+        exactly. Correct.
+  \item With $k_2 = k_3 = f(t_n + h/2)$:
+        $y_{n+1} = y_n + \tfrac h6\,[f(t_n) + 4f(t_n + \tfrac h2) + f(t_n + h)]$.
+  \item $12/0.05 = 240$ steps, $4 \times 240 = 960$ evaluations.
+\end{enumerate}
+
+\section{Intermediate}
+\begin{enumerate}[label=\textbf{I\arabic*.},leftmargin=2.6em]
+  \item $v_T = (15 - 11.772)/0.4 = \SI{8.07}{\metre\per\second}$, $\tau = \SI{3}{\second}$.
+        RK4: $v(0.5) = 1.238884$, $v(1) = 2.287578$; exact $1.238892$, $2.287592$.
+  \item $a = \SI{2.19}{\metre\per\second\squared}$, $b = \SI{0.04}{\per\metre}$,
+        $v_T = \SI{7.3993}{\metre\per\second}$. RK4: $1.087071$, $2.128206$; exact $1.087076$,
+        $2.128216$.
+  \item Error estimate $(0.135339548 - 0.135416015)/15 = -5.10\times10^{-6}$; extrapolated value
+        $0.135334451$; exact $\e^{-2} = 0.135335283$.
+  \item $k_1 = -2$, $k_2 = -1.62$, $k_3 = -1.689122$, $k_4 = -1.381414$;
+        $u_1 = 8.333390$; exact $8.333333$.
+  \item RK4: $h \le 2.785/50 = \SI{0.0557}{\second}$. Euler: $h \le 2/50 = \SI{0.04}{\second}$.
+  \item $p = \log_2(3.2\times10^{-5}/2.0\times10^{-6}) = \log_2 16 = 4$: fourth order.
+  \item $v_T = \sqrt{0.9\times9.81/0.03} = \SI{17.16}{\metre\per\second}$, the same as the standard
+        drone, because $v_T = \sqrt{g\,m/k}$ depends only on the ratio $m/k = 30$ in both cases.
+  \item $z_1 = -1.209880$, $v_1 = -4.775286$ (as in Example~\ref{ex:wF}).
+\end{enumerate}
+
+\section{Advanced}
+\begin{enumerate}[label=\textbf{A\arabic*.},leftmargin=2.6em]
+  \item $R(x) = 1 \iff x\,(1 + x/2 + x^2/6 + x^3/24) = 0$. The cubic has one real root,
+        $x = -2.7853$ (Newton's method or \texttt{scipy.optimize.brentq}).
+  \item $v_T = \SI{17.155}{\metre\per\second}$. Impact when $\ln\cosh(gt/v_T) = 100b$:
+        $t = \frac{v_T}{g}\operatorname{arcosh}\big(\e^{100/30}\big) = \SI{7.0407}{\second}$,
+        speed $v_T\tanh(gt/v_T) = \SI{17.144}{\metre\per\second}$. RK4 with interpolation:
+        \SI{7.0407}{\second}.
+  \item Separate: $\int \dd v/(g + bv^2) = -\int \dd t$ gives
+        $v = v_T\tan\!\big(\arctan(v_0/v_T) - gt/v_T\big)$; set $v=0$ for $t_{\text{apex}}$.
+        For $z_{\max}$ use $v\,\dd v/\dd z = -(g + bv^2)$. Numbers: $t_{\text{apex}} = \SI{1.2564}{\second}$,
+        $z_{\max} = \SI{8.518}{\metre}$ (vacuum: \SI{11.47}{\metre}).
+  \item See Section~\ref{sec:rk2family}. Ralston: $\tfrac14 + \tfrac34 = 1$,
+        $\tfrac34\cdot\tfrac23 = \tfrac12$. \checkmark
+  \item Euler: $z_1 = z_0 + h v_0 = 0$. RK4: $k_1^z = 0$, $k_2^z = k_3^z \approx \tfrac h2 a$,
+        $k_4^z \approx h a$, so $z_1 \approx \tfrac h6(0 + ha + ha + ha) = \tfrac12 a h^2$, the
+        correct constant-acceleration result to leading order.
+  \item $m\dot v = rt - kv^2$ is a Riccati equation; its solution needs Airy functions, and the
+        cap at \SI{25}{\newton} adds a corner. RK4 ($h = 0.1$): $v(15) = \SI{14.3319}{\metre\per\second}$,
+        $z(15) = \SI{134.492}{\metre}$.
+  \item Section~\ref{sec:orderconds}; local error $\approx \frac{z^5}{120}\,y_n$, i.e.\
+        $\frac{(h\lambda)^5}{120}y_n$.
+\end{enumerate}
+
+\section{Coding Challenges}
+\begin{enumerate}[label=\textbf{C\arabic*.},leftmargin=2.6em]
+  \item \emph{Hint:} keep $t$, $y$ and $h$; never step past $t_{\text{end}}$
+        (use $h = \min(h, t_{\text{end}} - t)$); limit the growth factor to between 0.2 and 5.
+  \item $V = \SI{12.01}{\metre\per\second}$, $u = \SI{10.82}{\metre\per\second}$,
+        $w = \SI{5.23}{\metre\per\second}$, flight-path angle $25.8^\circ$.
+  \item Typical results: \texttt{rtol} $10^{-3}$: 68 evaluations, error $1.3\times10^{-2}$~m;
+        $10^{-6}$: 134 evaluations, $9.0\times10^{-6}$~m; $10^{-9}$: 392 evaluations,
+        $4.8\times10^{-9}$~m. Fixed-step RK4 with $h = 0.25$ (160 evaluations) gives
+        $1.8\times10^{-5}$~m.
+  \item \emph{Hint:} the climb stops when $T(t) = mg$, i.e.\ near
+        $t = (1 - 14.715/20)/0.01 = \SI{26.4}{\second}$ for the thrust; the velocity peaks
+        slightly earlier because of drag. Plot $\dot v$ to find it.
+  \item $T \approx \SI{18.601}{\newton}$ (terminal velocity \SI{8.82}{\metre\per\second}).
+  \item Open-ended. Use \texttt{FuncAnimation} and \texttt{quiver}.
+\end{enumerate}
+
+%% =====================================================================
+\appendix
+\chapter{Quick Reference}\label{app:ref}
+
+\section{Formula sheet}
+\begin{center}
+\renewcommand{\arraystretch}{1.5}
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+Euler & $y_{n+1} = y_n + h f(t_n, y_n)$\\
+Heun (RK2) & $k_1 = f(t_n,y_n)$, $k_2 = f(t_n+h, y_n + hk_1)$, $y_{n+1} = y_n + \frac h2(k_1+k_2)$\\
+Midpoint & $y_{n+1} = y_n + h f\big(t_n + \frac h2,\ y_n + \frac h2 f(t_n,y_n)\big)$\\
+RK4 & $y_{n+1} = y_n + \frac h6(k_1 + 2k_2 + 2k_3 + k_4)$ with $k_1 = f(t_n,y_n)$,
+      $k_2 = f(t_n+\frac h2, y_n+\frac h2 k_1)$, $k_3 = f(t_n+\frac h2, y_n+\frac h2 k_2)$,
+      $k_4 = f(t_n+h, y_n+hk_3)$\\
+Richardson & $y \approx y_{h/2} + (y_{h/2} - y_h)/(2^p - 1)$\\
+Observed order & $p \approx \log_2\big(E(h)/E(h/2)\big)$\\
+RK4 stability & $R(z) = 1 + z + z^2/2 + z^3/6 + z^4/24$; real interval $[-2.785, 0]$\\
+\midrule
+Climb, quadratic drag & $v = v_T\tanh(\omega t)$, $z = b^{-1}\ln\cosh(\omega t)$, $v_T = \sqrt{a/b}$, $\omega = \sqrt{ab}$\\
+Fall, quadratic drag & $v = -v_T\tanh(gt/v_T)$, $v_T = \sqrt{mg/k}$\\
+Coasting & $u = u_0/(1 + bu_0t)$, $x = b^{-1}\ln(1 + bu_0t)$\\
+Linear drag & $v = v_T(1 - \e^{-t/\tau})$, $v_T = (T - mg)/c$, $\tau = m/c$\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Butcher tableaux}
+\[
+\text{Euler}\quad\begin{array}{c|c} 0 & \\ \hline & 1\end{array}
+\qquad
+\text{Heun}\quad\begin{array}{c|cc} 0 & & \\ 1 & 1 & \\ \hline & \frac12 & \frac12\end{array}
+\qquad
+\text{Ralston}\quad\begin{array}{c|cc} 0 & & \\ \frac23 & \frac23 & \\ \hline & \frac14 & \frac34\end{array}
+\qquad
+\text{RK4}\quad\begin{array}{c|cccc}
+ 0 & & & & \\ \frac12 & \frac12 & & & \\ \frac12 & 0 & \frac12 & & \\ 1 & 0 & 0 & 1 & \\ \hline
+   & \frac16 & \frac13 & \frac13 & \frac16\end{array}
+\]
+
+\section{Symbols and units}
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}l l l@{}}
+\toprule
+Symbol & Meaning & Unit\\
+\midrule
+$h$ & step size & s\\
+$t_n$, $y_n$ & grid time, numerical solution & s, ---\\
+$k_1,\dots,k_4$ & RK4 slopes & unit of $y$ per s\\
+$m$ & mass of the UAV & kg\\
+$T$ & thrust & N\\
+$g$ & gravitational acceleration & \si{\metre\per\second\squared}\\
+$c$ & linear drag coefficient & \si{\newton\second\per\metre}\\
+$k$ & quadratic drag coefficient $\tfrac12\rho C_D A$ & \si{\kilo\gram\per\metre}\\
+$a$, $b$ & $(T - mg)/m$, $k/m$ & \si{\metre\per\second\squared}, \si{\per\metre}\\
+$v_T$ & terminal velocity & \si{\metre\per\second}\\
+$\omega$ & rate $\sqrt{ab}$ & \si{\per\second}\\
+$z$, $v$ & altitude, vertical velocity & m, \si{\metre\per\second}\\
+$x$, $u$ & forward position, forward velocity & m, \si{\metre\per\second}\\
+$\theta$ & pitch angle & rad or $^\circ$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+%% =====================================================================
+\backmatter
+\begin{thebibliography}{99}
+\addcontentsline{toc}{chapter}{Bibliography}
+\markboth{Bibliography}{Bibliography}
+
+\bibitem{chapra2021}
+S.~C. Chapra and R.~P. Canale,
+\emph{Numerical Methods for Engineers}, 8th ed.
+New York: McGraw-Hill Education, 2021.
+
+\bibitem{burden2016}
+R.~L. Burden, J.~D. Faires and A.~M. Burden,
+\emph{Numerical Analysis}, 10th ed.
+Boston, MA: Cengage Learning, 2016.
+
+\bibitem{boyce2017}
+W.~E. Boyce, R.~C. DiPrima and D.~B. Meade,
+\emph{Elementary Differential Equations and Boundary Value Problems}, 11th ed.
+Hoboken, NJ: Wiley, 2017.
+
+\bibitem{beard2012}
+R.~W. Beard and T.~W. McLain,
+\emph{Small Unmanned Aircraft: Theory and Practice}.
+Princeton, NJ: Princeton University Press, 2012.
+
+\bibitem{butcher2016}
+J.~C. Butcher,
+\emph{Numerical Methods for Ordinary Differential Equations}, 3rd ed.
+Chichester: Wiley, 2016.
+
+\bibitem{hairer1993}
+E.~Hairer, S.~P. N{\o}rsett and G.~Wanner,
+\emph{Solving Ordinary Differential Equations I: Nonstiff Problems}, 2nd rev.\ ed.
+Berlin: Springer, 1993.
+
+\bibitem{atkinson1989}
+K.~E. Atkinson,
+\emph{An Introduction to Numerical Analysis}, 2nd ed.
+New York: Wiley, 1989.
+
+\bibitem{kreyszig2011}
+E.~Kreyszig,
+\emph{Advanced Engineering Mathematics}, 10th ed.
+Hoboken, NJ: Wiley, 2011.
+
+\bibitem{kiusalaas2013}
+J.~Kiusalaas,
+\emph{Numerical Methods in Engineering with Python~3}.
+Cambridge: Cambridge University Press, 2013.
+
+\bibitem{linge2020}
+S.~Linge and H.~P. Langtangen,
+\emph{Programming for Computations -- Python}, 2nd ed.
+Cham: Springer, 2020.
+
+\bibitem{quan2017}
+Q.~Quan,
+\emph{Introduction to Multicopter Design and Control}.
+Singapore: Springer, 2017.
+
+\bibitem{stevens2015}
+B.~L. Stevens, F.~L. Lewis and E.~N. Johnson,
+\emph{Aircraft Control and Simulation}, 3rd ed.
+Hoboken, NJ: Wiley, 2015.
+
+\bibitem{grewal}
+B.~S. Grewal,
+\emph{Higher Engineering Mathematics}, 44th ed.
+New Delhi: Khanna Publishers, 2017.
+
+\bibitem{dormand1980}
+J.~R. Dormand and P.~J. Prince,
+``A family of embedded Runge--Kutta formulae,''
+\emph{Journal of Computational and Applied Mathematics}, vol.~6, no.~1, pp.~19--26, 1980.
+
+\bibitem{virtanen2020}
+P.~Virtanen \emph{et al.},
+``SciPy 1.0: fundamental algorithms for scientific computing in Python,''
+\emph{Nature Methods}, vol.~17, pp.~261--272, 2020.
+
+\bibitem{runge1895}
+C.~Runge,
+``\"Uber die numerische Aufl\"osung von Differentialgleichungen,''
+\emph{Mathematische Annalen}, vol.~46, pp.~167--178, 1895.
+
+\bibitem{kutta1901}
+W.~Kutta,
+``Beitrag zur n\"aherungsweisen Integration totaler Differentialgleichungen,''
+\emph{Zeitschrift f\"ur Mathematik und Physik}, vol.~46, pp.~435--453, 1901.
+\end{thebibliography}
+
+\paragraph{Suggested reading by chapter.}
+Chapter~\ref{ch:prereq}: \cite[Ch.~8]{boyce2017}, \cite[Ch.~21]{kreyszig2011}.
+Chapters~\ref{ch:euler}--\ref{ch:rk4}: \cite[Ch.~25]{chapra2021}, \cite[Ch.~5]{burden2016},
+\cite{atkinson1989,grewal}; for the theory of order conditions and stability
+\cite{butcher2016,hairer1993}; historical sources \cite{runge1895,kutta1901}.
+Chapter~\ref{ch:systems}: \cite[Ch.~25]{chapra2021}, \cite[Sec.~5.9]{burden2016}.
+Chapter~\ref{ch:apps}: \cite{beard2012,quan2017,stevens2015} for UAV and aircraft dynamics and
+simulation. Chapter~\ref{ch:lab}: \cite{kiusalaas2013,linge2020} for numerical methods in Python
+and \cite{virtanen2020,dormand1980} for \texttt{solve\_ivp}.
+
+\end{document}

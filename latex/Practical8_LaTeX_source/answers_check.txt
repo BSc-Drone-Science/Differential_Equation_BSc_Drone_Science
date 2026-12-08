@@ -1,0 +1,142 @@
+=== Model ===
+m, c, W, Tmax: 1.5 0.5 14.7150 29.4300
+
+=== Comparison table: discrete PID (500 Hz) and continuous loop, ideal actuator ===
+P (500 Hz)                         tr=0.544  tp=1.576  OS=77.14%  ts=23.740  ess=2.4525  peak=13.370
+P (continuous)                     tr=0.545  tp=1.576  OS=76.90%  ts=22.404  ess=2.4525  peak=13.351
+   poles: [-0.1667+1.993j -0.1667-1.993j]  peak thrust 60.0  min thrust -20.22
+PD (500 Hz)                        tr=1.062  tp=2.196  OS=4.57%  ts=2.982  ess=2.4525  peak=7.892
+PD (continuous)                    tr=1.063  tp=2.200  OS=4.60%  ts=2.990  ess=2.4525  peak=7.895
+   poles: [-1.4+1.4283j -1.4-1.4283j]  peak thrust 60.0  min thrust 7.24
+PI (500 Hz)                        tr=0.618  tp=4.754  OS=56.12%  ts=nan  ess=0.0000  peak=15.612
+PI (continuous)                    tr=0.620  tp=4.753  OS=55.52%  ts=nan  ess=0.0000  peak=15.552
+   poles: [-0.041 +1.9944j -0.041 -1.9944j -0.2513+0.j    ]  peak thrust 60.62  min thrust -28.34
+PID (500 Hz)                       tr=1.300  tp=2.522  OS=0.63%  ts=4.918  ess=0.0000  peak=10.063
+PID (continuous)                   tr=1.300  tp=2.524  OS=0.67%  ts=4.932  ess=0.0000  peak=10.067
+   poles: [-1.2451+1.2955j -1.2451-1.2955j -0.3097+0.j    ]  peak thrust 60.0  min thrust 7.5
+max |discrete - continuous| altitude, PID, h=0.002: 0.010575937871695196
+
+=== W1/W2: P-only steady state ===
+ess Kp=6: 2.4525  z_inf: 7.5475   Kp for ess<=0.5: 29.4300
+
+=== W3/W4: PD second-order numbers ===
+6 3.7 {'wn': 2.0, 'zeta': 0.7, 'wd': 1.4283, 'Tp': 2.1996, 'OS': 4.5988, 'Ts': 2.8571}
+6 0 {'wn': 2.0, 'zeta': 0.0833, 'wd': 1.993, 'Tp': 1.5763, 'OS': 76.8962, 'Ts': 24.0}
+6 2.0 {'wn': 2.0, 'zeta': 0.4167, 'wd': 1.8181, 'Tp': 1.7279, 'OS': 23.694, 'Ts': 4.8}
+6 5.5 {'wn': 2.0, 'zeta': 1.0}
+10 4 {'wn': 2.582, 'zeta': 0.5809, 'wd': 2.1016, 'Tp': 1.4949, 'OS': 10.6214, 'Ts': 2.6667}
+16 3.7 {'wn': 3.266, 'zeta': 0.4287, 'wd': 2.9507, 'Tp': 1.0647, 'OS': 22.5245, 'Ts': 2.8571}
+Kd critical (Kp=6): 5.5
+Nise rise-time approx: 1.0688199999999999
+
+=== W5: integral at steady state I_inf = mg/Ki ===
+1.5 9.8100
+3.0 4.9050
+simulated I-term at 40 s: 14.7150  integral state: 9.8100
+
+=== W6: Routh limits ===
+PID Ki_crit (Kp=6,Kd=3.7): 16.8  PI Ki_crit (Kp=6): 2.0  marginal omega: 2.0
+poles Ki=16.8: [-2.8+0.j  0. +2.j  0. -2.j]  Ki=20: [-2.9667+0.j      0.0833+2.1184j  0.0833-2.1184j]
+
+=== W7: metrics of PD Kp=6, Kd=2 (illustration c) ===
+PD 6/2 continuous                  tr=0.745  tp=1.728  OS=23.69%  ts=4.201  ess=2.4525  peak=9.336
+
+=== W8: two controller steps by hand (h = 0.01, saturated 0..Tmax) ===
+k=0: e=10, I=0, D=0, u_unsat= 60.0  u= 29.4300
+after RK4 step: z1= 0.000490  v1= 0.097937
+exact-ish check a0= 9.8100  v~a0 h= 0.0981  z~a0h^2/2= 0.0004905
+k=1: e1= 9.999510  integral= 0.1  P= 59.99706  I= 0.15000000000000002  D= -0.18128  u_unsat= 59.9658  -> saturated 29.4300
+simulator check: [0.         0.00048996] [29.43 29.43]
+
+=== W9: constant disturbances ===
+PD sag under -6 N: 1.0000   payload 0.3 kg -> extra weight 2.9430  PD sag 0.4905
+P    z(19.99)=7.315  min in gust window=5.955  z(45)=7.117  mean last 3 s=7.052
+PD   z(19.99)=7.548  min in gust window=6.506  z(45)=7.057  mean last 3 s=7.057
+PI   z(19.99)=8.471  min in gust window=8.464  z(45)=10.194  mean last 3 s=9.962
+PID  z(19.99)=9.995  min in gust window=9.070  z(45)=9.987  mean last 3 s=9.978
+App1 PID climb (sat+AW)            tr=1.820  tp=19.900  OS=0.00%  ts=8.048  ess=0.0000  peak=9.995
+gust only PD: max dip -1.042 m at t=22.01  final offset -0.0000
+gust only PID: max dip -0.925 m at t=21.72  final offset 0.0375
+
+=== W10: attitude loop ===
+{'wn': 6.3246, 'zeta': 0.7115, 'wd': 4.4441, 'Tp': 0.7069, 'OS': 4.1539, 'Ts': 0.8889}
+PD offset rad 0.049999999999999996 deg 2.864788975654116   Ki_crit 7.200000000000001
+att P                              tr=0.166  tp=0.498  OS=89.20%  ts=nan  ess=2.8648  peak=13.499
+    peak after gust 16.876  final 4.828  max |torque| 0.1613
+att PD                             tr=0.340  tp=0.704  OS=4.04%  ts=0.932  ess=2.8648  peak=7.424
+    peak after gust 11.208  final 7.135  max |torque| 0.1396
+att PID                            tr=0.376  tp=0.804  OS=7.90%  ts=1.282  ess=0.0000  peak=10.790
+    peak after gust 14.011  final 9.975  max |torque| 0.1396
+
+=== W11: Ziegler-Nichols with motor lag ===
+tau 0.1 Ku 5.1667 wu 1.8257 Pu 3.4414 {'Kp': 3.1, 'Ki': 1.8016, 'Kd': 1.3336, 'Ti': 1.7207, 'Td': 0.4302}
+tau 0.05 Ku 10.1667 wu 2.5820 Pu 2.4335 {'Kp': 6.1, 'Ki': 5.0134, 'Kd': 1.8555, 'Ti': 1.2167, 'Td': 0.3042}
+ZN PID with lag                    tr=1.014  tp=2.711  OS=43.16%  ts=19.264  ess=0.0000  peak=14.316
+baseline PID with lag              tr=1.097  tp=2.250  OS=1.67%  ts=4.508  ess=0.0000  peak=10.167
+P-only lag Kp 3 last 5 s range 3.57 6.86
+P-only lag Kp 5.1667 last 5 s range 0.09 14.21
+P-only lag Kp 7 last 5 s range -12.56 30.08
+
+=== W12: design for OS<=5 %, ts<=3 s ===
+zeta_min for 5 %: 0.6901  zeta*wn >= 4/3 -> wn >= 1.9048
+
+=== Sweeps (500 Hz, ideal actuator) ===
+Kp=2                               tr=2.076  tp=5.182  OS=37.42%  ts=20.768  ess=0.0000  peak=13.742
+Kp=4                               tr=1.776  tp=3.980  OS=8.32%  ts=6.824  ess=0.0000  peak=10.832
+Kp=6                               tr=1.300  tp=2.522  OS=0.63%  ts=4.918  ess=0.0000  peak=10.063
+Kp=10                              tr=0.766  tp=1.496  OS=5.28%  ts=9.758  ess=0.0000  peak=10.528
+Kp=16                              tr=0.500  tp=1.074  OS=15.43%  ts=13.186  ess=0.0000  peak=11.543
+Kd=0.5                             tr=0.670  tp=1.638  OS=40.93%  ts=16.534  ess=0.0000  peak=14.093
+Kd=1.5                             tr=0.800  tp=1.740  OS=20.14%  ts=7.942  ess=0.0000  peak=12.014
+Kd=3.7                             tr=1.300  tp=2.522  OS=0.63%  ts=4.918  ess=0.0000  peak=10.063
+Kd=7                               tr=2.248  tp=5.514  OS=6.01%  ts=9.906  ess=0.0000  peak=10.601
+Kd=12                              tr=3.132  tp=7.446  OS=13.45%  ts=14.168  ess=0.0000  peak=11.345
+Ki=0                               tr=1.062  tp=2.196  OS=4.57%  ts=2.982  ess=2.4525  peak=7.892
+Ki=0.5                             tr=8.070  tp=60.000  OS=0.00%  ts=26.518  ess=0.0000  peak=9.990
+Ki=1.5                             tr=1.300  tp=2.522  OS=0.63%  ts=4.918  ess=0.0000  peak=10.063
+Ki=3                               tr=1.018  tp=2.350  OS=17.39%  ts=4.234  ess=0.0000  peak=11.739
+Ki=6                               tr=0.798  tp=2.074  OS=41.80%  ts=7.430  ess=0.0000  peak=14.180
+
+=== Windup ===
+r=10 ideal                         tr=1.300  tp=2.522  OS=0.63%  ts=4.918  ess=0.0000  peak=10.063
+     max integral state 9.81  I-term max 14.715
+r=10 sat                           tr=1.296  tp=2.778  OS=6.10%  ts=4.052  ess=0.0000  peak=10.610
+     max integral state 11.0  I-term max 16.501
+r=10 sat+AW                        tr=1.820  tp=40.000  OS=0.00%  ts=8.048  ess=0.0000  peak=10.000
+     max integral state 9.81  I-term max 14.715
+r=30 ideal                         tr=0.986  tp=2.284  OS=14.11%  ts=7.008  ess=0.0000  peak=34.233
+     max integral state 22.131  I-term max 33.197
+r=30 sat                           tr=1.880  tp=4.364  OS=43.28%  ts=12.848  ess=0.0000  peak=42.985
+     max integral state 55.203  I-term max 82.804
+r=30 sat+AW                        tr=2.104  tp=4.024  OS=0.18%  ts=3.420  ess=0.0000  peak=30.054
+     max integral state 9.81  I-term max 14.715
+minimum-time climb 10 m bang-bang (no drag): 2.0193
+
+=== Derivative filter ===
+tau_f=0.1 -> cutoff Hz 1.5915
+tau_f 0.0 thrust std after 6 s 13.581  fraction saturated 0.792
+tau_f 0.1 thrust std after 6 s 0.841  fraction saturated 0.067
+
+=== Problem bank ===
+B1 19.6200
+B2 ess 1.8394 z_inf 8.1606
+B3 58.8600
+B4 e=3.5, P= 21.0
+B5 left-rect 13.0  trapezoid 11.0  backward diff -2.0
+B6 0.25 44.43442250884888
+B7 zeta Kd=7 1.25
+B8 accel -0.6131
+I1 {'wn': 2.582, 'zeta': 0.5809, 'wd': 2.1016, 'Tp': 1.4949, 'OS': 10.6214, 'Ts': 2.6667}
+I2 Kd 5.6968
+I3 2.6667
+I4 10.0000
+I5 9.8100 4.9050
+I6 poles [-1.2451+1.2955j -1.2451-1.2955j -0.3097+0.j    ]
+I7 0.8175
+I8 u = 25.000000000000064
+A2 omega 2.0 period 3.141592653589793
+A4 Kp 1.92  Kd 0.32599999999999996
+A5 a_max 9.81  t_min 2.0193
+A6 approx 1.06882
+T6 zeta Kp=16 0.4286607049870562 22.52445596104752  Kd for 0.7: 6.3586
+T3 Kd=12                           tr=3.132  tp=7.446  OS=13.45%  ts=14.168  ess=0.0000  peak=11.345

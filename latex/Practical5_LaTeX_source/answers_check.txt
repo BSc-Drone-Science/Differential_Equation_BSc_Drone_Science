@@ -1,0 +1,136 @@
+==========================================================================================
+WORKED EXAMPLES
+==========================================================================================
+      W1/W2: eigenvalues {3: 1, 2: 1}, trace 5, det 6, class = unstable node
+         lambda = 2 (x1): v = [[1, 1]]
+         lambda = 3 (x1): v = [[2, 1]]
+[OK] W2 eigenvector IVP:  X(t) = [-2*exp(3*t) + 3*exp(2*t), -exp(3*t) + 3*exp(2*t)]
+      W3: eigenvalues {-2 - 2*I: 1, -2 + 2*I: 1}, trace -4, det 8, class = stable spiral (focus)
+         lambda = -2 - 2*I (x1): v = [[2 - 4*I, 1]]
+         lambda = -2 + 2*I (x1): v = [[2 + 4*I, 1]]
+[OK] W3 complex IVP (u, theta):  X(t) = [(sin(2*t) + 2*cos(2*t))*exp(-2*t), exp(-2*t)*sin(2*t)/2]
+      W4: eigenvalues {-2: 2}, trace -4, det 4, class = stable degenerate (improper) node
+         lambda = -2 (x2): v = [[-1/2, 1]]
+[OK] W4 repeated IVP:  X(t) = [(2*t + 1)*exp(-2*t), -4*t*exp(-2*t)]
+      W5: eigenvalues {-sqrt(6) - 2: 1, -2 + sqrt(6): 1}, trace -4, det -2, class = saddle point (unstable)
+         lambda = -2 + sqrt(6) (x1): v = [[-2*sqrt(6) - 2, 1]]
+         lambda = -sqrt(6) - 2 (x1): v = [[-2 + 2*sqrt(6), 1]]
+      W6: eigenvalues {-5: 1, -6: 1}, trace -11, det 30, class = stable node
+         lambda = -6 (x1): v = [[-5/4, 1]]
+         lambda = -5 (x1): v = [[-1, 1]]
+[OK] W6 motor step from rest:  X(t) = [1/3 + 8*exp(-5*t) - 25*exp(-6*t)/3, 4/3 - 8*exp(-5*t) + 20*exp(-6*t)/3]
+[OK] W7 particular solution (sinusoidal gust):  X(t) = [sin(2*t)/8, cos(2*t)/4]
+[OK] W8 e^(At) for [[0,1],[-2,-3]] = [[2*exp(-t) - exp(-2*t), exp(-t) - exp(-2*t)], [-2*exp(-t) + 2*exp(-2*t), -exp(-t) + 2*exp(-2*t)]]
+[OK] W8b step response via variation of parameters:  X(t) = [1/2 - exp(-t) + exp(-2*t)/2, exp(-t) - exp(-2*t)]
+
+--- W9 realistic motor (illustrative 2212-class values) ---
+A = [[-400.0, -20.0], [499.99999999999994, -0.5]]  eigenvalues [-373.16634538  -27.33365462]  time constants (ms) [ 2.67977006 36.58493582]
+omega_ss = 1088.24 rad/s = 10392 rpm ; i_ss = 1.0882 A ; V/R = 55.5 A
+peak current 48.53 A at t = 7.61 ms; 95% speed at t = 112.4 ms
+with load torque 0.02 N m: i_ss = 3.0490 A, omega_ss = 1049.02 rad/s (10017 rpm)
+
+--- W10 longitudinal 3-state ---
+A =
+ [[ -0.3   -9.81   0.  ]
+ [  0.     0.     1.  ]
+ [  1.8  -36.    -8.4 ]]
+eigenvalues [-0.9043+0.j     -3.8979+4.0345j -3.8979-4.0345j]
+without speed feedback (ku=0): [-0.3+0.j     -4.2+4.2849j -4.2-4.2849j]
+gust u0=3 m/s: max pitch 7.47 deg at 0.558 s; u(1)=1.4106, u(2)=0.5693, u(5)=0.03777
+ratio u(2)/u(1) = 0.4036087670811235  exp(-0.90427) = 0.40483730849556304
+
+--- lateral and altitude ---
+lateral A [[-0.3, 9.81], [-0.5, -5.0]] [-1.8642+0.j -3.4358+0.j] stable node
+eigvecs (cols)
+ [[ 1.    +0.j  1.    -0.j]
+ [-0.1594+0.j -0.3197-0.j]]
+altitude A [[0.0, 1.0], [-4.0, -4.0]] [-2.+0.j -2.+0.j] stable degenerate (improper) node
+
+==========================================================================================
+ANSWER KEY
+==========================================================================================
+      B2: eigenvalues {3: 1, 1: 1}, trace 4, det 3, class = unstable node
+         lambda = 1 (x1): v = [[-1, 1]]
+         lambda = 3 (x1): v = [[1, 1]]
+[OK] B3 x'=y,y'=x:  X(t) = [exp(t) + exp(-t), exp(t) - exp(-t)]
+[OK] B4 decoupled:  X(t) = [exp(2*t), 2*exp(-3*t)]
+      B5: eigenvalues {-2 - 3*I: 1, -2 + 3*I: 1}, trace -4, det 13, class = stable spiral (focus)
+         lambda = -2 - 3*I (x1): v = [[-2/13 + 3*I/13, 1]]
+         lambda = -2 + 3*I (x1): v = [[-2/13 - 3*I/13, 1]]
+      B6: eigenvalues {-3: 1, -1: 1}, trace -4, det 3, class = stable node
+         lambda = -3 (x1): v = [[1, 0]]
+         lambda = -1 (x1): v = [[0, 1]]
+      B6: eigenvalues {-3*I: 1, 3*I: 1}, trace 0, det 9, class = centre (neutrally stable)
+         lambda = -3*I (x1): v = [[I/3, 1]]
+         lambda = 3*I (x1): v = [[-I/3, 1]]
+      B6: eigenvalues {1: 1, -2: 1}, trace -1, det -2, class = saddle point (unstable)
+         lambda = -2 (x1): v = [[0, 1]]
+         lambda = 1 (x1): v = [[1, 0]]
+      B7 det [[3,-1],[2,5]] = 17 ; product [[1,2],[0,1]]*[[3,-1],[2,5]] = [[7, 9], [2, 5]]
+      B8: eigenvalues {-2 - 2*I: 1, -2 + 2*I: 1}, trace -4, det 8, class = stable spiral (focus)
+         lambda = -2 - 2*I (x1): v = [[2 - 4*I, 1]]
+         lambda = -2 + 2*I (x1): v = [[2 + 4*I, 1]]
+[OK] I1:  X(t) = [exp(3*t) + exp(-t), 2*exp(3*t) - 2*exp(-t)]
+[OK] I2:  X(t) = [2*cos(2*t), sin(2*t)]
+      I3: eigenvalues {2: 2}, trace 4, det 4, class = unstable degenerate (improper) node
+         lambda = 2 (x2): v = [[1, 1]]
+[OK] I3:  X(t) = [(1 - t)*exp(2*t), (2 - t)*exp(2*t)]
+[OK] I4 general:  X(t) = [(c1*cos(t) + c2*sin(t))*exp(t), (-c1*sin(t) + c2*cos(t))*exp(t)]
+      I5: eigenvalues {-1 - sqrt(6)*I/2: 1, -1 + sqrt(6)*I/2: 1}, trace -2, det 5/2, class = stable spiral (focus)
+         lambda = -1 - sqrt(6)*I/2 (x1): v = [[-2/5 + sqrt(6)*I/5, 1]]
+         lambda = -1 + sqrt(6)*I/2 (x1): v = [[-2/5 - sqrt(6)*I/5, 1]]
+      I6 X_ss (u=2) = [2/3, 8/3]
+      I7: eigenvalues {5: 1, 1: 1}, trace 6, det 5, class = unstable node
+         lambda = 1 (x1): v = [[-3, 1]]
+         lambda = 5 (x1): v = [[1, 1]]
+      I7: eigenvalues {-1 - 2*I: 1, -1 + 2*I: 1}, trace -2, det 5, class = stable spiral (focus)
+         lambda = -1 - 2*I (x1): v = [[-1 - 2*I, 1]]
+         lambda = -1 + 2*I (x1): v = [[-1 + 2*I, 1]]
+      I7: eigenvalues {3: 1, -1: 1}, trace 2, det -3, class = saddle point (unstable)
+         lambda = -1 (x1): v = [[-2, 1]]
+         lambda = 3 (x1): v = [[2, 1]]
+      I7: eigenvalues {-4: 2}, trace -8, det 16, class = stable degenerate (improper) node
+         lambda = -4 (x2): v = [[1, 0]]
+      I8 X_p = [2/3, 1/3]
+[OK] I8 full:  X(t) = [2/3 - exp(-t)/2 - exp(-3*t)/6, 1/3 - exp(-t)/2 + exp(-3*t)/6]
+[OK] A1 longitudinal u(0)=0, theta(0)=0.1:  X(t) = [-exp(-2*t)*sin(2*t)/2, (-sin(2*t) + 2*cos(2*t))*exp(-2*t)/20]
+      A2: eigenvalues {-sqrt(6) - 2: 1, -2 + sqrt(6): 1}, trace -4, det -2, class = saddle point (unstable)
+         lambda = -2 + sqrt(6) (x1): v = [[-2*sqrt(6) - 2, 1]]
+         lambda = -sqrt(6) - 2 (x1): v = [[-2 + 2*sqrt(6), 1]]
+      A2 slow-root growth: time to double = ln2/(-2+sqrt6) = 1.542075635070278
+      A3 e^{A} at t=1: [[0.60042, 0.23254], [-0.46509, -0.09721]]  scipy: [[0.60042, 0.23254], [-0.46509, -0.09721]]
+      A4 motor R=0.3 L=1mH K=0.02 J=5e-5 b=2e-5: A= [[-300.0, -20.0], [400.0, -0.4]] eig [-270.3667+0.j  -30.0333+0.j] tc(ms) [ 3.6987 33.2964] omega_ss(12V)= 591.1330049261084 i_ss= 0.5911330049261084
+      A5 amplitude of z_p for cos(wt): 1/(4+w^2); w=2 -> 1/8 ; w=1 -> 1/5
+[OK] A5 w=1 particular:  X(t) = [4*sin(t)/25 + 3*cos(t)/25, -3*sin(t)/25 + 4*cos(t)/25]
+      A6 discriminant(k) = 2209/100 - 981*k/25  spiral when k > [2209/3924] 0.5629459734964322
+      A7: eigenvalues {-1: 1, -2: 1, -3: 1}, trace -6, det -6, class = (3x3: all eigenvalues negative => asymptotically stable)
+         lambda = -3 (x1): v = [[0, 0, 1]]
+         lambda = -2 (x1): v = [[0, 1, 1]]
+         lambda = -1 (x1): v = [[2, 2, 1]]
+[OK] A7 IVP x(0)=(1,0,0):  X(t) = [exp(-t), exp(-t) - exp(-2*t), exp(-t)/2 - exp(-2*t) + exp(-3*t)/2]
+
+--- Chapter 9 worked examples (WE1-WE10) ---
+[OK] WE1 thermally coupled:  X(t) = [2*exp(-t) + exp(-3*t), 2*exp(-t) - exp(-3*t)]
+      WE1: eigenvalues {-1: 1, -3: 1}, trace -4, det 3, class = stable node
+         lambda = -3 (x1): v = [[-1, 1]]
+         lambda = -1 (x1): v = [[1, 1]]
+[OK] WE2 saddle elimination:  X(t) = [exp(-t), 3*exp(-t)]
+      WE2: eigenvalues {-1: 1, 1: 1}, trace 0, det -1, class = saddle point (unstable)
+         lambda = -1 (x1): v = [[1/3, 1]]
+         lambda = 1 (x1): v = [[1, 1]]
+[OK] WE3 gimbal:  X(t) = [(sin(2*t)/2 + cos(2*t))*exp(-t), -5*exp(-t)*sin(2*t)/2]
+      WE3: eigenvalues {-1 - 2*I: 1, -1 + 2*I: 1}, trace -2, det 5, class = stable spiral (focus)
+         lambda = -1 - 2*I (x1): v = [[-1/5 + 2*I/5, 1]]
+         lambda = -1 + 2*I (x1): v = [[-1/5 - 2*I/5, 1]]
+[OK] WE4 repeated:  X(t) = [(1 - t)*exp(-2*t), -t*exp(-2*t)]
+      WE4: eigenvalues {-2: 2}, trace -4, det 4, class = stable degenerate (improper) node
+         lambda = -2 (x2): v = [[1, 1]]
+[OK] WE5 exponential forcing particular:  X(t) = [3*exp(t)/4, 9*exp(t)/4]
+[OK] WE6 e^(At) repeated = e^(-2t)[[1+2t, t], [-4t, 1-2t]]
+      WE7 det = 10*k1 + 3  disc = 4 - 40*k1  eig(k1=0.1): {-2: 2}
+      WE9 char poly coeffs: [ 1.     8.7   38.52  28.458]  Hurwitz a2*a1 = 335.124 > a0
+      WE9 product of eigenvalues = -28.457999999999977  sum = -8.7
+      WE10 lambda = 0.44949  v = [10.000, -1.4495]
+      WE10 lambda = -4.4495  v = [10.000, 3.4495]
+
+SUMMARY: ALL CHECKS PASSED

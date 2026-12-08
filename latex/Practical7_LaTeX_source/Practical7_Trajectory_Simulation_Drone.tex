@@ -1,0 +1,2648 @@
+%% ======================================================================
+%%  Practical 7 -- Trajectory Simulation of a Drone (Basic Model)
+%%  Solve Motion Equations under Gravity and Thrust &
+%%  Plot Trajectory and Velocity Profiles
+%%  B.Sc. Drone Science, Semester IV, Minor-6 (Practical)
+%%  BDSFP4P02 : Differential Equations
+%%  Compile with:  latexmk -pdf Practical7_Trajectory_Simulation_Drone.tex
+%%  (needs dronemanual.sty v1.6 and the figures/ folder next to this file)
+%% ======================================================================
+\documentclass[11pt,a4paper,openany]{book}
+\usepackage{dronemanual}
+\usepackage{needspace}
+
+\manualsetup{
+  course     = {B.Sc. Drone Science},
+  semester   = {Semester IV \,\textbullet\, Minor-6 : Practical},
+  subject    = {Differential Equations},
+  code       = {BDSFP4P02},
+  practical  = {Practical 7},
+  title      = {Trajectory Simulation of a Drone\\ (Basic Model)},
+  subtitle   = {Solve Motion Equations under Gravity and Thrust \&\\
+                Plot Trajectory and Velocity Profiles},
+  instructor = {Amogh Lanjewar},
+  year       = {Academic Year 2026--27},
+  emblem     = {$\vec{F}$},
+  coverart   = {traj},
+}
+
+\graphicspath{{figures/}}
+\allowdisplaybreaks
+\raggedbottom
+\newcommand{\vb}[1]{\mathbf{#1}}
+\newcommand{\T}{^{\mathsf T}}
+\newcommand{\mat}[1]{\begin{bmatrix}#1\end{bmatrix}}
+\newcommand{\vx}{v_x}
+\newcommand{\vz}{v_z}
+\newcommand{\vrel}{\vb{v}_{\mathrm{rel}}}
+\newcommand{\TWR}{\mathrm{TWR}}
+\pretocmd{\section}{\Needspace{8\baselineskip}}{}{}
+\pretocmd{\subsection}{\Needspace{5\baselineskip}}{}{}
+\makeatletter
+\renewcommand\mainmatter{\clearpage\@mainmattertrue\pagenumbering{arabic}}
+\def\theHtcb@cnt@definition{\thechapter.\arabic{tcb@cnt@definition}}
+\def\theHtcb@cnt@droneapp{\thechapter.\arabic{tcb@cnt@droneapp}}
+\makeatother
+\tikzset{
+  blk/.style={draw=dmNavy,fill=dmSky,thick,rounded corners=3pt,minimum height=11mm,minimum width=26mm,
+              align=center,font=\sffamily\small},
+  fstart/.style={draw=dmTeal,fill=dmTeal!12,thick,rounded corners=8pt,minimum width=48mm,minimum height=9mm,
+                 align=center,font=\sffamily\small},
+  fproc/.style={draw=dmNavy,fill=dmSky,thick,minimum width=66mm,minimum height=9mm,align=center,
+                font=\sffamily\small},
+  fdec/.style={draw=dmOrange,fill=orange!8,thick,diamond,aspect=2.4,inner sep=1pt,align=center,
+               font=\sffamily\small},
+  fout/.style={draw=dmGreen,fill=green!6,thick,rounded corners=3pt,minimum height=9mm,align=center,
+               font=\sffamily\footnotesize},
+  farr/.style={-{Stealth[length=2.4mm]},thick,dmGrey},
+  force/.style={-{Stealth[length=3.2mm,width=2.4mm]},line width=1.6pt},
+  comp/.style={-{Stealth[length=2.6mm]},line width=1.1pt,dashed},
+}
+
+\begin{document}
+\frontmatter
+\makemanualtitle
+
+%% ---------------------------------------------------------------------
+\chapter*{Preface}
+\addcontentsline{toc}{chapter}{Preface}
+\markboth{Preface}{Preface}
+
+Practicals~1 to~6 used differential equations to describe what happens \emph{inside} a drone:
+a battery warming up, a motor spinning up, an airframe vibrating, coupled pitch and roll
+dynamics and, in Practical~6, heat spreading along a motor arm. This practical steps outside
+the airframe and asks the most basic question of flight mechanics: \emph{given the thrust the
+rotors produce and the way the drone is tilted, where does the drone go?}
+
+The answer comes from Newton's second law. For a multirotor treated as a single point mass
+$m$, three forces dominate: the rotor \textbf{thrust} $T$ along the rotor axis, the
+\textbf{weight} $mg$ pointing straight down, and the aerodynamic \textbf{drag} $D$ opposing the
+motion through the air. A multirotor has no wings, so it moves forward by \emph{tilting}: when
+it pitches nose-down by an angle $\theta$, the thrust splits into a vertical part
+$T\cos\theta$ that supports the weight and a horizontal part $T\sin\theta$ that pushes the
+drone forward. Writing Newton's law in the vertical $x$--$z$ plane gives
+\[
+  m\,\diff{\vx}{t} = T\sin\theta - D_x, \qquad
+  m\,\diff{\vz}{t} = T\cos\theta - mg - D_z,
+\]
+together with $\dd x/\dd t = \vx$ and $\dd z/\dd t = \vz$. These four first-order ODEs, for the
+\textbf{state vector} $[x, z, \vx, \vz]$, are the \emph{basic trajectory model} of a drone. With
+no drag they can be solved with a pencil; with realistic (quadratic) drag and a thrust and pitch
+schedule that changes from one flight phase to the next, they are solved numerically with the
+fourth-order Runge--Kutta method of Practical~2 or with SciPy's \texttt{solve\_ivp}.
+
+This manual builds the model from the ground up. It begins with the toolkit (vector components,
+trigonometry, Newton's laws, kinematics and numerical integration), then studies
+\textbf{1D vertical flight} (takeoff, hover, climb and descent), where every case has an exact
+solution that later serves as a check on the code. It then resolves the tilted thrust in
+\textbf{2D planar flight}, adds linear and quadratic drag, and derives the trim conditions for
+steady level flight. The model is written as a \textbf{4-state first-order system}, integrated with
+RK4, and equipped with a \textbf{ground constraint} $z \ge 0$ so that a landing is a landing.
+The advanced chapters introduce \textbf{piecewise flight profiles} (takeoff $\to$ cruise $\to$
+hover $\to$ landing) and simple \textbf{wind disturbances}.
+
+The applications chapter simulates a complete \textbf{delivery mission} of a \SI{1.5}{\kilo\gram}
+quadcopter: a vertical climb to \SI{30}{\metre}, a pitched transit of \SI{200}{\metre}, a hover
+over the drop point and a controlled descent to touchdown. It compares
+\textbf{vacuum and drag-affected} trajectories, shows what the \textbf{thrust-to-weight ratio}
+(TWR) buys, estimates the fall zone after a motor failure, and shows how wind pushes an open-loop
+flight off course. Worked examples from hover thrust to a hand-computed RK4 step, a graded
+problem bank with a complete answer key, and a Google Colab notebook complete the practical.
+
+\paragraph{How to use this manual.}
+\begin{itemize}
+  \item \textbf{Before the lab session:} read Chapters~\ref{ch:prereq}--\ref{ch:numerics}
+        and do Examples~W1--W4 (Chapter~\ref{ch:worked}) with a calculator.
+  \item \textbf{During the lab session:} follow the procedure in Chapter~\ref{ch:lab}, run the
+        accompanying Google Colab notebook
+        \texttt{Practical7\_Drone\_Trajectory\_Simulation.ipynb} and fill in the observation
+        tables.
+  \item \textbf{After the lab session:} work through the problem bank
+        (Chapter~\ref{ch:problems}), check your answers in Chapter~\ref{ch:answers}, and
+        prepare the viva-voce questions at the end of Chapter~\ref{ch:lab}.
+\end{itemize}
+
+\paragraph{Conventions.}
+The colour coding of Practicals~1--6 is kept: \textcolor{dmNavy}{\textbf{blue}} boxes
+hold definitions, \textcolor{dmRed}{\textbf{red}} boxes theorems and key equations,
+\textcolor{dmTeal}{\textbf{teal}} boxes worked examples, \textcolor{dmOrange}{\textbf{orange}}
+boxes drone applications and \textcolor{dmGreen}{\textbf{green}} boxes tips. Axes: $x$ is
+horizontal distance (positive in the direction of travel) and $z$ is altitude (positive up).
+The \textbf{pitch angle} $\theta$ is the tilt of the rotor axis away from the vertical,
+\emph{positive when the thrust leans toward $+x$} (nose down, flying forward). Velocities are
+$\vx = \dot x$, $\vz = \dot z$; the speed is $|\vb v| = \sqrt{\vx^2 + \vz^2}$. SI units are used
+throughout and $g = \SI{9.81}{\metre\per\second\squared}$.
+
+\paragraph{About the numbers.}
+The example drone is a \SI{1.5}{\kilo\gram} quadcopter (weight $mg = \SI{14.715}{\newton}$)
+with a maximum thrust-to-weight ratio of~2, a drag area $C_DA = \SI{0.05}{\metre\squared}$
+in sea-level air ($\rho = \SI{1.225}{\kilo\gram\per\metre\cubed}$), which gives a quadratic-drag
+constant $k = \tfrac12\rho C_DA = \SI{0.030625}{\kilo\gram\per\metre}$, and, for the linear-drag
+model, $c = \SI{0.25}{\newton\second\per\metre}$. These are \textbf{illustrative example values}
+chosen to be representative of a small delivery or survey quadcopter; they are not
+measurements of any particular aircraft or product. The basic model treats the drone as a point
+mass whose attitude (pitch) can be set instantly; Section~\ref{sec:limits} lists what this
+leaves out.
+
+\paragraph{About the illustrations.}
+The three explanatory illustrations
+(Figures~\ref{fig:ill-thrust}, \ref{fig:ill-mission} and~\ref{fig:ill-vacuum}) were therefore
+drawn programmatically in Python with Matplotlib, directly from the model equations: the flight
+path in the mission scene of Figure~\ref{fig:ill-mission}, for instance, is the computed RK4
+trajectory of the delivery quadcopter. The free-body diagrams and flowchart are drawn in Ti\textit{k}Z, and every graph is
+plotted from the code described in Chapters~\ref{ch:algorithm} and~\ref{ch:lab}. Every number
+in the worked examples and the answer key has been recomputed in Python
+(\texttt{scripts/verify\_answers.py}; the output is in \texttt{answers\_check.txt}).
+
+\bigskip
+\hfill\begin{tabular}{r}
+\textbf{Amogh Lanjewar}\\
+\emph{Course Instructor, BDSFP4P02}
+\end{tabular}
+
+%% ---------------------------------------------------------------------
+\chapter*{Learning Outcomes}
+\addcontentsline{toc}{chapter}{Learning Outcomes}
+\markboth{Learning Outcomes}{Learning Outcomes}
+
+\begin{objectives}[Aim of Practical 7]
+To formulate the equations of motion of a multirotor drone flying in a vertical plane under
+gravity, rotor thrust and aerodynamic drag; to write them as a 4-state first-order ODE system
+$[x, z, \vx, \vz]$; to solve them analytically in simple cases and numerically (RK4 and SciPy
+\texttt{solve\_ivp}) for a multi-phase flight profile with a ground constraint; and to plot and
+interpret the trajectory (altitude vs distance), altitude vs time and the velocity profiles
+$\vx$, $\vz$ and $|\vb v|$ of a delivery mission.
+\end{objectives}
+
+\noindent After completing this practical you should be able to:
+\begin{enumerate}[label=\textbf{LO\arabic*.},leftmargin=3.2em]
+  \item \textbf{Resolve} vectors into components in 2D and 3D, and \textbf{resolve} a thrust
+        vector tilted at pitch $\theta$ into $T\sin\theta$ and $T\cos\theta$.
+  \item \textbf{Apply} Newton's laws to a drone: \textbf{compute} hover thrust, thrust-to-weight
+        ratio and the net acceleration in takeoff, climb and descent.
+  \item \textbf{Solve} the 1D vertical equation of motion exactly in a vacuum, with linear drag
+        (integrating factor) and with quadratic drag (separation of variables, $\tanh$ solution),
+        and \textbf{compute} terminal climb and descent rates.
+  \item \textbf{Derive} the 2D planar equations of motion with linear or quadratic drag, and the
+        trim (steady level flight) conditions $T\cos\theta = mg$, $T\sin\theta = D$.
+  \item \textbf{Write} the model as the first-order system $\dot{\vb y} = \vb f(t, \vb y)$ with
+        $\vb y = [x, z, \vx, \vz]\T$ and \textbf{integrate} it with RK4 by hand and in Python.
+  \item \textbf{Implement} a ground constraint $z \ge 0$ and a piecewise thrust/pitch schedule, and
+        \textbf{explain} why phase switches should fall on the time-step grid.
+  \item \textbf{Simulate} a takeoff--cruise--hover--landing mission and \textbf{plot} the flight
+        path, altitude, velocity and schedule profiles.
+  \item \textbf{Compare} vacuum and drag-affected flight, the effect of TWR, wind and gusts, and
+        \textbf{verify} the code against exact solutions and \texttt{solve\_ivp}.
+  \item \textbf{Design} a simple open-loop mission schedule to reach a target distance and
+        altitude, and \textbf{state} the limitations of the basic point-mass model.
+\end{enumerate}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{@{}l X c@{}}
+\toprule
+\textbf{Chapter} & \textbf{Content} & \textbf{Level}\\
+\midrule
+\ref{ch:prereq}    & Prerequisites: vectors, trigonometry, Newton's laws, kinematics, RK4 & Beginner\\
+\ref{ch:vertical}  & 1D vertical flight: takeoff, hover, climb, descent; drag; exact solutions & Beginner\\
+\ref{ch:planar}    & 2D planar flight: tilted thrust, linear and quadratic drag, trim & Core\\
+\ref{ch:numerics}  & 4-state ODE system, RK4, \texttt{solve\_ivp}, ground constraint & Core\\
+\ref{ch:advanced}  & Piecewise flight profiles and wind disturbances & Advanced\\
+\ref{ch:apps}      & Drone applications: delivery mission, vacuum vs drag, TWR, wind, motor failure & Applied\\
+\ref{ch:algorithm} & Algorithm, flowchart, Python implementation and verification & Practical\\
+\ref{ch:worked}    & Worked examples: hover thrust to a hand RK4 step and mission design & All levels\\
+\ref{ch:lab}       & Laboratory procedure, observations, viva & Practical\\
+\ref{ch:problems}  & Graded practice problem bank & All levels\\
+\ref{ch:answers}   & Answer key & ---\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\tableofcontents
+
+%% =====================================================================
+\mainmatter
+\chapter{Prerequisites: The Toolkit You Need}\label{ch:prereq}
+
+\begin{objectives}[In this chapter]
+Vectors and their components in 2D and 3D; the trigonometry of a tilted vector; Newton's three
+laws applied to a drone; the kinematics of constant acceleration; and the numerical integration
+of ODEs by Euler's method and the classical fourth-order Runge--Kutta method (RK4) from
+Practical~2. Readers who are confident with these may skip to Chapter~\ref{ch:vertical} and
+return when needed.
+\end{objectives}
+
+\section{Scalars, Vectors and Coordinate Frames}\label{sec:vectors}
+
+A \textbf{scalar} has only a size: mass \SI{1.5}{\kilo\gram}, time \SI{4}{\second}, altitude
+\SI{30}{\metre}. A \textbf{vector} has a size \emph{and} a direction: a velocity of
+\SI{10}{\metre\per\second} toward the north-east, a thrust of \SI{15}{\newton} along the rotor
+axis. In print, vectors are written in bold ($\vb v$, $\vb F$); by hand, with an arrow
+($\vec v$). The size of a vector is its \textbf{magnitude}, written $|\vb v|$ or simply $v$.
+
+To compute with vectors we choose a \textbf{coordinate frame}: an origin and perpendicular unit
+vectors along the axes. In this practical we use a ground-fixed (``world'' or ``inertial'') frame
+with
+\begin{itemize}
+  \item $\hat{\vb i}$ along $x$, horizontal and pointing in the direction of travel;
+  \item $\hat{\vb k}$ along $z$, vertical and pointing \emph{up} (so altitude is $z$);
+  \item for 3D work, $\hat{\vb j}$ along $y$, horizontal and to the left, so that $(x, y, z)$ is
+        right-handed.
+\end{itemize}
+
+\begin{note}[Up or down?]
+Aerospace textbooks such as Beard \& McLain~\cite{beard2012} often use the
+\emph{north--east--down} (NED) frame, in which $z$ points down and altitude is $-z$. NED is
+convenient for aircraft, but for a first course it doubles the sign errors. This manual uses
+$z$ \emph{up}; when you read the references, remember to flip the sign of $z$ and $\vz$.
+\end{note}
+
+\section{Vector Components in 2D and 3D}\label{sec:components}
+
+\begin{definition}{Components of a vector}{components}
+A vector $\vb A$ in the $x$--$z$ plane making an angle $\alpha$ with the $x$-axis has
+components
+\[
+  A_x = |\vb A|\cos\alpha, \qquad A_z = |\vb A|\sin\alpha, \qquad
+  \vb A = A_x\,\hat{\vb i} + A_z\,\hat{\vb k},
+\]
+and conversely $|\vb A| = \sqrt{A_x^2 + A_z^2}$, $\tan\alpha = A_z/A_x$. In 3D,
+$\vb A = A_x\hat{\vb i} + A_y\hat{\vb j} + A_z\hat{\vb k}$ and
+$|\vb A| = \sqrt{A_x^2 + A_y^2 + A_z^2}$.
+\end{definition}
+
+Vectors are added component by component: if $\vb F_1 = (3, 4)$\,N and $\vb F_2 = (-1, 2)$\,N,
+then $\vb F_1 + \vb F_2 = (2, 6)$\,N. This is why components are so useful: the vector sum of all
+forces on a drone, $\sum\vb F$, is found by adding the $x$-components and the $z$-components
+separately. Newton's second law then splits into one scalar equation per axis.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=1.0]
+  % 2D
+  \begin{scope}
+    \draw[-{Stealth},thick] (-0.3,0) -- (4.6,0) node[right] {$x$};
+    \draw[-{Stealth},thick] (0,-0.3) -- (0,3.4) node[above] {$z$};
+    \draw[force,dmRed] (0,0) -- (3.6,2.4) node[above right] {$\vb A$};
+    \draw[comp,dmOrange] (0,0) -- (3.6,0) node[midway,below] {$A_x = |\vb A|\cos\alpha$};
+    \draw[comp,dmGreen] (3.6,0) -- (3.6,2.4) node[midway,right] {$A_z = |\vb A|\sin\alpha$};
+    \draw[thick] (1.1,0) arc (0:33.7:1.1); \node at (1.4,0.38) {$\alpha$};
+    \node[font=\sffamily\small\bfseries,dmNavy] at (2.0,-1.0) {(a) 2D components};
+  \end{scope}
+  % 3D
+  \begin{scope}[xshift=8.2cm,x={(-0.55cm,-0.45cm)},y={(1cm,0cm)},z={(0cm,1cm)}]
+    \draw[-{Stealth},thick] (0,0,0) -- (3.2,0,0) node[below left] {$x$};
+    \draw[-{Stealth},thick] (0,0,0) -- (0,3.6,0) node[right] {$y$};
+    \draw[-{Stealth},thick] (0,0,0) -- (0,0,3.2) node[above] {$z$};
+    \draw[dmGrey,dashed] (2.4,0,0) -- (2.4,2.6,0) -- (0,2.6,0);
+    \draw[dmGrey,dashed] (2.4,2.6,0) -- (2.4,2.6,2.2);
+    \draw[force,dmRed] (0,0,0) -- (2.4,2.6,2.2) node[above right] {$\vb A$};
+    \node[dmOrange,below] at (1.2,0,0) {$A_x$};
+    \node[dmOrange,below] at (2.4,1.3,0) {$A_y$};
+    \node[dmGreen,right] at (2.4,2.6,1.1) {$A_z$};
+    \node[font=\sffamily\small\bfseries,dmNavy] at (3.6,1.8,-0.6) {(b) 3D components};
+  \end{scope}
+\end{tikzpicture}
+\caption{Resolving a vector into components: (a) in the $x$--$z$ plane used throughout this
+practical; (b) in three dimensions, where $|\vb A|^2 = A_x^2 + A_y^2 + A_z^2$.}
+\label{fig:components}
+\end{figure}
+
+\begin{example}{Velocity components}{velcomp}
+A drone climbs at \SI{12}{\metre\per\second} along a path inclined at \ang{30} above the
+horizontal. Then $\vx = 12\cos\ang{30} = \SI{10.39}{\metre\per\second}$ and
+$\vz = 12\sin\ang{30} = \SI{6.00}{\metre\per\second}$. Check:
+$\sqrt{10.39^2 + 6^2} = 12.0$.
+\end{example}
+
+\begin{example}{A 3D wind vector}{wind3d}
+A wind of \SI{8}{\metre\per\second} blows from the south-west, horizontally. With $x$ east and
+$y$ north, it blows \emph{toward} the north-east, so $\vb w = 8(\cos\ang{45}, \sin\ang{45}, 0)
+= (5.66, 5.66, 0)$\,m/s. If the drone flies due east ($+x$), only $w_x = \SI{5.66}{\metre\per\second}$
+enters our 2D $x$--$z$ model; the $y$-component would push the drone sideways, out of the plane.
+\end{example}
+
+\section{Trigonometry of a Tilted Thrust Vector}\label{sec:trig}
+
+A multirotor's thrust always acts along the rotor axis, perpendicular to the rotor disc. When the
+drone is level the thrust points straight up. When it \emph{pitches} by an angle $\theta$
+(measured from the vertical), the thrust tilts with it. Because $\theta$ is measured from the
+\emph{vertical}, not the horizontal, the roles of sine and cosine are swapped compared with
+Definition~\ref{def:components}:
+\begin{equation}
+  T_x = T\sin\theta, \qquad T_z = T\cos\theta.
+  \label{eq:thrustcomp}
+\end{equation}
+Useful values and identities:
+
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}c c c c c c c@{}}
+\toprule
+$\theta$ & \ang{0} & \ang{10} & \ang{15} & \ang{25} & \ang{30} & \ang{60}\\
+\midrule
+$\sin\theta$ & 0 & 0.1736 & 0.2588 & 0.4226 & 0.5000 & 0.8660\\
+$\cos\theta$ & 1 & 0.9848 & 0.9659 & 0.9063 & 0.8660 & 0.5000\\
+$\tan\theta$ & 0 & 0.1763 & 0.2679 & 0.4663 & 0.5774 & 1.7321\\
+$1/\cos\theta$ & 1 & 1.0154 & 1.0353 & 1.1034 & 1.1547 & 2.0000\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{gather*}
+  \sin^2\theta + \cos^2\theta = 1, \qquad \tan\theta = \frac{\sin\theta}{\cos\theta}, \qquad
+  1 + \tan^2\theta = \frac{1}{\cos^2\theta},\\
+  \text{for small }\theta\text{ (in radians)}:\quad \sin\theta \approx \theta, \qquad \cos\theta \approx 1 - \tfrac{\theta^2}{2}.
+\end{gather*}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\textwidth]{plot_trig_components.pdf}
+\caption{Left: a fixed thrust of \SI{20}{\newton} tilted by $\theta$ loses vertical support
+($T\cos\theta$) as it gains horizontal push ($T\sin\theta$); beyond about \ang{43} it can no
+longer hold up the \SI{14.7}{\newton} weight. Right: to hold altitude the thrust must grow as
+$mg/\cos\theta$, and the forward push becomes $mg\tan\theta$. With TWR~$= 2$ the drone reaches
+its thrust limit at $\theta = \ang{60}$.}
+\label{fig:trig}
+\end{figure}
+
+\section{Newton's Laws of Motion for a Drone}\label{sec:newton}
+
+\begin{theorem}{Newton's laws of motion}{newton}
+\begin{enumerate}[label=\textbf{\Roman*.}]
+  \item A body stays at rest or in uniform straight-line motion unless a net external force acts
+        on it.
+  \item The net force equals mass times acceleration:
+        $\displaystyle\sum\vb F = m\,\vb a = m\,\diff{\vb v}{t}$.
+  \item Forces come in equal and opposite pairs: if body A pushes on B, B pushes back on A with
+        an equal and opposite force.
+\end{enumerate}
+\end{theorem}
+
+Each law has a direct drone interpretation:
+\begin{itemize}
+  \item \textbf{First law: hover.} A hovering drone has zero acceleration, so the forces on it
+        must balance: thrust equals weight, $T = mg$. A drone cruising at constant velocity is
+        also in equilibrium: the forces balance, they are not zero.
+  \item \textbf{Second law: manoeuvre.} Any imbalance accelerates the drone. More thrust than
+        weight climbs; less descends; a tilted thrust accelerates it sideways.
+  \item \textbf{Third law: where thrust comes from.} The propellers push air downward; the air
+        pushes the propellers upward with an equal force. That reaction is the thrust $T$.
+\end{itemize}
+
+\begin{definition}{Weight, thrust-to-weight ratio, net force}{twr}
+The \textbf{weight} of a drone of mass $m$ is $W = mg$, acting vertically down. The
+\textbf{thrust-to-weight ratio} is $\TWR = T_{\max}/(mg)$, where $T_{\max}$ is the maximum total
+thrust of all rotors. A drone can take off vertically only if $\TWR > 1$; practical multirotors use
+$\TWR \approx 1.5$--$3$ to keep a margin for climbing, manoeuvring and gusts. In vertical flight
+the \textbf{net force} is $F = T - mg - D$ and the acceleration is $a = F/m$.
+\end{definition}
+
+\begin{example}{Hover thrust and TWR}{hover-prereq}
+A quadcopter of mass \SI{1.5}{\kilo\gram} has four motors, each giving up to \SI{7.36}{\newton}.
+Hover thrust: $T = mg = 1.5 \times 9.81 = \SI{14.715}{\newton}$, i.e.\ \SI{3.68}{\newton}
+(\SI{375}{\gram}-force) per motor. Maximum thrust $T_{\max} = 4 \times 7.36 = \SI{29.43}{\newton}$,
+so $\TWR = 29.43/14.715 = 2.0$. Hovering uses half the available thrust.
+\end{example}
+
+\section{Kinematics: Position, Velocity and Acceleration}\label{sec:kinematics}
+
+Kinematics describes motion without asking what causes it. For motion along a straight line,
+\[
+  v = \diff{z}{t}, \qquad a = \diff{v}{t} = \frac{\dd^2 z}{\dd t^2}.
+\]
+These are differential equations: given $a(t)$, integrating once gives $v(t)$ and integrating
+again gives $z(t)$. When the acceleration is \emph{constant} the integrals are elementary.
+
+\begin{theorem}{Equations of uniformly accelerated motion}{suvat}
+If $a$ is constant and $z(0) = z_0$, $v(0) = v_0$, then
+\[
+  v = v_0 + at, \qquad z = z_0 + v_0t + \tfrac12at^2, \qquad v^2 = v_0^2 + 2a(z - z_0).
+\]
+In 2D the same formulas hold for each component separately.
+\end{theorem}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{plot_vertical_vacuum.pdf}
+\caption{Vertical takeoff in a vacuum with $T = 1.3\,mg$: constant acceleration
+$a = T/m - g = 0.3g = \SI{2.943}{\metre\per\second\squared}$, linearly growing velocity and
+parabolic altitude. After \SI{3.9}{\second}: $v = \SI{11.48}{\metre\per\second}$,
+$z = \SI{22.38}{\metre}$ (compare with drag in Example~W2).}
+\label{fig:vacuumkin}
+\end{figure}
+
+Two cautions apply to drones. First, the acceleration is constant only if all the forces are
+constant: as soon as drag enters (it grows with speed) the acceleration changes and
+Theorem~\ref{thm:suvat} no longer applies. Second, a \emph{projectile} (a drone whose motors have
+stopped) has $a_x = 0$, $a_z = -g$ in a vacuum, which gives the familiar parabola
+$z = z_0 - \frac{g}{2v_0^2}x^2$ for a horizontal launch at speed $v_0$.
+
+\section{From Second-Order to First-Order Systems}\label{sec:firstorder}
+
+Newton's law $m\ddot z = F(t, z, \dot z)$ is a \emph{second-order} ODE. Every numerical ODE solver,
+including RK4 and \texttt{solve\_ivp}, works on \emph{first-order systems}. The trick (used in
+Practicals~2, 4 and~5) is to treat the velocity as a separate unknown:
+\[
+  m\ddot z = F(t, z, \dot z)
+  \quad\Longleftrightarrow\quad
+  \begin{cases} \dot z = v,\\ \dot v = F(t, z, v)/m. \end{cases}
+\]
+With $\vb y = [z, v]\T$ this is $\dot{\vb y} = \vb f(t, \vb y)$. In 2D there are two positions and
+two velocities, so the state has four components, $\vb y = [x, z, \vx, \vz]\T$
+(Chapter~\ref{ch:numerics}).
+
+\section{Numerical Integration: Euler and RK4}\label{sec:rk4prereq}
+
+For $\dot{\vb y} = \vb f(t, \vb y)$, $\vb y(t_0) = \vb y_0$, a numerical method advances the
+solution in steps of size $h$: $t_{n+1} = t_n + h$, $\vb y_n \approx \vb y(t_n)$.
+
+\begin{definition}{Euler's method and the classical RK4 method}{rk4}
+\textbf{Euler:} $\vb y_{n+1} = \vb y_n + h\,\vb f(t_n, \vb y_n)$ \quad (global error $O(h)$).
+
+\smallskip\noindent\textbf{RK4:}
+\[
+\begin{aligned}
+  \vb k_1 &= \vb f(t_n, \vb y_n), &
+  \vb k_2 &= \vb f\!\left(t_n + \tfrac h2,\ \vb y_n + \tfrac h2\vb k_1\right),\\
+  \vb k_3 &= \vb f\!\left(t_n + \tfrac h2,\ \vb y_n + \tfrac h2\vb k_2\right), &
+  \vb k_4 &= \vb f(t_n + h,\ \vb y_n + h\vb k_3),
+\end{aligned}
+\qquad
+\vb y_{n+1} = \vb y_n + \tfrac h6(\vb k_1 + 2\vb k_2 + 2\vb k_3 + \vb k_4).
+\]
+The global error of RK4 is $O(h^4)$: halving $h$ divides the error by about 16.
+\end{definition}
+
+RK4 samples the slope four times per step (at the start, twice at the midpoint and at the end)
+and takes a weighted average, in the same way that Simpson's rule averages a function at three
+points. For a system, each $\vb k_i$ is a vector with one entry per state variable, and every
+entry is computed from the \emph{same} intermediate state. Figure~\ref{fig:euler-rk4} shows the
+difference in accuracy on a drone climb whose exact solution is known.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{plot_euler_rk4.pdf}
+\caption{Left: climb at $T = 1.3\,mg$ with quadratic drag, integrated with a deliberately
+large step $h = \SI{1}{\second}$. Euler overshoots; RK4 lies on the exact curve. Right: error in
+$z(\SI{4}{\second})$ against $h$ on log--log axes. The slopes 1, 2 and 4 confirm the orders of
+Euler, the midpoint method (RK2) and RK4.}
+\label{fig:euler-rk4}
+\end{figure}
+
+\begin{note}[SciPy's \texttt{solve\_ivp}]
+\texttt{scipy.integrate.solve\_ivp} uses by default the adaptive Runge--Kutta pair RK45
+(Dormand--Prince), which chooses its own step size to meet error tolerances \texttt{rtol} and
+\texttt{atol}, and can stop the integration when an \emph{event} function (for example $z = 0$)
+crosses zero~\cite{scipy2020}. We use our own fixed-step RK4 for transparency and
+\texttt{solve\_ivp} as an independent check.
+\end{note}
+
+\section{Self-Check}
+\begin{enumerate}
+  \item A thrust of \SI{18}{\newton} is tilted \ang{20} from the vertical. Find $T_x$ and $T_z$.
+        \hfill\emph{(6.16 N, 16.91 N)}
+  \item A \SI{2}{\kilo\gram} drone produces \SI{25}{\newton} of thrust vertically. Find its
+        acceleration in a vacuum. \hfill\emph{(\SI{2.69}{\metre\per\second\squared} up)}
+  \item Starting from rest with $a = \SI{2}{\metre\per\second\squared}$, how high is a drone after
+        \SI{5}{\second}? \hfill\emph{(\SI{25}{\metre})}
+  \item Write $m\ddot z = T - mg - c\dot z$ as a first-order system.
+        \hfill\emph{($\dot z = v$, $\dot v = (T - mg - cv)/m$)}
+  \item By what factor does the RK4 error fall if $h$ is divided by 3?
+        \hfill\emph{(about $3^4 = 81$)}
+\end{enumerate}
+
+%% =====================================================================
+\chapter{One-Dimensional Vertical Flight}\label{ch:vertical}
+
+\begin{objectives}[In this chapter]
+The forces on a drone moving straight up or down; the vertical equation of motion; the flight
+regimes takeoff, hover, climb and descent; exact solutions in a vacuum, with linear drag
+(integrating factor, Practical~1) and with quadratic drag (separation of variables); terminal
+climb and descent rates; braking a climb; and a complete vertical flight computed with RK4.
+\end{objectives}
+
+\section{Forces in Vertical Flight}\label{sec:vforces}
+
+When a multirotor is level ($\theta = 0$), its thrust is vertical and the motion is
+one-dimensional along $z$. Three forces act (Figure~\ref{fig:vfbd}):
+\begin{itemize}
+  \item the \textbf{thrust} $T \ge 0$, upward, set by the motor speeds (throttle);
+  \item the \textbf{weight} $mg$, downward;
+  \item the \textbf{drag} $D$, opposing the vertical velocity $\vz$: downward when climbing,
+        upward when descending, zero in hover.
+\end{itemize}
+When the drone sits on the ground a fourth force appears: the \textbf{normal (ground reaction)
+force} $N \ge 0$, which is just large enough to stop the drone sinking into the ground. It
+disappears as soon as $T > mg$ and the drone lifts off.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=0.92]
+  \foreach \X/\lab/\T/\D/\v in {0/Hover/1.6/0/0, 4.2/Climb/2.0/0.4/1, 8.4/Descent/1.3/-0.3/-1, 12.6/On the ground/0.7/0/0}{
+    \begin{scope}[xshift=\X cm]
+      \fill[dmNavy!80,rounded corners=2pt] (-0.55,-0.14) rectangle (0.55,0.14);
+      \draw[line width=2pt,dmGrey] (-1.15,0) -- (1.15,0);
+      \foreach \s in {-1,1}{\fill[dmGrey!80!black] (\s*1.05-0.08,0.02) rectangle (\s*1.05+0.08,0.2);
+        \draw[dmTeal,line width=1.2pt] (\s*1.05-0.45,0.25) -- (\s*1.05+0.45,0.25);}
+      \draw[force,dmRed] (0,0.15) -- (0,0.15+\T) node[above,font=\small] {$T$};
+      \draw[force,dmNavy] (0,-0.15) -- (0,-1.75) node[below,font=\small] {$mg$};
+      \ifdim \D pt>0pt \draw[force,dmPurple] (0.35,-0.15) -- (0.35,-0.15-\D*2.0) node[right,font=\small] {$D$}; \fi
+      \ifdim \D pt<0pt \draw[force,dmPurple] (0.35,0.15) -- (0.35,0.15-\D*2.0) node[right,font=\small] {$D$}; \fi
+      \ifdim \v pt>0pt \draw[-{Stealth},thick,dmGreen] (-0.9,-0.9) -- (-0.9,0.2) node[left,font=\scriptsize] {$\vz > 0$}; \fi
+      \ifdim \v pt<0pt \draw[-{Stealth},thick,dmGreen] (-0.9,0.2) -- (-0.9,-0.9) node[left,font=\scriptsize] {$\vz < 0$}; \fi
+      \node[font=\sffamily\small\bfseries,dmNavy] at (0,-2.65) {\lab};
+    \end{scope}}
+  \draw[force,dmOrange] (12.85,-1.6) -- (12.85,-0.25) node[right,font=\small] {$N$};
+  \fill[pattern=north east lines,pattern color=dmGrey] (11.3,-1.95) rectangle (13.9,-1.75);
+  \draw[thick,dmGrey] (11.3,-1.75) -- (13.9,-1.75);
+\end{tikzpicture}
+\caption{Free-body diagrams in vertical flight. Hover: $T = mg$. Climb: $T > mg + D$ while
+accelerating, $T = mg + D$ at a steady climb rate. Descent: drag acts \emph{upward}, against the
+motion. On the ground with $T < mg$, the ground reaction $N = mg - T$ completes the balance.}
+\label{fig:vfbd}
+\end{figure}
+
+\section{The Vertical Equation of Motion}\label{sec:veom}
+
+Newton's second law along $z$ (positive up) gives
+\begin{equation}
+  m\,\diff{\vz}{t} = T - mg - D(\vz), \qquad \diff{z}{t} = \vz.
+  \label{eq:veom}
+\end{equation}
+Three drag laws are used in this practical:
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}l l l@{}}
+\toprule
+Model & Drag force $D(\vz)$ & When it is appropriate\\
+\midrule
+Vacuum (drag-free) & $0$ & idealisation; very slow motion; first estimates\\
+Linear (Stokes-type) & $c\,\vz$ & low speeds, simple fitted models; ODE is linear\\
+Quadratic (Newton) & $k\,|\vz|\,\vz$, \ $k = \tfrac12\rho C_DA$ & real drones at normal speeds\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Writing the quadratic law as $k|\vz|\vz$ rather than $k\vz^2$ matters: $|\vz|\vz$ has the sign of
+$\vz$, so the drag always opposes the motion, both in a climb and in a descent.
+
+\begin{definition}{Flight regimes}{regimes}
+With the ratio $r_T = T/(mg)$:
+\begin{itemize}
+  \item \textbf{Takeoff:} on the ground, the drone lifts off when $r_T > 1$.
+  \item \textbf{Hover:} $r_T = 1$ and $\vz = 0$: an equilibrium, $z$ constant.
+  \item \textbf{Climb:} $r_T > 1$ accelerates upward; the climb rate approaches a terminal value
+        where drag balances the excess thrust.
+  \item \textbf{Descent:} $r_T < 1$; the drone accelerates downward toward a terminal descent rate.
+  \item \textbf{Braking:} $r_T < 1$ while still climbing (or $r_T > 1$ while still descending)
+        decelerates the vertical motion. Both drag and the thrust deficit oppose the motion.
+\end{itemize}
+\end{definition}
+
+\section{Exact Solution in a Vacuum}\label{sec:vvacuum}
+
+With $D = 0$ and constant thrust, \eqref{eq:veom} has constant acceleration $a = T/m - g$, and
+Theorem~\ref{thm:suvat} gives
+\begin{equation}
+  \vz(t) = v_0 + \left(\frac Tm - g\right)t, \qquad z(t) = z_0 + v_0t + \frac12\left(\frac Tm - g\right)t^2.
+  \label{eq:vvac}
+\end{equation}
+There is no limit to the climb rate: a drone at $1.3\,mg$ would reach \SI{29.4}{\metre\per\second}
+after \SI{10}{\second} and keep accelerating. Real drones do not, because of drag.
+
+\section{Linear Drag: the Integrating Factor Again}\label{sec:vlinear}
+
+With $D = c\vz$, equation~\eqref{eq:veom} becomes the linear first-order ODE
+\[
+  \diff{\vz}{t} + \frac cm\,\vz = \frac{T - mg}{m},
+\]
+exactly the form solved in Practical~1. The integrating factor is $\IF = \e^{ct/m}$:
+\[
+  \diff{}{t}\!\left(\vz\,\e^{ct/m}\right) = \frac{T - mg}{m}\,\e^{ct/m}
+  \quad\Rightarrow\quad
+  \vz\,\e^{ct/m} = \frac{T - mg}{c}\,\e^{ct/m} + C.
+\]
+With $\vz(0) = 0$, $C = -(T - mg)/c$.
+
+\begin{theorem}{Vertical climb with linear drag}{vlin}
+From rest, with constant $T$,
+\[
+  \vz(t) = v_\infty\left(1 - \e^{-t/\tau}\right), \qquad
+  z(t) = v_\infty\left[t - \tau\left(1 - \e^{-t/\tau}\right)\right], \qquad
+  v_\infty = \frac{T - mg}{c}, \quad \tau = \frac mc.
+\]
+The climb rate approaches the \textbf{terminal climb rate} $v_\infty$ with time constant $\tau$,
+reaching 63\% of it at $t = \tau$ and 95\% at $t = 3\tau$.
+\end{theorem}
+
+For the example drone ($c = \SI{0.25}{\newton\second\per\metre}$, $m = \SI{1.5}{\kilo\gram}$),
+$\tau = \SI{6}{\second}$ and at $T = 1.3\,mg$, $v_\infty = 0.3 \times 14.715/0.25 =
+\SI{17.66}{\metre\per\second}$.
+
+\section{Quadratic Drag: Separation of Variables}\label{sec:vquad}
+
+With $D = k|\vz|\vz$ the equation is nonlinear but still \emph{separable}. For a climb from rest
+($\vz \ge 0$) write $F = T - mg > 0$:
+\[
+  m\,\diff{\vz}{t} = F - k\vz^2 = k\left(v_t^2 - \vz^2\right), \qquad v_t = \sqrt{F/k}.
+\]
+Separating and using $\int\frac{\dd v}{v_t^2 - v^2} = \frac1{v_t}\operatorname{artanh}\frac v{v_t}$:
+\[
+  \frac{1}{v_t}\operatorname{artanh}\frac{\vz}{v_t} = \frac km\,t
+  \quad\Rightarrow\quad
+  \vz = v_t\tanh\!\left(\frac{k v_t}{m}\,t\right) = v_t\tanh\!\left(\frac{a_0t}{v_t}\right),
+\]
+since $kv_t/m = F/(mv_t) = a_0/v_t$ with $a_0 = F/m$ the initial acceleration. Integrating once
+more, $\int\tanh u\,\dd u = \ln\cosh u$.
+
+\begin{theorem}{Vertical climb and descent with quadratic drag}{vquad}
+\textbf{Climb from rest} with $T > mg$, $a_0 = T/m - g$, $v_t = \sqrt{(T - mg)/k}$:
+\[
+  \vz(t) = v_t\tanh\frac{a_0t}{v_t}, \qquad z(t) = \frac{v_t^2}{a_0}\ln\cosh\frac{a_0t}{v_t}.
+\]
+\textbf{Descent from rest} with $T < mg$, $b_0 = g - T/m$, $v_d = \sqrt{(mg - T)/k}$:
+\[
+  \vz(t) = -v_d\tanh\frac{b_0t}{v_d}, \qquad z(t) = z_0 - \frac{v_d^2}{b_0}\ln\cosh\frac{b_0t}{v_d}.
+\]
+For small $t$ these reduce to the vacuum formulas; for large $t$ the speed tends to the
+terminal value $v_t$ (or $v_d$).
+\end{theorem}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{plot_vertical_drag.pdf}
+\caption{Climb at $T = 1.3\,mg$ from rest. In a vacuum the climb rate grows without limit. Linear
+drag gives an exponential approach to $v_\infty = \SI{17.7}{\metre\per\second}$; quadratic drag a
+$\tanh$ approach to $v_t = \SI{12.0}{\metre\per\second}$, which is reached faster because
+quadratic drag grows faster with speed. Open circles: RK4 with $h = \SI{0.5}{\second}$, which matches the exact
+$\tanh$ solution to plotting accuracy.}
+\label{fig:vdrag}
+\end{figure}
+
+\subsection{Terminal climb and descent rates}
+
+At a terminal rate the acceleration is zero, so drag balances the net thrust:
+\begin{equation}
+  \text{quadratic: } v_t = \sqrt{\frac{|T - mg|}{k}}, \qquad
+  \text{linear: } v_\infty = \frac{T - mg}{c}.
+  \label{eq:vterm}
+\end{equation}
+Figure~\ref{fig:vterm} plots both against $T/(mg)$. Note the square-root behaviour of the
+quadratic law near hover: a 2\% thrust deficit already gives a descent rate of
+\SI{3.1}{\metre\per\second}, a 10\% deficit \SI{6.9}{\metre\per\second}. This is why landing a
+drone is delicate: small throttle errors give large sink rates.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\textwidth]{plot_terminal_speeds.pdf}
+\caption{Terminal vertical speed against thrust ratio for the example drone. Quadratic drag
+(solid) and linear drag (dashed) cross only at $T/mg \approx 1.14$ (about
+\SI{8.2}{\metre\per\second}); near hover the quadratic law is much steeper, at high thrust much flatter.}
+\label{fig:vterm}
+\end{figure}
+
+\subsection{Braking a climb}
+
+To stop climbing at a chosen altitude the throttle is cut below hover. Starting at climb rate
+$v_0 > 0$ with $T < mg$, both the thrust deficit $F = mg - T$ and drag decelerate the drone:
+$m\dot v = -F - kv^2$. Separating,
+\[
+  \int_{v_0}^{v}\frac{m\,\dd v}{F + kv^2} = -t
+  \quad\Rightarrow\quad
+  v(t) = \sqrt{\tfrac Fk}\,\tan\!\left(\arctan\!\Big(v_0\sqrt{\tfrac kF}\Big) - \frac{\sqrt{Fk}}{m}\,t\right).
+\]
+Setting $v = 0$, and integrating $m v\,\dd v/\dd z = -(F + kv^2)$ for the height gained:
+
+\begin{theorem}{Stopping time and stopping height}{brake}
+A climb at rate $v_0$ braked with constant thrust $T < mg$ and quadratic drag stops after
+\[
+  t_s = \frac{m}{\sqrt{Fk}}\arctan\!\left(v_0\sqrt{\frac kF}\right), \qquad
+  \Delta z_s = \frac{m}{2k}\ln\!\left(1 + \frac{kv_0^2}{F}\right), \qquad F = mg - T.
+\]
+As $k \to 0$ these tend to the vacuum values $t_s = mv_0/F$ and $\Delta z_s = mv_0^2/(2F)$.
+\end{theorem}
+
+These formulas were used to design the climb of the delivery mission in Chapter~\ref{ch:apps}:
+\SI{3.9}{\second} at $1.3\,mg$ followed by \SI{2.6}{\second} at $0.7\,mg$ brings the drone to rest at
+\SI{30.4}{\metre} (Example~W9).
+
+\section{A Complete Vertical Flight}\label{sec:vflight}
+
+Figure~\ref{fig:vphases} shows a purely vertical flight obtained by switching the thrust between
+constant levels: a takeoff climb at $1.3\,mg$, a climb brake at $0.7\,mg$, a long hover at $mg$,
+a descent at $0.9\,mg$, a flare at $1.1\,mg$ to slow the descent and a gentle touchdown at
+$0.98\,mg$. Each phase is a constant-thrust problem with the exact solutions above, started from
+the state at the end of the previous phase; in practice it is simpler to integrate the whole
+flight numerically.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\textwidth]{plot_vertical_phases.pdf}
+\caption{A complete vertical flight with a piecewise-constant thrust schedule (RK4,
+$h = \SI{0.01}{\second}$, quadratic drag). Top: thrust ratio. Middle: altitude. Bottom:
+vertical velocity, with the characteristic $\tanh$-shaped approach to the terminal descent rate
+in the descent phase and the touchdown at about \SI{1}{\metre\per\second}.}
+\label{fig:vphases}
+\end{figure}
+
+\section{The Ground Constraint}\label{sec:ground1d}
+
+The ODE~\eqref{eq:veom} knows nothing about the ground. If the thrust is below the weight while
+the drone sits on the pad, the equation predicts a downward acceleration and $z$ would become
+negative: the drone would ``fall through'' the ground. Physically the ground reaction $N$
+prevents this. A simulation enforces the \textbf{ground constraint} in two places:
+\begin{enumerate}
+  \item \textbf{On the ground} ($z = 0$, $\vz \le 0$) the net downward acceleration is replaced by
+        zero: the ground supplies $N = mg - T$.
+  \item \textbf{At touchdown} (a step ends with $z < 0$) the state is reset to $z = 0$, $\vz = 0$,
+        $\vx = 0$: the landing gear absorbs the impact and friction stops any sliding.
+\end{enumerate}
+The touchdown speed just before the reset is an important output: a typical small multirotor
+should touch down at well under \SI{2}{\metre\per\second}.
+
+%% =====================================================================
+\chapter{Two-Dimensional Planar Flight}\label{ch:planar}
+
+\begin{objectives}[In this chapter]
+The basic point-mass model of a multirotor in the vertical $x$--$z$ plane; resolving the tilted
+thrust into lift and propulsion; linear and quadratic aerodynamic drag in two dimensions; the
+four equations of motion; steady level flight (trim) and the maximum speed set by the
+thrust-to-weight ratio; and the exact solutions available in a vacuum and with linear drag.
+\end{objectives}
+
+\section{The Basic Model and Its Assumptions}\label{sec:assumptions}
+
+A real quadcopter is a rigid body with six degrees of freedom, four rotors, a flight controller and
+aerodynamic forces that depend on rotor speed, attitude and airspeed~\cite{beard2012,quan2017,mahony2012}.
+For trajectory planning a much simpler \textbf{point-mass model} is enough. Its assumptions are:
+\begin{enumerate}[label=\textbf{A\arabic*.}]
+  \item \textbf{Planar motion.} The drone moves in the vertical $x$--$z$ plane (no sideways motion,
+        no yaw). $x$ is the distance along the flight track, $z$ the altitude.
+  \item \textbf{Point mass.} The drone is a particle of constant mass $m$ located at its centre
+        of gravity; rotation of the airframe is not modelled.
+  \item \textbf{Commanded attitude.} The pitch angle $\theta(t)$ and the total thrust $T(t)$ are
+        \emph{inputs}. The attitude controller of a real drone settles a commanded pitch in a
+        fraction of a second, much faster than the trajectory changes, so we treat it as instant.
+  \item \textbf{Thrust along the rotor axis.} The total thrust acts along the rotor axis,
+        perpendicular to the rotor plane, tilted by $\theta$ from the vertical.
+  \item \textbf{Drag opposes the air-relative velocity.} The airframe produces no lift; the only
+        aerodynamic force is drag along $-\vrel$, with $\vrel = \vb v - \vb w$ and wind $\vb w$.
+  \item \textbf{Flat ground, constant gravity and air density.} $g = \SI{9.81}{\metre\per\second\squared}$,
+        $\rho = \SI{1.225}{\kilo\gram\per\metre\cubed}$; the ground is the plane $z = 0$.
+\end{enumerate}
+
+\section{How a Multirotor Moves Forward}\label{sec:tilt}
+
+An aeroplane flies forward because its propeller or jet points forward and its wing produces lift.
+A multirotor has neither: all its rotors point up. To fly forward it \textbf{tilts}. The flight
+controller speeds up the rear rotors and slows the front ones for a moment, the airframe pitches
+nose-down, and the total thrust vector leans forward. Figure~\ref{fig:ill-thrust} shows the
+result: \emph{one} tilted thrust vector does \emph{two} jobs. Its vertical component
+$T\cos\theta$ holds the drone up against gravity, and its horizontal component $T\sin\theta$
+pushes the drone forward against air drag.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{ill_thrust_decomposition.png}
+\caption{Explanatory illustration (a): a quadcopter pitched forward by $\theta = \ang{25}$.
+The thrust $T$ (red), along the rotor axis, is resolved into the vertical lift $T\cos\theta$
+(green), which balances the weight $mg$ (navy), and the forward propulsion $T\sin\theta$
+(orange), which balances the air drag $D$ (purple) in steady flight. The force polygon on the
+right closes, so the net force is zero. \emph{Drawn programmatically in Python/Matplotlib from
+the model equations.} Schematic, not to scale; the numbers are for the
+illustrative \SI{1.5}{\kilo\gram} quadcopter of this manual.}
+\label{fig:ill-thrust}
+\end{figure}
+
+The illustration contains the most important idea of the practical. Tilting does not create a
+new force; it \emph{redistributes} the one force the rotors make. The price of going forward is
+that less thrust is left over for lift, so the rotors must spin faster to hold altitude, by the
+factor $1/\cos\theta$ (Figure~\ref{fig:trig}).
+
+\section{Free-Body Diagram of a Pitched Drone}\label{sec:fbd}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=1.22]
+  \def\th{25}
+  % world axes
+  \draw[-{Stealth},thick] (-4.6,-3.0) -- (-3.4,-3.0) node[right] {$x$};
+  \draw[-{Stealth},thick] (-4.6,-3.0) -- (-4.6,-1.8) node[above] {$z$};
+  \node[font=\scriptsize,dmGrey,align=center] at (-4.1,-3.4) {world frame};
+  % drone body, rotated by -theta
+  \begin{scope}[rotate=-\th]
+    \draw[dmGrey,dashed] (0,-2.3) -- (0,3.6) node[above,font=\scriptsize,dmGrey,rotate=-\th] {rotor axis};
+    \draw[line width=3pt,dmGrey!80!black] (-2.05,0) -- (2.05,0);
+    \foreach \s in {-1,1}{
+      \fill[dmNavy!90] (\s*1.95-0.14,0.04) rectangle (\s*1.95+0.14,0.34);
+      \draw[line width=1.4pt,dmTeal] (\s*1.95-0.75,0.42) -- (\s*1.95+0.75,0.42);
+      \fill[dmTeal!20,opacity=0.6] (\s*1.95,0.42) ellipse (0.78 and 0.07);}
+    \fill[dmNavy,rounded corners=3pt] (-0.72,-0.2) rectangle (0.72,0.2);
+    \fill[dmSky!80!dmTeal] (0.62,0) circle (0.08);
+    \draw[thick,dmGrey] (-0.45,-0.2) -- (-0.6,-0.6) -- (-0.75,-0.6);
+    \draw[thick,dmGrey] (0.45,-0.2) -- (0.6,-0.6) -- (0.75,-0.6);
+  \end{scope}
+  % vertical reference and pitch angle
+  \draw[dmGrey,dotted,thick] (0,0) -- (0,3.6);
+  \draw[thick] (90:1.75) arc (90:65:1.75); \node at (77:2.05) {$\theta$};
+  % thrust and its components
+  \draw[comp,dmOrange] (0,0) -- (1.352,0);
+  \draw[comp,dmGreen] (0,0) -- (0,2.90);
+  \draw[dmGrey,densely dotted] (1.352,0) -- (1.352,2.90) -- (0,2.90);
+  \draw[force,dmRed] (0,0) -- (65:3.2) node[above right,font=\small] {$\vb T$};
+  \node[dmGreen,left,font=\small] at (0,2.55) {$T\cos\theta$};
+  \node[dmOrange,anchor=west,font=\small,fill=white,inner sep=1pt] at (1.42,-0.12) {$T\sin\theta$};
+  % weight
+  \draw[force,dmNavy] (0,0) -- (0,-2.6) node[below,font=\small] {$m\vb g$};
+  % velocity and drag
+  \draw[-{Stealth[length=2.6mm]},very thick,dmGreen!50!black] (0.15,0.05) -- ++(12:2.6) node[right,font=\small] {$\vb v$ (velocity)};
+  \draw[thick] (1.25,0.05) arc (0:12:1.1); \node[font=\scriptsize] at (1.42,0.2) {$\gamma$};
+  \draw[force,dmPurple] (-0.1,-0.1) -- ++(192:2.3) node[below left,font=\small,align=center] {$\vb D = -k|\vb v|\vb v$\\[-1pt]\scriptsize opposite to $\vb v$};
+  % CG
+  \fill[white] (0,0) circle (0.09); \draw[thick] (0,0) circle (0.09);
+  \fill (0,0) -- (0.09,0) arc (0:90:0.09) -- cycle; \fill (0,0) -- (-0.09,0) arc (180:270:0.09) -- cycle;
+  \node[font=\scriptsize,align=left,anchor=west] at (2.3,-1.6)
+    {CG: point-mass location\\[1pt] $\theta$: pitch (from vertical)\\[1pt] $\gamma$: flight-path angle};
+\end{tikzpicture}
+\caption{Ti\textit{k}Z free-body diagram of a multirotor pitched forward by $\theta$ in the
+$x$--$z$ plane. The thrust $\vb T$ along the rotor axis is resolved into $T\sin\theta$ (forward)
+and $T\cos\theta$ (up). The weight $m\vb g$ acts straight down. The drag $\vb D$ acts opposite the
+velocity $\vb v$, which makes the flight-path angle $\gamma$ with the horizontal; its components
+are $D_x = k|\vb v|\vx$ and $D_z = k|\vb v|\vz$.}
+\label{fig:fbd}
+\end{figure}
+
+Notice two different angles in Figure~\ref{fig:fbd}. The \textbf{pitch} $\theta$ is the tilt of
+the airframe and thrust; it is an \emph{input} chosen by the pilot or autopilot. The
+\textbf{flight-path angle} $\gamma = \arctan(\vz/\vx)$ is the direction of the velocity; it is an
+\emph{output} of the motion. In level cruise $\gamma = 0$ although $\theta \neq 0$.
+
+\section{Aerodynamic Drag in Two Dimensions}\label{sec:drag2d}
+
+\begin{definition}{Drag force}{drag}
+Drag acts opposite the air-relative velocity $\vrel = \vb v - \vb w$ (with wind velocity
+$\vb w$; $\vb w = \vb 0$ in still air).
+\begin{itemize}
+  \item \textbf{Quadratic drag:} $\vb D = k\,|\vrel|\,\vrel$, with
+        $k = \tfrac12\rho C_DA$, so the magnitude is $D = k|\vrel|^2 = \tfrac12\rho C_DA\,|\vrel|^2$.
+  \item \textbf{Linear drag:} $\vb D = c\,\vrel$, magnitude $D = c|\vrel|$.
+\end{itemize}
+$C_D$ is the drag coefficient and $A$ a reference area; only their product, the \textbf{drag area}
+$C_DA$, enters. In components (still air)
+\[
+  D_x = k\sqrt{\vx^2 + \vz^2}\;\vx, \quad D_z = k\sqrt{\vx^2 + \vz^2}\;\vz
+  \qquad\text{or}\qquad D_x = c\,\vx, \quad D_z = c\,\vz.
+\]
+\end{definition}
+
+The quadratic law comes from momentum: the drone pushes aside air of density $\rho$ through an
+area $A$ at a rate $\rho A|\vb v|$ (kg/s), and each kilogram is given a velocity proportional to
+$|\vb v|$, so the force scales as $\rho A|\vb v|^2$~\cite{anderson2016}. It is the right law for
+drones at normal flight speeds (Reynolds numbers of order $10^5$). The linear law is easier to
+analyse and is used in Section~\ref{sec:lin2d} to obtain exact solutions.
+
+\begin{warning}[Drag components are coupled]
+It is tempting to write $D_x = k\vx^2$ and $D_z = k\vz^2$. This is \textbf{wrong}. The drag
+magnitude depends on the \emph{total} speed $|\vb v|$, so $D_x = k|\vb v|\vx$ involves $\vz$ as
+well. A drone descending while flying forward feels more horizontal drag than one flying level at
+the same $\vx$. Quadratic drag therefore couples the $x$ and $z$ equations.
+\end{warning}
+
+\section{The Equations of Motion}\label{sec:eom}
+
+Adding the forces of Figure~\ref{fig:fbd} component by component and applying Newton's second
+law gives the basic trajectory model.
+
+\begin{theorem}{Planar equations of motion of a multirotor}{eom}
+With thrust $T(t) \ge 0$, pitch $\theta(t)$ (positive tilting the thrust toward $+x$) and
+quadratic drag,
+\begin{equation}
+\begin{aligned}
+  \diff{x}{t} &= \vx, &
+  m\,\diff{\vx}{t} &= T\sin\theta - k\,|\vb v|\,\vx,\\
+  \diff{z}{t} &= \vz, &
+  m\,\diff{\vz}{t} &= T\cos\theta - mg - k\,|\vb v|\,\vz,
+\end{aligned}
+\qquad |\vb v| = \sqrt{\vx^2 + \vz^2}.
+\label{eq:eom}
+\end{equation}
+For linear drag replace $k|\vb v|$ by $c$; in a vacuum set $k = c = 0$. With wind, replace
+$\vb v$ in the drag terms by $\vrel = \vb v - \vb w$ (Section~\ref{sec:wind}).
+\end{theorem}
+
+The model has \emph{four} state variables $(x, z, \vx, \vz)$ and \emph{two} inputs $(T, \theta)$.
+The positions do not appear on the right-hand side (except through the ground constraint), so
+the velocities can be found first and the positions by integration.
+
+\section{Special Cases}\label{sec:special}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{@{}l l X@{}}
+\toprule
+Case & Inputs & Consequence from \eqref{eq:eom}\\
+\midrule
+Hover & $\theta = 0$, $T = mg$ & $\vb v = \vb 0$ stays $\vb 0$: equilibrium\\
+Vertical flight & $\theta = 0$ & $\vx \to 0$; the $z$ equations reduce to Chapter~\ref{ch:vertical}\\
+Level flight & $T\cos\theta = mg$, $\vz = 0$ & $\vz$ stays 0 exactly; $m\dot\vx = mg\tan\theta - k\vx^2$\\
+Tilt without more thrust & $T = mg$, $\theta \ne 0$ & vertical support $mg\cos\theta < mg$: the drone sinks while it accelerates\\
+Motor failure & $T = 0$ & projectile with drag: $m\dot{\vb v} = m\vb g - k|\vb v|\vb v$\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Steady Level Flight (Trim)}\label{sec:trim}
+
+In steady level flight the velocity is constant and horizontal, $\vb v = (v^*, 0)$, so every
+acceleration in~\eqref{eq:eom} vanishes:
+\[
+  T\cos\theta = mg, \qquad T\sin\theta = k\,v^{*2}.
+\]
+Dividing the second equation by the first eliminates $T$.
+
+\begin{theorem}{Trim conditions}{trim}
+A multirotor flying level at constant pitch $\theta$ needs thrust and reaches speed
+\[
+  T^* = \frac{mg}{\cos\theta}, \qquad
+  v^* = \sqrt{\frac{mg\tan\theta}{k}} \quad\text{(quadratic drag)}, \qquad
+  v^* = \frac{mg\tan\theta}{c} \quad\text{(linear drag)}.
+\]
+Because $T \le T_{\max} = \TWR\cdot mg$, level flight is possible only for
+$\cos\theta \ge 1/\TWR$, i.e.\ $\theta \le \theta_{\max} = \arccos(1/\TWR)$, and the
+\textbf{maximum level speed} (quadratic drag) is
+\[
+  v_{\max} = \sqrt{\frac{mg\tan\theta_{\max}}{k}} = \sqrt{\frac{mg\sqrt{\TWR^2 - 1}}{k}}.
+\]
+\end{theorem}
+
+For the example drone, \ang{12} of pitch gives $v^* = \SI{10.11}{\metre\per\second}$ with
+$T^* = \SI{15.04}{\newton}$ (2.2\% more than hover), and \ang{25} gives
+$v^* = \SI{14.97}{\metre\per\second}$ with $T^* = \SI{16.24}{\newton}$. With TWR~$= 2$,
+$\theta_{\max} = \ang{60}$ and $v_{\max} = \SI{28.8}{\metre\per\second}$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{plot_trim.pdf}
+\caption{Left: trim speed against pitch for the example drone. Speed grows quickly at small
+angles and slowly at large ones, because $v^* \propto \sqrt{\tan\theta}$. Right: the maximum pitch
+and maximum level speed allowed by the thrust-to-weight ratio. Raising TWR from 1.5 to 3 gives
+only about 60\% more top speed.}
+\label{fig:trim}
+\end{figure}
+
+\begin{droneapp}{Reading drone specifications}{specs}
+Manufacturers often quote a \emph{maximum tilt angle} (typically \ang{25}--\ang{35} in normal
+mode) and a \emph{maximum horizontal speed}. Theorem~\ref{thm:trim} links them: if a drone reaches
+\SI{15}{\metre\per\second} at \ang{25}, then $k/m = g\tan\theta/v^{*2} = 9.81 \times 0.4663/225
+= \SI{0.0203}{\per\metre}$, which, to rounding, is the ratio $k/m = 0.0204$ of the example drone. Speed
+tests at two tilt angles are a practical way to estimate the drag constant of a real aircraft.
+\end{droneapp}
+
+\section{Exact Solutions in a Vacuum}\label{sec:vac2d}
+
+With $k = c = 0$ and constant $T$ and $\theta$, both accelerations in~\eqref{eq:eom} are constant:
+\[
+  a_x = \frac Tm\sin\theta, \qquad a_z = \frac Tm\cos\theta - g.
+\]
+From rest at the origin, $x = \tfrac12 a_xt^2$ and $z = \tfrac12 a_zt^2$: the path is a
+\emph{straight line} at angle $\arctan(a_z/a_x)$ to the horizontal. With an initial velocity the
+path is a \emph{parabola}. Two cases recur:
+\begin{itemize}
+  \item \textbf{Altitude hold in a vacuum} ($T = mg/\cos\theta$): $a_z = 0$, $a_x = g\tan\theta$.
+        The drone accelerates forward for ever: $\vx = g\tan\theta\,t$,
+        $x = \tfrac12 g\tan\theta\,t^2$. There is no cruise speed.
+  \item \textbf{Motor failure} ($T = 0$) at height $h_0$ with forward speed $v_0$: the projectile
+        parabola, falling for $t_f = \sqrt{2h_0/g}$ and travelling $v_0t_f$ horizontally.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{ill_vacuum_vs_drag.png}
+\caption{Explanatory illustration (c): ideal vacuum trajectories against realistic flight through
+air. Top: a drone whose motors stop at \SI{60}{\metre} while flying at \SI{15}{\metre\per\second}.
+In a vacuum (left) it follows a parabola and hits the ground \SI{52.5}{\metre} downrange at
+\SI{37.4}{\metre\per\second}; with drag (right) it lands only \SI{35.7}{\metre} away, at
+\SI{20.9}{\metre\per\second}, close to its terminal velocity. Bottom: powered flight at
+$\theta = \ang{20}$ with altitude-hold thrust. In a vacuum the speed grows without limit; with
+drag it levels off at the trim speed of \SI{13.2}{\metre\per\second}. \emph{Drawn programmatically
+in Python/Matplotlib from the model equations}}
+\label{fig:ill-vacuum}
+\end{figure}
+
+\section{Exact Solutions with Linear Drag}\label{sec:lin2d}
+
+With linear drag the equations \emph{decouple}, because $D_x = c\vx$ involves only $\vx$:
+\[
+  m\dot\vx + c\vx = T\sin\theta, \qquad m\dot\vz + c\vz = T\cos\theta - mg.
+\]
+Each is the linear ODE of Theorem~\ref{thm:vlin}. From rest, with $\tau = m/c$,
+\[
+  \vx = \frac{T\sin\theta}{c}\left(1 - \e^{-t/\tau}\right), \qquad
+  \vz = \frac{T\cos\theta - mg}{c}\left(1 - \e^{-t/\tau}\right),
+\]
+so the velocity vector grows in a fixed direction and the path is again a straight line. With
+quadratic drag this decoupling is lost: the factor $|\vb v|$ mixes the two components, and no
+closed form exists in general. The one exception is level flight from hover, where $\vz \equiv 0$
+and $m\dot\vx = mg\tan\theta - k\vx^2$, the climb equation of Theorem~\ref{thm:vquad} in disguise:
+\begin{equation}
+  \vx(t) = v^*\tanh\frac{g\tan\theta\,t}{v^*}, \qquad x(t) = \frac{v^{*2}}{g\tan\theta}\ln\cosh\frac{g\tan\theta\,t}{v^*}.
+  \label{eq:levelexact}
+\end{equation}
+This exact solution is used to check the 2D code (Example~W8).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{plot_const_pitch.pdf}
+\caption{Left: from hover at \SI{30}{\metre}, pitching to a fixed angle with altitude-hold thrust
+$T = mg/\cos\theta$. Each speed approaches its trim value (dotted) along the $\tanh$
+curve~\eqref{eq:levelexact}. Right: tilting \emph{without} increasing the thrust: the vertical
+support $mg\cos\theta$ is less than the weight, so the drone sinks while it accelerates forward,
+and at \ang{30} it reaches the ground about \SI{110}{\metre} downrange.}
+\label{fig:constpitch}
+\end{figure}
+
+%% =====================================================================
+\chapter{The 4-State ODE System and Its Numerical Solution}\label{ch:numerics}
+
+\begin{objectives}[In this chapter]
+The state-space form $\dot{\vb y} = \vb f(t, \vb y, \vb u)$ of the trajectory model; its matrix
+form for linear drag; one RK4 step for the 4-state system; how the step size and the timing of
+phase switches affect accuracy; SciPy \texttt{solve\_ivp} with events; the ground constraint
+$z \ge 0$; a verification strategy; and the limitations of the basic model.
+\end{objectives}
+
+\section{State Vector, Inputs and the Right-Hand Side}\label{sec:state}
+
+\begin{definition}{State-space form of the trajectory model}{statespace}
+The \textbf{state vector} $\vb y$, the \textbf{input vector} $\vb u$ and the
+\textbf{right-hand side} $\vb f$ are
+\[
+  \vb y = \mat{x\\ z\\ \vx\\ \vz}, \qquad
+  \vb u = \mat{T\\ \theta}, \qquad
+  \dot{\vb y} = \vb f(t, \vb y, \vb u) =
+  \mat{\vx\\[2pt] \vz\\[2pt] \dfrac{T\sin\theta - D_x}{m}\\[8pt] \dfrac{T\cos\theta - mg - D_z}{m}},
+\]
+with $(D_x, D_z) = k|\vrel|\,\vrel$ (quadratic), $c\,\vrel$ (linear) or $\vb 0$ (vacuum), and
+$\vrel = (\vx - w_x, \vz - w_z)$. An initial condition $\vb y(0) = \vb y_0$ and a schedule
+$\vb u(t)$ complete the \textbf{initial value problem}.
+\end{definition}
+
+The state contains everything needed to predict the future: if you know where the drone is and how
+fast it is moving, and what the pilot will command, Newton's law determines the rest. The first
+two rows of $\vb f$ are \emph{kinematics} (velocity is the rate of change of position); the last
+two are \emph{dynamics} (force over mass is the rate of change of velocity).
+
+\subsection{Matrix form with linear drag}
+
+With linear drag and no wind, $\vb f$ is linear in $\vb y$:
+\[
+  \dot{\vb y} = A\vb y + \vb b(t), \qquad
+  A = \mat{0 & 0 & 1 & 0\\ 0 & 0 & 0 & 1\\ 0 & 0 & -c/m & 0\\ 0 & 0 & 0 & -c/m}, \qquad
+  \vb b = \mat{0\\ 0\\ T\sin\theta/m\\ T\cos\theta/m - g}.
+\]
+This is the coupled linear system of Practical~5. The eigenvalues of $A$ are $0, 0, -c/m, -c/m$:
+the zeros reflect that position simply accumulates, and $-c/m = -1/\tau$ gives the velocity time
+constant. With quadratic drag there is no such matrix; the system is \emph{nonlinear}.
+
+\section{One RK4 Step for the 4-State System}\label{sec:rk4step}
+
+The RK4 formulas of Definition~\ref{def:rk4} apply unchanged, with each $\vb k_i$ a 4-vector. One
+step from $(t_n, \vb y_n)$ with the input $\vb u_n$ held constant over the step reads:
+
+\begin{labsheet}{One RK4 step for $\vb y = [x, z, \vx, \vz]$}
+\begin{enumerate}[label=\textbf{\arabic*.},leftmargin=2em]
+  \item $\vb k_1 = \vb f(t_n, \vb y_n)$: evaluate speed, drag and accelerations at the current state.
+  \item $\vb k_2 = \vb f(t_n + \frac h2, \vb y_n + \frac h2\vb k_1)$: move half a step along
+        $\vb k_1$, then evaluate again. Note that $\vb y_n + \frac h2\vb k_1$ updates the positions with the
+        velocities and the velocities with the accelerations.
+  \item $\vb k_3 = \vb f(t_n + \frac h2, \vb y_n + \frac h2\vb k_2)$: a better midpoint estimate.
+  \item $\vb k_4 = \vb f(t_n + h, \vb y_n + h\vb k_3)$: the end-of-step estimate.
+  \item $\vb y_{n+1} = \vb y_n + \frac h6(\vb k_1 + 2\vb k_2 + 2\vb k_3 + \vb k_4)$.
+  \item Apply the ground constraint (Section~\ref{sec:groundimpl}).
+\end{enumerate}
+\end{labsheet}
+
+Example~W8 carries out one such step by hand. In code the right-hand side is a short function:
+
+\begin{lstlisting}
+def f(t, y, T, theta, m=1.5, k=0.030625, g=9.81):
+    x, z, vx, vz = y
+    speed = np.hypot(vx, vz)                 # |v|
+    ax = (T*np.sin(theta) - k*speed*vx) / m  # horizontal acceleration
+    az = (T*np.cos(theta) - m*g - k*speed*vz) / m
+    return np.array([vx, vz, ax, az])
+\end{lstlisting}
+
+\section{Step Size, Accuracy and Phase Switches}\label{sec:stepsize}
+
+How small must $h$ be? Two time scales govern the trajectory model:
+\begin{itemize}
+  \item the \textbf{velocity time scale}, how quickly drag changes the speed: $\tau = m/c$
+        for linear drag, $m/(2kv)$ for quadratic drag (about \SI{2.4}{\second} at
+        \SI{10}{\metre\per\second}); and
+  \item the \textbf{schedule time scale}, how often the inputs change (here every 2--17 s).
+\end{itemize}
+RK4 with $h$ a few per cent of the smallest time scale is very accurate:
+$h = \SI{0.01}{\second}$ gives mission positions correct to a few times \SI{e-9}{\metre}. A more subtle issue
+is the \textbf{discontinuity} in the inputs. When the thrust jumps from $1.3\,mg$ to $0.7\,mg$ at
+$t = \SI{3.9}{\second}$, the solution is still continuous but its acceleration jumps. RK4's
+fourth-order accuracy assumes a smooth right-hand side; if a switch falls \emph{inside} a step,
+the stages $\vb k_1$--$\vb k_4$ sample two different phases and the step is only first-order
+accurate.
+
+\begin{keypoint}[Handling piecewise inputs]
+\begin{enumerate}
+  \item \textbf{Zero-order hold:} sample the command once per step (at the step midpoint) and hold
+        it constant during the step, as a real flight controller does.
+  \item \textbf{Align the grid:} choose $h$ so that every phase switch time is a multiple of $h$
+        (with switches at multiples of \SI{0.1}{\second}, any $h = 0.1/n$ works).
+  \item \textbf{Or integrate phase by phase:} restart the solver at each switch, using the state
+        at the end of one phase as the initial condition of the next. This is the cleanest
+        approach with \texttt{solve\_ivp}.
+\end{enumerate}
+\end{keypoint}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{plot_stepsize.pdf}
+\caption{Left: position error of the mission simulation at the end of cruise ($t = \SI{26.6}{\second}$)
+against the RK4 step. When the phase switches lie on the step grid (circles) the error falls
+as $h^4$, from \SI{1e-6}{\metre} at $h = \SI{0.1}{\second}$ to \SI{e-9}{\metre}. When a switch falls inside a step
+(crosses, $h = 0.2$, 0.25 and \SI{0.5}{\second}) the error is metres. Right: difference
+between the authors' RK4 ($h = \SI{0.01}{\second}$) and SciPy's adaptive RK45 run phase by phase
+with $\texttt{rtol} = \texttt{atol} = 10^{-10}$; the two agree to about \SI{e-8}{\metre}.}
+\label{fig:stepsize}
+\end{figure}
+
+\section{Using SciPy \texttt{solve\_ivp}}\label{sec:solveivp}
+
+\texttt{solve\_ivp(fun, t\_span, y0, ...)} integrates $\dot{\vb y} = \texttt{fun}(t, \vb y)$
+from $t_0$ to $t_f$. The options used in this practical are:
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+Option & Meaning\\
+\midrule
+\texttt{method="RK45"} & adaptive Dormand--Prince pair (default); \texttt{"DOP853"} for higher accuracy\\
+\texttt{rtol}, \texttt{atol} & relative and absolute error tolerances (defaults $10^{-3}$, $10^{-6}$: too loose here)\\
+\texttt{max\_step} & largest allowed step; keep it below the shortest phase\\
+\texttt{t\_eval} or \texttt{dense\_output=True} & output times, or a continuous interpolant \texttt{sol(t)}\\
+\texttt{events=fn} & stop or record when \texttt{fn(t, y)} crosses zero; \texttt{fn.terminal = True},
+                     \texttt{fn.direction = -1} stops on a downward crossing\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{lstlisting}
+from scipy.integrate import solve_ivp
+
+def touchdown(t, y):            # event: altitude crosses zero going down
+    return y[1]
+touchdown.terminal = True
+touchdown.direction = -1
+
+y = np.zeros(4)                 # start on the pad
+for name, t0, t1, T, theta in phases:          # integrate phase by phase
+    sol = solve_ivp(lambda t, y: f(t, y, T, theta), (t0, t1), y,
+                    rtol=1e-9, atol=1e-9, dense_output=True,
+                    events=touchdown if t0 > 0 else None)
+    y = sol.y[:, -1]
+    if sol.status == 1:                        # touchdown event fired
+        print("landed at t =", sol.t_events[0][0])
+        break
+\end{lstlisting}
+
+The event locates the touchdown time to within the tolerance by root-finding on the interpolant,
+which is more precise than detecting $z < 0$ at the end of a fixed step. For the delivery mission
+it gives $t = \SI{45.386}{\second}$, against \SI{45.39}{\second} from fixed-step RK4 with
+$h = \SI{0.01}{\second}$.
+
+\section{Implementing the Ground Constraint}\label{sec:groundimpl}
+
+Section~\ref{sec:ground1d} introduced the two parts of the ground constraint. In a fixed-step
+simulation they are implemented as follows.
+\begin{enumerate}
+  \item \textbf{Inside $\vb f$:} if $z \le 0$, $\vz \le 0$ and the computed $a_z < 0$, set
+        $a_z = 0$ and $a_x = 0$ (the drone rests on the pad, held by the ground reaction and
+        friction). This lets a simulation start on the ground with $T < mg$ without sinking.
+  \item \textbf{After each step:} if the new $z < 0$, record the touchdown, set $z = 0$ and
+        $\vx = \vz = 0$, and (for a mission) stop the simulation. Ignore touchdowns in the first
+        second, when the drone is still on the pad.
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{plot_ground_constraint.pdf}
+\caption{The last seconds of the delivery mission. Without the ground constraint (dashed) the ODE
+happily continues below $z = 0$ with a steady descent rate of about \SI{1}{\metre\per\second}. With
+the constraint (solid) the drone stops at $z = 0$ at $t = \SI{45.39}{\second}$. The kink at
+\SI{43.8}{\second} is the switch from flare to touchdown thrust.}
+\label{fig:ground}
+\end{figure}
+
+\begin{note}[More accurate touchdown]
+With a fixed step the touchdown is detected up to one step late. Linear interpolation between the
+last two states gives the crossing time $t^* = t_n + h\,z_n/(z_n - z_{n+1})$ and the touchdown
+velocity by the same weights; with $h = \SI{0.01}{\second}$ the correction is below
+\SI{0.01}{\second}.
+\end{note}
+
+\section{Verification Strategy}\label{sec:verifystrategy}
+
+A simulation is only useful if it is right. The code of this practical is checked against every
+exact result in Chapters~\ref{ch:vertical} and~\ref{ch:planar}:
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{@{}l l X@{}}
+\toprule
+Test & Exact result & Agreement\\
+\midrule
+Vacuum vertical climb & $z = \frac12(T/m - g)t^2$ & round-off\\
+Linear-drag climb & Theorem~\ref{thm:vlin} & $< 10^{-11}$ m ($h = \SI{0.01}{\second}$)\\
+Quadratic-drag climb & $z = (v_t^2/a_0)\ln\cosh(a_0t/v_t)$ & $< 10^{-10}$ m ($h = \SI{0.01}{\second}$)\\
+Level acceleration & equation~\eqref{eq:levelexact} & $< 10^{-10}$ m ($h = \SI{0.01}{\second}$); $10^{-5}$ m/s after one \SI{0.5}{\second} step\\
+Trim speed & $v^* = \sqrt{mg\tan\theta/k}$ & to 4 significant figures\\
+Climb brake & Theorem~\ref{thm:brake} & \SI{2.61}{\second}, \SI{10.75}{\metre}; simulated top \SI{30.38}{\metre}\\
+Full mission & \texttt{solve\_ivp}, $10^{-10}$ tolerances & $\approx \SI{e-8}{\metre}$\\
+Convergence & error $\propto h^4$ & Figure~\ref{fig:stepsize}\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Limitations of the Basic Model}\label{sec:limits}
+
+The point-mass model is the right tool for mission planning, range and endurance estimates and
+for learning, but it leaves out several effects a flight-dynamics engineer would add~\cite{beard2012,quan2017,stevens2016}:
+\begin{itemize}
+  \item \textbf{Attitude dynamics.} Pitch cannot change instantly; a real drone takes
+        \SIrange{0.1}{0.5}{\second} to tilt. A rigid-body model adds the pitch angle and pitch rate
+        as states driven by rotor torque differences.
+  \item \textbf{Rotor aerodynamics.} Thrust depends on airspeed (translational lift), on the
+        ground effect within about one rotor diameter of the ground, and falls in descent through
+        the rotor's own wake (vortex ring state).
+  \item \textbf{Drag that depends on attitude.} A tilted airframe presents a different area to the
+        flow, so $C_DA$ changes with $\theta$; rotor ``H-force'' and induced drag add terms
+        proportional to $\vx$.
+  \item \textbf{Motor limits and battery.} Thrust is limited by $T_{\max}$, which falls as the battery
+        voltage drops; motors cannot change speed instantly.
+  \item \textbf{Feedback control.} Real drones do not fly open-loop schedules; an autopilot measures
+        position and velocity and corrects the thrust and pitch continuously (Section~\ref{sec:openloop}).
+  \item \textbf{Three dimensions.} Roll, yaw and lateral motion are ignored; side winds push the
+        drone out of the $x$--$z$ plane.
+\end{itemize}
+
+%% =====================================================================
+\chapter{Advanced: Piecewise Flight Profiles and Wind}\label{ch:advanced}
+
+\begin{objectives}[In this chapter]
+How a real mission is broken into flight phases; how to design an open-loop thrust and pitch
+schedule for takeoff, cruise, hover and landing; what happens at a phase switch; the difference
+between open-loop and closed-loop flight; and how steady wind and gusts enter the model through
+the air-relative velocity.
+\end{objectives}
+
+\section{Flight Phases and the Mission Profile}\label{sec:phases}
+
+A delivery or survey flight is not one manoeuvre but a sequence of \textbf{flight phases}, each
+with its own purpose and its own (approximately constant) thrust and pitch. A typical profile is
+\emph{takeoff} (vertical climb to a safe altitude), \emph{transition} (pitch forward and
+accelerate), \emph{cruise} (steady level flight), \emph{deceleration} (pitch back),
+\emph{hover} over the target, and \emph{landing} (descent, flare and touchdown).
+Figure~\ref{fig:ill-mission} shows the profile flown by the delivery quadcopter of
+Chapter~\ref{ch:apps}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{ill_mission_profile.png}
+\caption{Explanatory illustration (b): the multi-phase mission profile of a delivery quadcopter,
+Takeoff $\to$ Cruise $\to$ Hover $\to$ Landing, in the altitude--distance plane. The coloured path
+is the computed RK4 trajectory; each colour is one phase of the schedule in
+Table~\ref{tab:schedule}. The drone icons are enlarged about 15 times and show the pitch in each
+phase: level in the climb, nose-down in acceleration and cruise, nose-up while braking.
+\emph{Drawn programmatically in Python/Matplotlib from the model equations} Scenery schematic.}
+\label{fig:ill-mission}
+\end{figure}
+
+\section{A Piecewise-Constant Schedule}\label{sec:schedule}
+
+\begin{definition}{Flight schedule}{schedule}
+A \textbf{piecewise-constant flight schedule} is a list of phases
+$P_i = [t_{i-1}, t_i)$, $i = 1, \ldots, N$, with constant inputs on each:
+\[
+  T(t) = T_i, \quad \theta(t) = \theta_i \qquad\text{for } t_{i-1} \le t < t_i.
+\]
+Within each phase the trajectory obeys~\eqref{eq:eom} with constant inputs; at each switch time
+$t_i$ the \emph{state} $\vb y$ is continuous (position and velocity cannot jump), while the
+\emph{acceleration} jumps because the force does.
+\end{definition}
+
+A convenient way to specify thrust in a pitched phase is \textbf{altitude-hold thrust}
+$T = mg/\cos\theta$: as long as $\vz = 0$ at the start of the phase, the vertical equation gives
+$\dot\vz = -k|\vb v|\vz/m = 0$, so the drone stays at exactly the same altitude whatever its
+horizontal speed. All three pitched phases of the delivery mission use it.
+
+\subsection{Designing the phases}
+
+Each phase is designed with the exact results of Chapters~\ref{ch:vertical} and~\ref{ch:planar}
+(and fine-tuned numerically, \texttt{scripts/tune\_mission.py}):
+\begin{enumerate}
+  \item \textbf{Takeoff climb} at $1.3\,mg$ for $t_1$ and \textbf{climb brake} at $0.7\,mg$ for
+        $t_2$, chosen so that the climb rate is zero at the cruise altitude
+        (Theorems~\ref{thm:vquad} and~\ref{thm:brake}).
+  \item \textbf{Accelerate} at a large pitch (\ang{25}) until $\vx$ reaches the cruise trim speed
+        $v^*(\ang{12}) = \SI{10.11}{\metre\per\second}$ (equation~\eqref{eq:levelexact}).
+  \item \textbf{Cruise} at the trim pitch \ang{12}: the speed stays constant at $v^*$.
+  \item \textbf{Brake} at \ang{-25} until $\vx \approx 0$ over the target. Braking with the thrust
+        tilted backward is faster than coasting, because drag alone decays slowly at low speed.
+  \item \textbf{Hover} at $T = mg$ for the drop.
+  \item \textbf{Descent} at $0.9\,mg$, \textbf{flare} at $1.1\,mg$ to cut the sink rate near the
+        ground, and \textbf{touchdown} at $0.98\,mg$ for a gentle contact.
+\end{enumerate}
+
+\begin{table}[H]
+\centering
+\caption{Open-loop schedule of the delivery mission (illustrative \SI{1.5}{\kilo\gram} quadcopter,
+$mg = \SI{14.715}{\newton}$).}
+\label{tab:schedule}
+\renewcommand{\arraystretch}{1.18}
+\begin{tabular}{@{}c l c S[table-format=2.3] S[table-format=1.3] S[table-format=-2.0] l@{}}
+\toprule
+\# & Phase & Time [s] & {$T$ [N]} & {$T/mg$} & {$\theta$ [deg]} & Purpose\\
+\midrule
+1 & Takeoff climb & 0.0--3.9   & 19.130 & 1.300 & 0   & climb out\\
+2 & Climb brake   & 3.9--6.5   & 10.300 & 0.700 & 0   & stop at \SI{30}{\metre}\\
+3 & Accelerate    & 6.5--9.2   & 16.236 & 1.103 & 25  & reach cruise speed\\
+4 & Cruise        & 9.2--26.6  & 15.044 & 1.022 & 12  & transit at \SI{10.1}{\metre\per\second}\\
+5 & Brake         & 26.6--28.5 & 16.236 & 1.103 & -25 & stop over target\\
+6 & Hover         & 28.5--33.5 & 14.715 & 1.000 & 0   & drop the parcel\\
+7 & Descent       & 33.5--40.1 & 13.244 & 0.900 & 0   & descend\\
+8 & Flare         & 40.1--43.8 & 16.187 & 1.100 & 0   & slow the sink rate\\
+9 & Touchdown     & 43.8--end  & 14.421 & 0.980 & 0   & gentle contact\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Open-Loop and Closed-Loop Flight}\label{sec:openloop}
+
+The schedule of Table~\ref{tab:schedule} is \textbf{open-loop}: the inputs are a fixed function of
+time, decided before the flight, with no measurement of where the drone actually is. Any model
+error, gust or rounding of a phase time is never corrected. In the simulation the drone ends
+\SI{2.9}{\metre} beyond the \SI{200}{\metre} target, because the brake phase leaves
+\SI{0.2}{\metre\per\second} of residual speed, which drag removes only slowly.
+
+A real autopilot is \textbf{closed-loop}: it measures position and velocity (GNSS, barometer,
+IMU) and adjusts thrust and pitch to drive the error to zero, for example with the PID control
+laws met in Practicals~4 and~5. For example, an altitude-hold loop sets
+$T = \frac{mg}{\cos\theta} + K_p(z_{\mathrm{ref}} - z) - K_d\vz$. The basic open-loop model
+remains the foundation: the autopilot's job is to make the drone follow trajectories that the
+equations of motion allow. Closed-loop simulation is left to the Mission Design Challenges
+(Chapter~\ref{ch:problems}).
+
+\section{Wind and Relative Velocity}\label{sec:wind}
+
+Drag depends on the motion of the drone \emph{relative to the air}. If the air itself moves with
+wind velocity $\vb w = (w_x, w_z)$, the drag is
+\[
+  \vb D = k\,|\vrel|\,\vrel, \qquad \vrel = \vb v - \vb w = (\vx - w_x,\ \vz - w_z),
+\]
+and the equations of motion become
+\begin{equation}
+  m\dot\vx = T\sin\theta - k|\vrel|(\vx - w_x), \qquad
+  m\dot\vz = T\cos\theta - mg - k|\vrel|(\vz - w_z).
+  \label{eq:wind}
+\end{equation}
+Three facts follow.
+\begin{itemize}
+  \item \textbf{Ground speed = airspeed + wind.} In trim the drag balance fixes the \emph{airspeed}
+        $v^*$; the ground speed is $v^* + w_x$. A headwind ($w_x < 0$) slows the transit, a
+        tailwind ($w_x > 0$) speeds it up.
+  \item \textbf{A hovering drone drifts with the wind.} With $\theta = 0$ the only horizontal force
+        is drag, which vanishes when $\vx = w_x$. To hold position the drone must lean into the wind
+        at $\tan\theta = kw_x^2/(mg)$: \ang{3.0} for a \SI{5}{\metre\per\second} wind and \ang{11.8}
+        for \SI{10}{\metre\per\second}.
+  \item \textbf{Gusts change the altitude.} A vertical gust (updraft $w_z > 0$) pushes the drone
+        up. Altitude-hold thrust has no restoring term, so the climb rate it gained is lost only
+        slowly to drag, and the altitude error persists after the gust has passed.
+\end{itemize}
+
+\begin{definition}{Simple wind models}{windmodels}
+\textbf{Steady wind:} $\vb w = (w_0, 0)$, constant.
+\textbf{Step gust:} $\vb w = (0, w_g)$ for $t_a \le t < t_b$, zero otherwise.
+\textbf{1-cosine gust:} $w_z = \frac{w_g}{2}\left[1 - \cos\frac{2\pi(t - t_a)}{t_b - t_a}\right]$ for
+$t_a \le t \le t_b$, a smooth gust used in aircraft certification.
+Turbulence models such as Dryden add random components~\cite{beard2012}.
+\end{definition}
+
+\begin{warning}[Sign convention for wind]
+In this manual $\vb w$ is the velocity \emph{of the air}, the direction it blows \emph{toward}.
+Meteorologists quote the direction the wind blows \emph{from}: a ``west wind'' blows toward the
+east and is a tailwind for a drone flying east. Always state which convention you use.
+\end{warning}
+
+%% =====================================================================
+\chapter{Drone Applications: Mission Simulation of a Delivery Quadcopter}\label{ch:apps}
+
+\begin{objectives}[In this chapter]
+Five applied studies with the trajectory model: (1) a complete delivery mission, with its flight
+path, altitude, velocity, schedule and force histories; (2) vacuum vs drag-affected flight; (3)
+the effect of the thrust-to-weight ratio; (4) wind and gusts; and (5) the fall zone after a motor
+failure.
+\end{objectives}
+
+\section{Why Trajectory Simulation Matters}\label{sec:whysim}
+
+Before a drone operator files a flight plan, the questions are always the same. How long will
+the flight take? How much battery will it use? Will the drone stay inside the permitted airspace
+and away from people? Where could it come down if something fails? A trajectory simulation
+answers these questions on a laptop in seconds, and lets the operator try different schedules,
+payloads and wind conditions without risking an aircraft. The basic model of
+Chapters~\ref{ch:planar}--\ref{ch:advanced} is the first stage of the flight-planning tools in
+ground-control software~\cite{beard2012,quan2017}.
+
+\section{Application 1: Delivery Mission Simulation}\label{sec:mission}
+
+\begin{droneapp}{Delivery quadcopter: model and mission}{deliverymodel}
+\begin{center}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}l l@{}}
+Mass & $m = \SI{1.5}{\kilo\gram}$ (airframe, battery and parcel), $mg = \SI{14.715}{\newton}$\\
+Thrust & $T_{\max} = \SI{29.43}{\newton}$ ($\TWR = 2$)\\
+Drag & quadratic, $C_DA = \SI{0.05}{\metre\squared}$, $\rho = \SI{1.225}{\kilo\gram\per\metre\cubed}$,
+       $k = \SI{0.030625}{\kilo\gram\per\metre}$\\
+Mission & climb to \SI{30}{\metre}, fly \SI{200}{\metre}, hover \SI{5}{\second}, land\\
+Schedule & Table~\ref{tab:schedule} (9 phases, switches at multiples of \SI{0.1}{\second})\\
+Initial state & $\vb y_0 = [0, 0, 0, 0]$ (on the pad)\\
+Solver & RK4, $h = \SI{0.01}{\second}$, ground constraint; check with \texttt{solve\_ivp}\\
+\end{tabular}
+\end{center}
+\end{droneapp}
+
+\subsection{Flight path}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{plot_mission_path.pdf}
+\caption{2D flight path (altitude $z$ against horizontal distance $x$) of the delivery mission,
+coloured by phase. Black dots every \SI{2}{\second}: their spacing is proportional to the speed,
+wide in cruise and close in hover. The inset magnifies the descent: after the brake phase the drone still drifts \SI{2.7}{\metre}
+(\SI{1.0}{\metre} in hover, \SI{1.7}{\metre} while descending) and lands at $x = \SI{202.9}{\metre}$.}
+\label{fig:missionpath}
+\end{figure}
+
+The path has the box shape of Figure~\ref{fig:ill-mission}: a vertical climb, a level transit and a
+vertical descent, joined by short transitions. The cruise is exactly level at \SI{30.47}{\metre}
+because altitude-hold thrust was used with $\vz \approx 0$ at the start of cruise. The small
+overshoot past the target is the open-loop residual of Section~\ref{sec:openloop}.
+
+\subsection{Altitude and position histories}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\textwidth]{plot_mission_altitude.pdf}
+\caption{Altitude (top) and horizontal distance (bottom) against time, with the nine phases
+shaded. The altitude rises on a $\ln\cosh$ curve in phase~1, rounds off in phase~2, stays at
+\SI{30.5}{\metre} through phases 3--6 and falls in phases 7--9. The distance grows linearly
+during cruise (constant speed) and is almost flat in hover.}
+\label{fig:missionalt}
+\end{figure}
+
+\subsection{Velocity profiles}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{plot_mission_velocity.pdf}
+\caption{Velocity profiles: horizontal $\vx$, vertical $\vz$ and speed $|\vb v|$. The climb
+rate peaks at \SI{8.91}{\metre\per\second} at the end of phase~1; the cruise speed settles at the
+trim value \SI{10.11}{\metre\per\second}; the descent rate approaches its terminal value and reaches
+\SI{5.08}{\metre\per\second} before the flare cuts it to \SI{0.75}{\metre\per\second}. Touchdown
+is at \SI{1.04}{\metre\per\second}.}
+\label{fig:missionvel}
+\end{figure}
+
+\subsection{Thrust and pitch schedule}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\textwidth]{plot_mission_schedule.pdf}
+\caption{The commanded inputs: thrust (top, with $T/mg$ on the right axis) and pitch (bottom).
+The pitched phases need more thrust than hover ($mg/\cos\theta$): 2.2\% more at \ang{12}, 10.3\% at
+\ang{25}.}
+\label{fig:missionsched}
+\end{figure}
+
+\subsection{Force balance}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{plot_mission_forces.pdf}
+\caption{Horizontal (left) and vertical (right) forces. In cruise the propulsion
+$T\sin\theta = \SI{3.13}{\newton}$ exactly balances the drag, so the net horizontal force (dashed) is
+zero. In phases 3 and 5 the net force is large and the drone accelerates or brakes. Vertically the
+pitched phases are balanced throughout, because the thrust was chosen for altitude hold.}
+\label{fig:missionforces}
+\end{figure}
+
+\subsection{Phase-by-phase results}
+
+\begin{table}[H]
+\centering
+\caption{State at the end of each phase (RK4, $h = \SI{0.01}{\second}$).}
+\label{tab:missionresults}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}c l S[table-format=2.2] S[table-format=3.2] S[table-format=2.2] S[table-format=2.2] S[table-format=-1.2]@{}}
+\toprule
+\# & Phase & {$t$ [s]} & {$x$ [m]} & {$z$ [m]} & {$\vx$ [m/s]} & {$\vz$ [m/s]}\\
+\midrule
+1 & Takeoff climb & 3.90  & 0.00   & 19.63 & 0.00  & 8.91\\
+2 & Climb brake   & 6.50  & 0.00   & 30.38 & 0.00  & 0.02\\
+3 & Accelerate    & 9.20  & 15.07  & 30.42 & 10.15 & 0.01\\
+4 & Cruise        & 26.60 & 191.01 & 30.47 & 10.11 & 0.00\\
+5 & Brake         & 28.50 & 200.20 & 30.47 & 0.20  & 0.00\\
+6 & Hover         & 33.50 & 201.18 & 30.48 & 0.19  & 0.00\\
+7 & Descent       & 40.10 & 202.31 & 11.65 & 0.13  & -5.08\\
+8 & Flare         & 43.80 & 202.73 & 1.42  & 0.11  & -0.75\\
+9 & Touchdown     & 45.39 & 202.90 & 0.00  & 0.00  & 0.00\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{keypoint}[Mission summary]
+Flight time \SI{45.39}{\second}; landing point \SI{202.90}{\metre} (target \SI{200}{\metre}); maximum
+altitude \SI{30.48}{\metre}; maximum speed \SI{10.15}{\metre\per\second}; maximum climb rate
+\SI{8.91}{\metre\per\second}; maximum descent rate \SI{5.08}{\metre\per\second}; touchdown speed
+\SI{1.04}{\metre\per\second}. \texttt{solve\_ivp} (RK45, tolerances $10^{-9}$, touchdown event)
+gives $t = \SI{45.386}{\second}$, $x = \SI{202.900}{\metre}$, touchdown speed
+\SI{1.044}{\metre\per\second}.
+\end{keypoint}
+
+\section{Application 2: Vacuum vs Drag-Affected Trajectories}\label{sec:vacdrag}
+
+How much does drag matter? Run the \emph{same} schedule three times: in a vacuum, with linear drag
+and with quadratic drag.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{plot_vacuum_vs_drag_mission.pdf}
+\caption{The schedule of Table~\ref{tab:schedule}, designed for quadratic drag, flown in three
+models (first \SI{28.5}{\second}). In a vacuum the climb overshoots to \SI{42}{\metre}, and since the
+pitched phases accelerate the drone without limit it is at \SI{547}{\metre} and
+\SI{48.8}{\metre\per\second} by the end of ``cruise''. Linear drag (with $c = \SI{0.25}{\newton\second\per\metre}$)
+gives a lower climb (the climb brake overshoots into a descent), a faster cruise and a slow loss of
+altitude.}
+\label{fig:vacdragmission}
+\end{figure}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}l c c c@{}}
+\toprule
+Quantity & Vacuum & Linear drag & Quadratic drag\\
+\midrule
+Altitude at end of climb brake [m] & 42.28 (climbing) & 27.38 (falling) & 30.38\\
+$x$ at end of cruise [m] & 547.2 & 217.6 & 191.0\\
+Altitude at end of cruise [m] & 119.2 & 23.1 & 30.47\\
+Speed at end of cruise [m/s] & 48.8 & 12.37 & 10.11\\
+Landing point [m] & none in \SI{60}{\second} & 239.5 at \SI{52.8}{\second} & 202.9 at \SI{45.4}{\second}\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Drag is not a small correction: it determines the cruise speed, and without it there is no cruise
+at all. An open-loop schedule designed in one model fails badly in another, which is why the drag
+constant must be measured (Drone Application~\ref{app:specs}) and why autopilots use feedback.
+Figure~\ref{fig:ill-vacuum} showed the same contrast for a powered-off fall and for powered
+flight at fixed pitch.
+
+\section{Application 3: Effect of the Thrust-to-Weight Ratio}\label{sec:twr}
+
+A higher TWR means bigger motors, or a lighter drone. What does it buy?
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{plot_twr.pdf}
+\caption{Left: full-throttle vertical climb from rest for five TWR values (exact $\ln\cosh$
+solution, quadratic drag). Right: time to reach the \SI{30}{\metre} cruise altitude in a vacuum and
+with drag. Drag adds about 10\% at every TWR; going from TWR 1.2 to 2 more than halves the climb time.}
+\label{fig:twr}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Performance against thrust-to-weight ratio (example drone, quadratic drag).}
+\label{tab:twr}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}c S[table-format=2.2] S[table-format=2.1] S[table-format=2.1] S[table-format=1.2] S[table-format=1.2]@{}}
+\toprule
+TWR & {$\theta_{\max}$ [deg]} & {$v_{\max}$ level [m/s]} & {$v_t$ climb [m/s]} & {$t_{30}$ vacuum [s]} & {$t_{30}$ drag [s]}\\
+\midrule
+1.2 & 33.56 & 17.9 & 9.8  & 5.53 & 6.11\\
+1.5 & 48.19 & 23.2 & 15.5 & 3.50 & 3.86\\
+2.0 & 60.00 & 28.8 & 21.9 & 2.47 & 2.73\\
+2.5 & 66.42 & 33.2 & 26.8 & 2.02 & 2.23\\
+3.0 & 70.53 & 36.9 & 31.0 & 1.75 & 1.93\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A larger TWR improves climb, top speed and the margin for gusts, but with diminishing returns:
+from 2 to 3, the top speed rises by 28\% and the climb time falls by 29\%. Heavier motors and
+batteries also reduce endurance, so delivery drones typically use TWR~$\approx 1.8$--$2.2$, and
+racing drones TWR above~5; see Quan~\cite{quan2017} for the design trade-offs.
+
+\section{Application 4: Wind and Gust Effects}\label{sec:windapp}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{plot_wind.pdf}
+\caption{Left: the same open-loop schedule in a steady \SI{5}{\metre\per\second} headwind and
+tailwind. In the headwind the cruise ground speed drops to \SI{5.1}{\metre\per\second} and the drone
+drifts backward during every hover-like phase; it lands at \SI{19}{\metre}. In the tailwind it
+lands at \SI{384}{\metre}. Right: a \SI{3}{\metre\per\second} updraft lasting \SI{3}{\second} during
+cruise lifts the drone \SI{2.4}{\metre} by the end of the gust and \SI{8.0}{\metre} by the end
+of cruise, since nothing pulls it back.}
+\label{fig:wind}
+\end{figure}
+
+The lesson is the strongest argument for closed-loop control: an open-loop schedule cannot reject
+disturbances. In practice the operator plans with the forecast wind (adding $w_x$ to the trim
+airspeed to get the ground speed and the phase durations) and the autopilot corrects what the
+forecast missed. For example, to keep a ground speed of \SI{10}{\metre\per\second} into a
+\SI{6}{\metre\per\second} headwind the airspeed must be \SI{16}{\metre\per\second}, which needs a
+pitch of \ang{28.0} and \SI{16.67}{\newton} of thrust (Challenge~M4).
+
+\section{Application 5: Fall Zone after Motor Failure}\label{sec:fallzone}
+
+If the motors stop, the drone becomes a projectile with drag. The horizontal distance it travels
+before reaching the ground defines the \textbf{fall zone} that regulators ask operators to keep
+clear of people.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{plot_powerloss.pdf}
+\caption{Left: horizontal fall distance against altitude at power loss, for three forward speeds;
+dashed in a vacuum ($v_0\sqrt{2h_0/g}$), solid with drag. Right: velocities in a fall from
+\SI{120}{\metre} at \SI{15}{\metre\per\second}; drag removes the forward speed and caps the fall
+speed near the terminal velocity $\sqrt{mg/k} = \SI{21.9}{\metre\per\second}$.}
+\label{fig:powerloss}
+\end{figure}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}c c c c c c@{}}
+\toprule
+$h_0$ [m] & $v_0$ [m/s] & vacuum: $x_f$ [m], $t_f$ [s] & drag: $x_f$ [m] & drag: $t_f$ [s] & impact speed [m/s]\\
+\midrule
+30  & 10 & 24.7, 2.47 & 20.3 & 2.79 & 18.6\\
+60  & 15 & 52.5, 3.50 & 35.7 & 4.38 & 20.9\\
+120 & 15 & 74.2, 4.95 & 40.9 & 7.18 & 21.8\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The vacuum formula overestimates the fall zone, so it is a safe (conservative) first estimate.
+With drag the fall distance saturates at high altitude: once the forward speed has been removed,
+extra height adds little extra distance.
+
+\section{What the Studies Teach}\label{sec:teach}
+
+\begin{itemize}
+  \item A multirotor moves forward by \emph{trading} lift for propulsion; altitude-hold flight
+        needs $T = mg/\cos\theta$ and drag sets the cruise speed $v^* = \sqrt{mg\tan\theta/k}$.
+  \item Drag is not a correction: without it there is no terminal climb rate, no cruise speed and
+        a far larger fall zone.
+  \item The thrust-to-weight ratio limits the pitch, the top speed and the climb rate, with
+        diminishing returns above about~2.
+  \item Open-loop schedules are excellent for planning and for understanding, but they cannot
+        correct model errors or wind: real drones close the loop.
+  \item The numerical method must respect the structure of the problem: phase switches on the
+        step grid, a ground constraint and verification against exact solutions.
+\end{itemize}
+
+%% =====================================================================
+\chapter{Algorithm, Flowchart and Python Implementation}\label{ch:algorithm}
+
+\begin{objectives}[In this chapter]
+A step-by-step algorithm for the trajectory simulation; a flowchart of the simulation loop
+(input flight profile $\to$ compute forces $\to$ integrate ODE $\to$ enforce the ground
+constraint $\to$ plot); a from-scratch NumPy implementation with RK4; the same simulation with
+SciPy \texttt{solve\_ivp}; plotting code; and verification.
+\end{objectives}
+
+\section{Algorithm}\label{sec:algorithm}
+
+\begin{labsheet}{Algorithm: trajectory simulation of a drone (basic model)}
+\begin{enumerate}[label=\textbf{Step \arabic*.},leftmargin=4.2em]
+  \item \textbf{Input parameters:} mass $m$, $g$, drag model and constant ($k = \frac12\rho C_DA$ or
+        $c$), maximum thrust $T_{\max}$, wind $\vb w(t)$.
+  \item \textbf{Input the flight profile:} a table of phases $(t_{i-1}, t_i, T_i, \theta_i)$; for
+        altitude hold set $T_i = mg/\cos\theta_i$. Check $0 \le T_i \le T_{\max}$.
+  \item \textbf{Initialise:} $t_0 = 0$, $\vb y_0 = [x_0, z_0, v_{x0}, v_{z0}]$ (usually all zero on
+        the pad); choose $h$ dividing every switch time; $n_{\max} = t_{\mathrm{end}}/h$.
+  \item \textbf{Time loop}, for $n = 0, 1, \ldots, n_{\max} - 1$:
+        \begin{enumerate}[label=(\alph*)]
+          \item \textbf{Look up the phase} containing $t_n + h/2$ and set $\vb u = (T, \theta)$.
+          \item \textbf{Compute forces} inside $\vb f$: $T\sin\theta$, $T\cos\theta$, $mg$,
+                $\vrel = \vb v - \vb w$, $\vb D = k|\vrel|\vrel$; accelerations
+                $a_x = (T\sin\theta - D_x)/m$, $a_z = (T\cos\theta - mg - D_z)/m$; if on the ground
+                and $a_z < 0$, set $a_x = a_z = 0$.
+          \item \textbf{Integrate} one RK4 step: $\vb k_1, \ldots, \vb k_4$ and $\vb y_{n+1}$.
+          \item \textbf{Ground constraint:} if $z_{n+1} < 0$: record the touchdown time and velocity,
+                set $z_{n+1} = 0$, $v_{x,n+1} = v_{z,n+1} = 0$; if $t_{n+1} > \SI{1}{\second}$,
+                \emph{stop}.
+          \item Store $t_{n+1}$, $\vb y_{n+1}$.
+        \end{enumerate}
+  \item \textbf{Post-process:} speed $|\vb v| = \sqrt{\vx^2 + \vz^2}$, flight-path angle, phase-end
+        states, flight time, landing point, maximum altitude and speed.
+  \item \textbf{Verify:} exact solutions (vacuum, linear drag, quadratic vertical climb, level
+        acceleration), \texttt{solve\_ivp}, and halving $h$.
+  \item \textbf{Plot:} flight path $z$ vs $x$; $z(t)$ and $x(t)$; $\vx(t)$, $\vz(t)$, $|\vb v|(t)$;
+        $T(t)$ and $\theta(t)$; interpret.
+\end{enumerate}
+\end{labsheet}
+
+\section{Flowchart}\label{sec:flowchart}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=5.6mm]
+  \node[fstart] (s) {START: $m$, $g$, $k$ (or $c$), $T_{\max}$, wind $\vb w(t)$};
+  \node[fproc,below=of s] (prof) {\textbf{Input flight profile:} phases $(t_{i-1}, t_i, T_i, \theta_i)$\\
+        takeoff $\to$ cruise $\to$ hover $\to$ landing};
+  \node[fproc,below=of prof] (init) {Initialise $t = 0$, $\vb y = [x, z, \vx, \vz] = \vb 0$;\
+        choose step $h$};
+  \node[fproc,below=of init] (phase) {Look up phase at $t + h/2$:\ $\vb u = (T, \theta)$};
+  \node[fproc,below=of phase] (forces) {\textbf{Compute forces:} $T\sin\theta$,\ $T\cos\theta - mg$,\
+        $\vb D = k|\vrel|\vrel$\\ $a_x = (T\sin\theta - D_x)/m$,\quad $a_z = (T\cos\theta - mg - D_z)/m$};
+  \node[fproc,below=of forces] (rk4) {\textbf{Integrate ODE:} RK4 step\\
+        $\vb y \leftarrow \vb y + \frac h6(\vb k_1 + 2\vb k_2 + 2\vb k_3 + \vb k_4)$,\ $t \leftarrow t + h$};
+  \node[fdec,below=7mm of rk4] (gnd) {$z < 0$\,?};
+  \node[fout,right=9mm of gnd,text width=36mm] (td) {\textbf{Ground constraint}\\ $z = 0$,\ $\vx = \vz = 0$\\
+        record touchdown};
+  \node[fdec,below=7mm of gnd] (done) {$t \ge t_{\mathrm{end}}$\\ or landed?};
+  \node[fproc,below=7mm of done] (ver) {Verify: exact solutions, \texttt{solve\_ivp}, halve $h$};
+  \node[fproc,below=of ver] (plot) {\textbf{Plot:} $z$ vs $x$,\ $z(t)$,\ $\vx, \vz, |\vb v|$ vs $t$,\ $T(t)$, $\theta(t)$};
+  \node[fstart,below=of plot] (e) {END: flight time, landing point, peak values};
+  \draw[farr] (s) -- (prof); \draw[farr] (prof) -- (init); \draw[farr] (init) -- (phase);
+  \draw[farr] (phase) -- (forces); \draw[farr] (forces) -- (rk4); \draw[farr] (rk4) -- (gnd);
+  \draw[farr] (gnd) -- node[above,font=\scriptsize]{yes} (td);
+  \draw[farr] (td.south) |- (done.east);
+  \draw[farr] (gnd) -- node[right,font=\scriptsize]{no} (done);
+  \draw[farr] (done.west) -- ++(-38mm,0) |- node[pos=0.25,left,font=\scriptsize]{no: next step} (phase.west);
+  \draw[farr] (done) -- node[right,font=\scriptsize]{yes} (ver);
+  \draw[farr] (ver) -- (plot); \draw[farr] (plot) -- (e);
+\end{tikzpicture}
+\caption{Flowchart of the numerical trajectory simulation loop: input the flight profile, compute
+the forces, integrate the ODE with RK4, enforce the ground constraint $z \ge 0$, repeat until the
+end time or touchdown, then verify and plot.}
+\label{fig:flowchart}
+\end{figure}
+
+\section{Python Implementation}\label{sec:python}
+
+The complete code is in the Colab notebook and in \texttt{scripts/p7lib.py}. Only NumPy, SciPy
+and Matplotlib are used, all pre-installed on Google Colab.
+
+\subsection{Parameters and flight schedule}
+\begin{lstlisting}
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy.integrate import solve_ivp
+
+g, rho = 9.81, 1.225            # gravity [m/s^2], air density [kg/m^3]
+m, CdA = 1.5, 0.05              # drone mass [kg], drag area [m^2]
+k = 0.5 * rho * CdA             # quadratic drag constant = 0.030625 kg/m
+W = m * g                       # weight = 14.715 N
+Tmax = 2.0 * W                  # thrust-to-weight ratio 2
+
+# (name, t_start, t_end, T/W or None for altitude hold, pitch in degrees)
+MISSION = [("Takeoff climb", 0.0, 3.9, 1.30, 0), ("Climb brake", 3.9, 6.5, 0.70, 0),
+           ("Accelerate", 6.5, 9.2, None, 25), ("Cruise", 9.2, 26.6, None, 12),
+           ("Brake", 26.6, 28.5, None, -25), ("Hover", 28.5, 33.5, 1.00, 0),
+           ("Descent", 33.5, 40.1, 0.90, 0), ("Flare", 40.1, 43.8, 1.10, 0),
+           ("Touchdown", 43.8, 60.0, 0.98, 0)]
+
+def schedule(t):
+    """Commanded thrust [N] and pitch [rad] at time t."""
+    for name, t0, t1, tw, th in MISSION:
+        if t0 <= t < t1:
+            break                   # (the last phase is used for t >= 60 s too)
+    th = np.radians(th)
+    T = W / np.cos(th) if tw is None else tw * W
+    assert 0 <= T <= Tmax, "thrust outside motor limits"
+    return T, th
+\end{lstlisting}
+
+\subsection{Right-hand side with forces and ground contact}
+\begin{lstlisting}
+def rhs(t, y, u, wind=(0.0, 0.0)):
+    """dy/dt for y = [x, z, vx, vz]; u = (T, theta) held over the step."""
+    x, z, vx, vz = y
+    T, th = u
+    ux, uz = vx - wind[0], vz - wind[1]      # air-relative velocity
+    s = np.hypot(ux, uz)                     # airspeed |v_rel|
+    Dx, Dz = k * s * ux, k * s * uz          # quadratic drag components
+    ax = (T * np.sin(th) - Dx) / m           # Newton's 2nd law, x
+    az = (T * np.cos(th) - m * g - Dz) / m   # Newton's 2nd law, z
+    if z <= 0 and vz <= 0 and az < 0:        # resting on the ground:
+        ax = az = 0.0                        # ground reaction balances
+    return np.array([vx, vz, ax, az])
+\end{lstlisting}
+
+\subsection{RK4 integrator with the ground constraint}
+\begin{lstlisting}
+def rk4_step(f, t, y, h, u):
+    k1 = f(t, y, u)
+    k2 = f(t + h/2, y + h/2 * k1, u)
+    k3 = f(t + h/2, y + h/2 * k2, u)
+    k4 = f(t + h, y + h * k3, u)
+    return y + h/6 * (k1 + 2*k2 + 2*k3 + k4)
+
+def simulate(h=0.01, t_end=60.0):
+    n = int(round(t_end / h))
+    t = h * np.arange(n + 1)
+    Y = np.zeros((n + 1, 4))                # start on the pad at rest
+    for i in range(n):
+        u = schedule(t[i] + h/2)            # zero-order hold of the command
+        y = rk4_step(rhs, t[i], Y[i], h, u)
+        if y[1] < 0:                        # ground constraint z >= 0
+            v_td = np.hypot(Y[i, 2], Y[i, 3])
+            y[1:] = 0.0                     # z = 0, vx = vz = 0
+            Y[i + 1] = y
+            if t[i + 1] > 1.0:              # touchdown (not the pad at t = 0)
+                print(f"touchdown t = {t[i+1]:.2f} s, x = {y[0]:.2f} m, "
+                      f"speed {v_td:.2f} m/s")
+                return t[:i + 2], Y[:i + 2]
+        Y[i + 1] = y
+    return t, Y
+
+t, Y = simulate()
+x, z, vx, vz = Y.T
+speed = np.hypot(vx, vz)
+\end{lstlisting}
+\noindent Output: \texttt{touchdown t = 45.39 s, x = 202.90 m, speed 1.04 m/s}.
+
+\subsection{The same simulation with \texttt{solve\_ivp}}
+\begin{lstlisting}
+def touchdown(t, y): return y[1]            # event: z = 0
+touchdown.terminal, touchdown.direction = True, -1
+
+y, ts, ys = np.zeros(4), [], []
+for name, t0, t1, tw, th in MISSION:
+    u = schedule(t0 + 1e-9)
+    sol = solve_ivp(lambda tt, yy: rhs(tt, yy, u), (t0, t1), y, method="RK45",
+                    rtol=1e-9, atol=1e-9, max_step=0.05,
+                    events=touchdown if t0 > 0 else None)
+    ts.append(sol.t); ys.append(sol.y); y = sol.y[:, -1]
+    if sol.status == 1:
+        print("solve_ivp touchdown:", sol.t_events[0][0], sol.y_events[0][0])
+        break
+\end{lstlisting}
+\noindent Output: touchdown at $t = \SI{45.386}{\second}$, $x = \SI{202.900}{\metre}$.
+
+\subsection{Plotting}
+\begin{lstlisting}
+fig, ax = plt.subplots(2, 2, figsize=(12, 8))
+ax[0,0].plot(x, z);  ax[0,0].set(xlabel="x [m]", ylabel="z [m]", title="Flight path")
+ax[0,1].plot(t, z);  ax[0,1].set(xlabel="t [s]", ylabel="z [m]", title="Altitude")
+ax[1,0].plot(t, vx, label="vx"); ax[1,0].plot(t, vz, label="vz")
+ax[1,0].plot(t, speed, "k--", label="|v|"); ax[1,0].legend()
+ax[1,0].set(xlabel="t [s]", ylabel="m/s", title="Velocity profiles")
+TT = [schedule(tt)[0] for tt in t]; TH = [np.degrees(schedule(tt)[1]) for tt in t]
+ax[1,1].plot(t, TT, label="T [N]"); ax[1,1].plot(t, TH, label="theta [deg]")
+ax[1,1].legend(); ax[1,1].set(xlabel="t [s]", title="Flight schedule")
+plt.tight_layout(); plt.show()
+\end{lstlisting}
+
+\section{Verification}\label{sec:verify}
+
+The notebook and \texttt{scripts/verify\_answers.py} run the checks of
+Section~\ref{sec:verifystrategy}. The key results are:
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}l c c@{}}
+\toprule
+Check & Simulation & Exact / reference\\
+\midrule
+$z$ at end of takeoff climb (\SI{3.9}{\second}) & \SI{19.625}{\metre} & \SI{19.625}{\metre} ($\ln\cosh$ formula)\\
+$\vz$ at end of takeoff climb & \SI{8.914}{\metre\per\second} & \SI{8.914}{\metre\per\second} ($\tanh$ formula)\\
+Cruise speed at end of phase 4 & \SI{10.106}{\metre\per\second} & $v^* = \SI{10.106}{\metre\per\second}$\\
+Touchdown time & \SI{45.39}{\second} & \SI{45.386}{\second} (\texttt{solve\_ivp} event)\\
+Landing point & \SI{202.90}{\metre} & \SI{202.900}{\metre} (\texttt{solve\_ivp})\\
+Position at $t = \SI{26.6}{\second}$, $h = 0.01$ vs $0.001$ & --- & differ by \SI{4.5e-9}{\metre}\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+%% =====================================================================
+\chapter{Worked Examples}\label{ch:worked}
+
+\begin{objectives}[In this chapter]
+Twelve step-by-step solved examples, from hover thrust and a 1D vertical climb (Beginner),
+through drag, trim and one hand-computed RK4 step of the 4-state system (Intermediate), to the
+design of mission phases, a motor-failure fall zone and flight in wind (Advanced). Unless stated
+otherwise the drone is the example quadcopter: $m = \SI{1.5}{\kilo\gram}$, $mg = \SI{14.715}{\newton}$,
+$k = \SI{0.030625}{\kilo\gram\per\metre}$, $c = \SI{0.25}{\newton\second\per\metre}$, $\TWR = 2$.
+\end{objectives}
+
+\section{Beginner Level: Hover and Vertical Climb}
+
+\begin{example}{W1: Hover thrust and throttle margin}{w1}
+Find the hover thrust of the example drone, the thrust per motor (in newtons and gram-force), and
+the fraction of maximum thrust used in hover.
+
+\step{Step 1. Hover condition.} In hover $\vb a = \vb 0$ and $\theta = 0$, so
+$T = mg = 1.5 \times 9.81 = \SI{14.715}{\newton}$.
+\step{Step 2. Per motor.} Four motors share it: $14.715/4 = \SI{3.679}{\newton}$. Dividing by
+$g$ gives the mass that weight corresponds to: $3.679/9.81 = \SI{0.375}{\kilo\gram}$, i.e.\
+\SI{375}{\gram}-force, the unit used on motor data sheets.
+\step{Step 3. Margin.} $T_{\max} = \TWR\cdot mg = \SI{29.43}{\newton}$ (\SI{7.36}{\newton} per motor),
+so hover uses $14.715/29.43 = 50\%$ of the maximum thrust.
+\answer{$T = \SI{14.715}{\newton}$; \SI{3.68}{\newton} $\approx$ \SI{375}{\gram}-force per motor; 50\% of
+maximum.}
+\end{example}
+
+\begin{example}{W2: Vertical climb in a vacuum}{w2}
+The drone takes off with $T = 1.3\,mg$. Ignoring drag, find its acceleration, and its climb rate and
+altitude after \SI{3.9}{\second}.
+
+\step{Step 1. Net force and acceleration.} $F = T - mg = 0.3\,mg = \SI{4.4145}{\newton}$, so
+$a = F/m = 0.3g = \SI{2.943}{\metre\per\second\squared}$.
+\step{Step 2. Kinematics from rest.} $v = at = 2.943 \times 3.9 = \SI{11.48}{\metre\per\second}$;
+$z = \tfrac12at^2 = 0.5 \times 2.943 \times 15.21 = \SI{22.38}{\metre}$.
+\answer{$a = \SI{2.943}{\metre\per\second\squared}$, $v = \SI{11.48}{\metre\per\second}$,
+$z = \SI{22.38}{\metre}$. With quadratic drag (Example~W4) the same climb gives only
+\SI{8.91}{\metre\per\second} and \SI{19.63}{\metre}.}
+\end{example}
+
+\begin{example}{W3: Vertical climb with linear drag}{w3}
+Repeat W2 with linear drag $D = c\vz$, $c = \SI{0.25}{\newton\second\per\metre}$.
+
+\step{Step 1. Constants.} $v_\infty = (T - mg)/c = 4.4145/0.25 = \SI{17.658}{\metre\per\second}$;
+$\tau = m/c = 1.5/0.25 = \SI{6}{\second}$.
+\step{Step 2. Velocity.} $\e^{-3.9/6} = \e^{-0.65} = 0.52205$, so
+$\vz = 17.658(1 - 0.52205) = \SI{8.440}{\metre\per\second}$.
+\step{Step 3. Altitude.} $z = v_\infty[t - \tau(1 - \e^{-t/\tau})] = 17.658[3.9 - 6 \times 0.47795]
+= 17.658 \times 1.0323 = \SI{18.23}{\metre}$.
+\answer{$\vz = \SI{8.44}{\metre\per\second}$, $z = \SI{18.23}{\metre}$; the terminal climb rate is
+\SI{17.66}{\metre\per\second}, reached to 95\% after $3\tau = \SI{18}{\second}$.}
+\end{example}
+
+\begin{example}{W4: Vertical climb with quadratic drag}{w4}
+Repeat W2 with quadratic drag, $k = \SI{0.030625}{\kilo\gram\per\metre}$.
+
+\step{Step 1. Terminal climb rate.} $v_t = \sqrt{(T - mg)/k} = \sqrt{4.4145/0.030625} =
+\sqrt{144.15} = \SI{12.006}{\metre\per\second}$.
+\step{Step 2. Argument.} $a_0t/v_t = 2.943 \times 3.9/12.006 = 0.9560$.
+\step{Step 3. Velocity.} $\vz = v_t\tanh(0.9560) = 12.006 \times 0.74249 = \SI{8.914}{\metre\per\second}$.
+\step{Step 4. Altitude.} $v_t^2/a_0 = 144.15/2.943 = \SI{48.98}{\metre}$;
+$\cosh(0.9560) = 1.49285$, $\ln 1.49285 = 0.40069$; $z = 48.98 \times 0.40069 = \SI{19.625}{\metre}$.
+\answer{$\vz = \SI{8.914}{\metre\per\second}$, $z = \SI{19.625}{\metre}$, exactly the RK4 values at the
+end of phase~1 of the mission (Table~\ref{tab:missionresults}).}
+\end{example}
+
+\begin{example}{W5: Terminal descent rate}{w5}
+From hover at \SI{30.5}{\metre} the throttle is reduced to $0.9\,mg$. Find the terminal descent rate,
+and the height lost and descent rate after \SI{6.6}{\second}.
+
+\step{Step 1. Terminal rate.} $v_d = \sqrt{(mg - T)/k} = \sqrt{1.4715/0.030625} =
+\SI{6.932}{\metre\per\second}$.
+\step{Step 2. Initial deceleration.} $b_0 = g - T/m = 0.1g = \SI{0.981}{\metre\per\second\squared}$;
+$b_0t/v_d = 0.981 \times 6.6/6.932 = 0.9340$.
+\step{Step 3. Theorem~\ref{thm:vquad}.} Speed $= 6.932\tanh(0.9340) = \SI{5.077}{\metre\per\second}$
+downward; height lost $= (v_d^2/b_0)\ln\cosh(0.9340) = 48.98 \times 0.3845 = \SI{18.83}{\metre}$.
+\answer{$v_d = \SI{6.93}{\metre\per\second}$; after \SI{6.6}{\second}: \SI{18.83}{\metre} lost,
+descending at \SI{5.08}{\metre\per\second} (phase~7 of the mission: $30.48 - 11.65 = \SI{18.83}{\metre}$).}
+\end{example}
+
+\section{Intermediate Level: Tilted Thrust, Trim and RK4}
+
+\begin{example}{W6: Resolving thrust in level cruise}{w6}
+The drone cruises level at $\theta = \ang{12}$. Find the thrust, its components and the cruise speed.
+
+\step{Step 1. Altitude hold.} $T\cos\theta = mg \Rightarrow T = 14.715/\cos\ang{12} =
+14.715/0.97815 = \SI{15.044}{\newton}$.
+\step{Step 2. Components.} $T_x = T\sin\ang{12} = 15.044 \times 0.20791 = \SI{3.128}{\newton}$;
+$T_z = 15.044 \times 0.97815 = \SI{14.715}{\newton}$ (= $mg$, as it must).
+\step{Step 3. Drag balance.} $kv^{*2} = T_x \Rightarrow v^* = \sqrt{3.128/0.030625} =
+\sqrt{102.13} = \SI{10.106}{\metre\per\second}$.
+\answer{$T = \SI{15.04}{\newton}$ (2.2\% above hover), $T_x = \SI{3.13}{\newton}$,
+$T_z = \SI{14.72}{\newton}$, $v^* = \SI{10.11}{\metre\per\second}$.}
+\end{example}
+
+\begin{example}{W7: Maximum pitch and maximum level speed}{w7}
+With $\TWR = 2$, what is the largest pitch at which the drone can hold altitude, and its top level
+speed?
+
+\step{Step 1.} $T = mg/\cos\theta \le 2mg \Rightarrow \cos\theta \ge 0.5 \Rightarrow \theta_{\max} = \ang{60}$.
+\step{Step 2.} $v_{\max} = \sqrt{mg\tan\ang{60}/k} = \sqrt{14.715 \times 1.7321/0.030625} =
+\sqrt{832.2} = \SI{28.85}{\metre\per\second}$.
+\answer{$\theta_{\max} = \ang{60}$, $v_{\max} = \SI{28.8}{\metre\per\second}$ (about \SI{104}{\kilo\metre\per\hour}).}
+\end{example}
+
+\begin{example}{W8: One RK4 step of the 4-state system by hand}{w8}
+The drone hovers at $z = \SI{30}{\metre}$ and at $t = 0$ pitches to \ang{25} with altitude-hold thrust
+$T = mg/\cos\ang{25} = \SI{16.236}{\newton}$. Take one RK4 step of $h = \SI{0.5}{\second}$ for
+$\vb y = [x, z, \vx, \vz]$ with quadratic drag, and compare with Euler and the exact
+solution~\eqref{eq:levelexact}.
+
+\step{Set-up.} With $\vz = 0$: $a_z = (T\cos\theta - mg)/m = 0$, so $z$ and $\vz$ stay at 30 and 0.
+Horizontally $a_x = g\tan\ang{25} - (k/m)\vx^2 = 4.574478 - 0.0204167\,\vx^2$.
+\step{$\vb k_1$} at $\vb y_0 = [0, 30, 0, 0]$: $\vb k_1 = [0,\ 0,\ 4.574478,\ 0]$.
+\step{$\vb k_2$} at $\vb y_0 + \frac h2\vb k_1 = [0, 30, 1.143620, 0]$:
+$a_x = 4.574478 - 0.0204167 \times 1.307866 = 4.547776$; $\vb k_2 = [1.143620,\ 0,\ 4.547776,\ 0]$.
+\step{$\vb k_3$} at $\vb y_0 + \frac h2\vb k_2 = [0.285905, 30, 1.136944, 0]$:
+$a_x = 4.574478 - 0.0204167 \times 1.292642 = 4.548087$; $\vb k_3 = [1.136944,\ 0,\ 4.548087,\ 0]$.
+\step{$\vb k_4$} at $\vb y_0 + h\vb k_3 = [0.568472, 30, 2.274043, 0]$:
+$a_x = 4.574478 - 0.0204167 \times 5.171272 = 4.468898$; $\vb k_4 = [2.274043,\ 0,\ 4.468898,\ 0]$.
+\step{Update.} $x_1 = 0 + \frac{0.5}{6}(0 + 2(1.143620) + 2(1.136944) + 2.274043) = \SI{0.569598}{\metre}$;
+$v_{x1} = \frac{0.5}{6}(4.574478 + 2(4.547776) + 2(4.548087) + 4.468898) = \SI{2.269592}{\metre\per\second}$.
+\step{Compare.} Exact: $v^* = \SI{14.9685}{\metre\per\second}$,
+$\vx(0.5) = v^*\tanh(4.574478 \times 0.5/v^*) = \SI{2.269602}{\metre\per\second}$,
+$x(0.5) = \SI{0.569598}{\metre}$. Euler: $v_{x1} = 0 + 0.5 \times 4.574478 = \SI{2.287239}{\metre\per\second}$,
+$x_1 = 0$.
+\answer{RK4: $\vb y_1 = [0.569598,\ 30,\ 2.269592,\ 0]$; the error in $\vx$ is
+\SI{1e-5}{\metre\per\second}, against \SI{1.8e-2}{\metre\per\second} for Euler, and Euler does not move
+the drone at all in the first step.}
+\end{example}
+
+\begin{example}{W9: Designing the climb brake}{w9}
+At the end of phase~1 ($z = \SI{19.625}{\metre}$, $\vz = \SI{8.914}{\metre\per\second}$) the thrust is cut
+to $0.7\,mg$. How long until the climb stops, and at what altitude?
+
+\step{Step 1.} $F = mg - T = 0.3 \times 14.715 = \SI{4.4145}{\newton}$; $\sqrt{Fk} = 0.367687$;
+$m/\sqrt{Fk} = \SI{4.0796}{\second}$.
+\step{Step 2. Stopping time} (Theorem~\ref{thm:brake}): $v_0\sqrt{k/F} = 8.914 \times 0.083293 = 0.74248$,
+$\arctan 0.74248 = 0.63867$, $t_s = 4.0796 \times 0.63867 = \SI{2.605}{\second}$.
+\step{Step 3. Height gained:} $kv_0^2/F = 0.55128$; $\Delta z_s = \frac{m}{2k}\ln(1.55128) =
+24.490 \times 0.43908 = \SI{10.753}{\metre}$.
+\answer{The climb stops after \SI{2.61}{\second} at $19.625 + 10.753 = \SI{30.38}{\metre}$; rounding to
+\SI{2.6}{\second} gives the phase~2 duration of Table~\ref{tab:schedule}.}
+\end{example}
+
+\section{Advanced Level: Mission Design and Safety}
+
+\begin{example}{W10: Designing the acceleration phase}{w10}
+From hover at cruise altitude the drone pitches to \ang{25} with altitude-hold thrust. How long does
+it take to reach the \ang{12} cruise speed of \SI{10.106}{\metre\per\second}, and how far does it
+travel meanwhile?
+
+\step{Step 1.} The \ang{25} trim speed is $v^*_{25} = \SI{14.969}{\metre\per\second}$ and
+$a = g\tan\ang{25} = \SI{4.5745}{\metre\per\second\squared}$.
+\step{Step 2.} From~\eqref{eq:levelexact}, $\tanh(at/v^*_{25}) = 10.106/14.969 = 0.67515$, so
+$at/v^*_{25} = \operatorname{artanh}(0.67515) = 0.82015$ and $t = 3.2722 \times 0.82015 = \SI{2.684}{\second}$.
+\step{Step 3.} $x = (v^{*2}_{25}/a)\ln\cosh(0.82015) = 48.980 \times 0.30425 = \SI{14.90}{\metre}$.
+\answer{\SI{2.68}{\second} (rounded to \SI{2.7}{\second}, phase~3) and \SI{14.9}{\metre}. Accelerating at
+\ang{25} rather than at the cruise pitch of \ang{12} saves time, because at \ang{12} the speed would
+only approach \SI{10.1}{\metre\per\second} asymptotically.}
+\end{example}
+
+\begin{example}{W11: Fall zone after a motor failure}{w11}
+At \SI{60}{\metre} altitude and \SI{15}{\metre\per\second} forward speed all motors stop. Estimate where
+the drone lands (a) in a vacuum, (b) with drag.
+
+\step{(a) Vacuum.} $t_f = \sqrt{2h_0/g} = \sqrt{120/9.81} = \SI{3.497}{\second}$; range
+$15 \times 3.497 = \SI{52.46}{\metre}$; impact $\vz = -gt_f = \SI{-34.31}{\metre\per\second}$,
+speed $\sqrt{15^2 + 34.31^2} = \SI{37.45}{\metre\per\second}$.
+\step{(b) With drag.} No closed form: integrate~\eqref{eq:eom} with $T = 0$ (RK4, $h = \SI{0.001}{\second}$).
+Result: $t_f = \SI{4.38}{\second}$, range \SI{35.66}{\metre}, impact speed \SI{20.90}{\metre\per\second},
+close to the terminal velocity $\sqrt{mg/k} = \SI{21.92}{\metre\per\second}$.
+\answer{(a) \SI{52.5}{\metre} after \SI{3.50}{\second} at \SI{37.4}{\metre\per\second}; (b) \SI{35.7}{\metre}
+after \SI{4.38}{\second} at \SI{20.9}{\metre\per\second}. The vacuum value is a conservative fall-zone
+radius.}
+\end{example}
+
+\begin{example}{W12: Flying and hovering in wind}{w12}
+A steady wind of \SI{5}{\metre\per\second} blows along the track. (a) With the \ang{12} cruise, how long
+does a \SI{200}{\metre} transit take in a headwind and in a tailwind? (b) What pitch holds the drone
+stationary over the target in this wind?
+
+\step{(a)} The trim fixes the \emph{airspeed} at \SI{10.106}{\metre\per\second}. Ground speed: headwind
+$10.106 - 5 = \SI{5.106}{\metre\per\second}$, tailwind \SI{15.106}{\metre\per\second}. Times:
+$200/5.106 = \SI{39.2}{\second}$ and $200/15.106 = \SI{13.2}{\second}$ (against \SI{19.8}{\second} in calm
+air).
+\step{(b)} Hovering in place means $\vb v = \vb 0$, so $\vrel = -\vb w$ and the drag is
+$kw^2 = 0.030625 \times 25 = \SI{0.766}{\newton}$ downwind. Lean into the wind:
+$\tan\theta = kw^2/(mg) = 0.05203 \Rightarrow \theta = \ang{2.98}$, with $T = mg/\cos\theta =
+\SI{14.735}{\newton}$.
+\answer{(a) \SI{39.2}{\second} into wind, \SI{13.2}{\second} downwind; (b) about \ang{3.0} into the wind.}
+\end{example}
+
+%% =====================================================================
+\chapter{Laboratory Procedure and Python Implementation}\label{ch:lab}
+
+\begin{objectives}[In this chapter]
+The step-by-step procedure for the lab session with the Colab notebook; observation tables to
+fill in; a mini-project; the result statement; precautions and sources of error; and viva-voce
+questions.
+\end{objectives}
+
+\section{Apparatus and Software}
+\begin{itemize}
+  \item A computer with a web browser and a Google account (for Google Colab), or a local Python~3
+        installation with NumPy, SciPy and Matplotlib.
+  \item The notebook \texttt{Practical7\_Drone\_Trajectory\_Simulation.ipynb}.
+  \item A scientific calculator for the hand calculations (Examples~W1--W9).
+  \item Optional: the specification sheet of a real quadcopter (mass, maximum tilt angle, maximum
+        speed) to estimate its drag constant.
+\end{itemize}
+
+\section{Procedure}
+\begin{enumerate}[label=\textbf{\arabic*.}]
+  \item Open the notebook in Colab (\emph{File $\to$ Upload notebook}) and run the first cell to
+        import the libraries.
+  \item \textbf{Parameters:} run the parameter cell; note $m$, $k$, $W$ and $T_{\max}$ in
+        Table~\ref{tab:obs1}.
+  \item \textbf{1D vertical flight:} run the vertical-flight cells. Record the RK4 and exact values
+        of $z$ and $\vz$ at $t = 3.9$~s for the vacuum, linear and quadratic models
+        (Table~\ref{tab:obs2}).
+  \item \textbf{Trim:} for $\theta = $ \ang{5}, \ang{10}, \ang{15}, \ang{20}, \ang{25} compute
+        $T^*$ and $v^*$ by hand, then run the constant-pitch simulation and read off the steady speed
+        (Table~\ref{tab:obs3}).
+  \item \textbf{Mission:} run the schedule and simulation cells. Record the state at the end of
+        each phase (Table~\ref{tab:obs4}), the flight time, landing point and touchdown speed.
+  \item \textbf{Plots:} produce the flight path ($z$ vs $x$), altitude vs time, velocity profiles
+        ($\vx$, $\vz$, $|\vb v|$ vs $t$) and the thrust/pitch schedule. Label axes and units.
+  \item \textbf{Verification:} run the \texttt{solve\_ivp} cell and compare the touchdown time and
+        position with RK4; repeat RK4 with $h = 0.1$, 0.05 and \SI{0.01}{\second}
+        (Table~\ref{tab:obs5}).
+  \item \textbf{Comparisons:} run the vacuum vs drag, TWR and wind cells, and note the changes.
+  \item \textbf{Mini-project} (Section~\ref{sec:miniproj}).
+\end{enumerate}
+
+\section{Observation Tables}
+
+\begin{table}[H]
+\centering
+\caption{Drone parameters.}\label{tab:obs1}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}l c c c c c@{}}
+\toprule
+Quantity & $m$ [kg] & $C_DA$ [m$^2$] & $k$ [kg/m] & $mg$ [N] & $T_{\max}$ [N]\\
+\midrule
+Value & \hspace{12mm} & \hspace{12mm} & \hspace{12mm} & \hspace{12mm} & \hspace{12mm}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Vertical climb at $T = 1.3\,mg$ after \SI{3.9}{\second}.}\label{tab:obs2}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}l c c c c@{}}
+\toprule
+Model & $z$ exact [m] & $z$ RK4 [m] & $\vz$ exact [m/s] & $\vz$ RK4 [m/s]\\
+\midrule
+Vacuum & & & & \\
+Linear drag & & & & \\
+Quadratic drag & & & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Trim (steady level flight).}\label{tab:obs3}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}c c c c c@{}}
+\toprule
+$\theta$ [deg] & $T^* = mg/\cos\theta$ [N] & $v^*$ formula [m/s] & $v$ simulated at $t = \SI{15}{\second}$ [m/s] & \% difference\\
+\midrule
+5 & & & & \\
+10 & & & & \\
+15 & & & & \\
+20 & & & & \\
+25 & & & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Delivery mission: state at the end of each phase.}\label{tab:obs4}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}c l c c c c c c@{}}
+\toprule
+\# & Phase & $t$ [s] & $x$ [m] & $z$ [m] & $\vx$ [m/s] & $\vz$ [m/s] & $|\vb v|$ [m/s]\\
+\midrule
+1 & Takeoff climb & 3.9 & & & & & \\
+2 & Climb brake & 6.5 & & & & & \\
+3 & Accelerate & 9.2 & & & & & \\
+4 & Cruise & 26.6 & & & & & \\
+5 & Brake & 28.5 & & & & & \\
+6 & Hover & 33.5 & & & & & \\
+7 & Descent & 40.1 & & & & & \\
+8 & Flare & 43.8 & & & & & \\
+9 & Touchdown & & & & & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Verification: step size and solver.}\label{tab:obs5}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}l c c c@{}}
+\toprule
+Solver & touchdown $t$ [s] & landing $x$ [m] & touchdown speed [m/s]\\
+\midrule
+RK4, $h = \SI{0.1}{\second}$ & & & \\
+RK4, $h = \SI{0.05}{\second}$ & & & \\
+RK4, $h = \SI{0.01}{\second}$ & & & \\
+\texttt{solve\_ivp} (RK45, event) & & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Mini-Project: Design Your Own Mission}\label{sec:miniproj}
+
+\begin{labsheet}{Mini-project}
+A survey drone ($m = \SI{1.5}{\kilo\gram}$, same drag and TWR) must climb to \SI{40}{\metre}, fly
+\SI{300}{\metre} to a survey point, hover for \SI{10}{\second} and land there.
+\begin{enumerate}
+  \item Use Theorems~\ref{thm:vquad} and~\ref{thm:brake} to choose the climb and brake durations
+        (thrust $1.3\,mg$ and $0.7\,mg$).
+  \item Use equation~\eqref{eq:levelexact} for the acceleration phase and the trim speed for the
+        cruise duration; allow for the distance covered while braking.
+  \item Write the schedule as a phase table, simulate it, and adjust the durations (to
+        \SI{0.1}{\second}) until the drone hovers within \SI{5}{\metre} of the target.
+  \item Plot the flight path, altitude, velocity profiles and schedule; report the flight time, the
+        landing error and the touchdown speed.
+  \item \emph{Extension:} repeat with a \SI{4}{\metre\per\second} headwind. How must the cruise
+        duration change? Can an open-loop schedule land within \SI{5}{\metre} of the target?
+\end{enumerate}
+\end{labsheet}
+
+\section{Result}
+\begin{keypoint}[Result]
+The equations of motion of a multirotor drone in the vertical plane under gravity, thrust and
+drag were formulated as the 4-state first-order system $\dot{\vb y} = \vb f(t, \vb y, \vb u)$ with
+$\vb y = [x, z, \vx, \vz]$, and solved with a from-scratch RK4 integrator (with ground constraint)
+and with SciPy \texttt{solve\_ivp}. The RK4 solution agreed with the exact vertical-flight and
+level-acceleration solutions to better than \SI{e-10}{\metre} and with \texttt{solve\_ivp} to about
+\SI{e-8}{\metre}. A nine-phase delivery mission (climb to \SI{30}{\metre}, \SI{200}{\metre} transit at
+\SI{10.1}{\metre\per\second}, hover, descent) lasted \underline{\hspace{14mm}}~s and landed at
+$x = $~\underline{\hspace{14mm}}~m with a touchdown speed of \underline{\hspace{14mm}}~m/s. The
+trajectory and the velocity profiles $\vx(t)$, $\vz(t)$, $|\vb v|(t)$ were plotted and interpreted.
+\end{keypoint}
+
+\section{Precautions and Sources of Error}
+\begin{itemize}
+  \item Use consistent SI units; convert degrees to radians before calling \texttt{np.sin} and
+        \texttt{np.cos}.
+  \item Keep the sign conventions: $z$ up, $\theta > 0$ tilts the thrust toward $+x$, drag opposes the
+        \emph{air-relative} velocity, and use $|\vb v|\vb v$, not $\vb v^2$, for quadratic drag.
+  \item Choose $h$ so that every phase switch lies on the step grid, or integrate phase by phase.
+  \item Always apply the ground constraint and ignore ``touchdowns'' while the drone is still on the
+        pad at $t \approx 0$.
+  \item Tighten \texttt{solve\_ivp} tolerances (\texttt{rtol}, \texttt{atol} $\approx 10^{-9}$); the defaults
+        are too loose for comparison work.
+  \item Model errors dominate numerical errors: $C_DA$, the instant-attitude assumption and the
+        absence of feedback limit the realism far more than the step size does.
+\end{itemize}
+
+\section{Viva-Voce Questions}
+\begin{enumerate}
+  \item Why does a multirotor have to tilt to fly forward? What does tilting cost?
+  \item Write the four first-order equations of the basic trajectory model and name each term.
+  \item Why is $\theta$ measured from the vertical, and how does that affect $T_x$ and $T_z$?
+  \item What is the thrust-to-weight ratio, and why must it exceed 1?
+  \item Derive the hover thrust and the altitude-hold thrust at pitch $\theta$.
+  \item Distinguish pitch angle and flight-path angle. When are they equal?
+  \item Why is $D = k|\vb v|\vb v$ written with $|\vb v|$? What goes wrong with $D_x = k\vx^2$?
+  \item Derive the terminal climb rate with linear and with quadratic drag.
+  \item Why is there no cruise speed in a vacuum?
+  \item Why must a second-order ODE be rewritten as a first-order system for RK4?
+  \item State the RK4 formulas. What is its order of accuracy, and how would you check it?
+  \item What happens to RK4's accuracy if a thrust switch falls inside a time step? How is it avoided?
+  \item How is the ground constraint implemented, and why is it needed?
+  \item What does a terminal event do in \texttt{solve\_ivp}?
+  \item Why did the open-loop mission land \SI{2.9}{\metre} beyond the target, and how would a real
+        autopilot avoid it?
+  \item How does a steady headwind change the ground speed and the landing point of an open-loop flight?
+  \item What pitch is needed to hover in place in a crosswind along the track?
+  \item What is the fall zone, and why is the vacuum estimate conservative?
+  \item List three effects omitted by the basic point-mass model.
+  \item How could you estimate the drag constant $k$ of a real drone from flight tests?
+\end{enumerate}
+
+%% =====================================================================
+\chapter{Practice Problem Bank}\label{ch:problems}
+
+\begin{objectives}[How to use this chapter]
+Problems are graded \textbf{Beginner} (B), \textbf{Intermediate} (I), \textbf{Advanced} (A) and
+\textbf{Mission Design Challenges} (M). Unless stated otherwise use $g = \SI{9.81}{\metre\per\second\squared}$
+and the example drone ($m = \SI{1.5}{\kilo\gram}$, $k = \SI{0.030625}{\kilo\gram\per\metre}$,
+$c = \SI{0.25}{\newton\second\per\metre}$, $\TWR = 2$). Answers are in Chapter~\ref{ch:answers}.
+\end{objectives}
+
+\section{Beginner}
+\begin{enumerate}[label=\textbf{B\arabic*.}]
+  \item A \SI{2.2}{\kilo\gram} quadcopter hovers. Find the total thrust and the thrust per motor.
+  \item A \SI{1.2}{\kilo\gram} drone has a maximum total thrust of \SI{25}{\newton}. Find its TWR and
+        its maximum vertical acceleration in a vacuum.
+  \item Resolve a thrust of \SI{20}{\newton} tilted \ang{15} from the vertical into horizontal and
+        vertical components.
+  \item The example drone climbs from rest with $T = 1.2\,mg$, no drag. Find $\vz$ and $z$ after
+        \SI{4}{\second}.
+  \item Hovering at \SI{40}{\metre}, the drone cuts thrust to $0.8\,mg$ (no drag). How long does it take
+        to descend \SI{10}{\metre}, and how fast is it then descending?
+  \item Find the thrust needed for level flight at \ang{20} pitch, and its horizontal component.
+  \item A drone flies at \SI{12}{\metre\per\second} along a path \ang{30} above the horizontal. Find
+        $\vx$ and $\vz$.
+  \item The example drone produces \SI{16}{\newton} of thrust while level. Find the
+        net force and acceleration (no drag).
+\end{enumerate}
+
+\section{Intermediate}
+\begin{enumerate}[label=\textbf{I\arabic*.}]
+  \item A \SI{1.2}{\kilo\gram} drone with linear drag $c = \SI{0.3}{\newton\second\per\metre}$ climbs from
+        rest with $T = 1.25\,mg$. Find $v_\infty$, $\tau$, and $\vz$, $z$ at $t = \SI{5}{\second}$.
+  \item With quadratic drag $k = \SI{0.03}{\kilo\gram\per\metre}$, the example drone climbs at
+        $T = 1.4\,mg$. Find the terminal climb rate and the time to reach 90\% of it.
+  \item Compute the trim speeds at \ang{10}, \ang{15} and \ang{20}. By what factor must
+        $\tan\theta$ grow to double the cruise speed?
+  \item Write the 4-state system for a drone of mass \SI{2}{\kilo\gram} with linear drag
+        $c = \SI{0.4}{\newton\second\per\metre}$ in matrix form $\dot{\vb y} = A\vb y + \vb b$.
+  \item At $\vb y = [0, 10, 5, 0]$ the drone flies with $\theta = \ang{10}$ and altitude-hold thrust.
+        Evaluate $\vb f(\vb y)$ (quadratic drag) and take one Euler step with $h = \SI{0.1}{\second}$.
+  \item A drone descending at a steady \SI{2}{\metre\per\second} is at $z = \SI{1.5}{\metre}$ at $t = 0$.
+        With $h = \SI{0.2}{\second}$, at which step is $z < 0$ first detected, and what touchdown time
+        does linear interpolation give?
+  \item Find the terminal descent rate at $T = 0.95\,mg$ (quadratic drag).
+  \item Find the maximum pitch for level flight and the maximum level speed for $\TWR = 1.5$.
+\end{enumerate}
+
+\section{Advanced}
+\begin{enumerate}[label=\textbf{A\arabic*.}]
+  \item Climbing at \SI{10}{\metre\per\second}, the drone cuts thrust to $0.7\,mg$. Find the stopping
+        time and the height gained (quadratic drag).
+  \item Derive $\vz = v_t\tanh(a_0t/v_t)$ for a quadratic-drag climb and use it to find $z$ and $\vz$
+        at $t = \SI{5}{\second}$ for $T = 1.3\,mg$.
+  \item Power is lost at \SI{50}{\metre} while flying horizontally at \SI{12}{\metre\per\second}. In a vacuum,
+        find the fall time, horizontal distance, impact speed and impact angle below the horizontal.
+  \item The drone cruises at \ang{12} with a \SI{4}{\metre\per\second} headwind and then a
+        \SI{4}{\metre\per\second} tailwind. Find the ground speeds and the times to cover \SI{150}{\metre}.
+  \item An RK4 run with $h = \SI{0.1}{\second}$ has a position error of \SI{3.2e-6}{\metre}. Predict the
+        error with $h = \SI{0.05}{\second}$. Why might the prediction fail badly for $h = \SI{0.2}{\second}$
+        in the mission simulation?
+  \item With linear drag, from hover, the drone pitches to \ang{15} with altitude-hold thrust. Find
+        $\vx(t)$, its limit, and $\vx$ and $x$ after \SI{10}{\second}.
+\end{enumerate}
+
+\section{Mission Design Challenges}
+\begin{enumerate}[label=\textbf{M\arabic*.}]
+  \item \textbf{Survey mission.} Using the design method of Section~\ref{sec:schedule}, find
+        durations for climb ($1.3\,mg$), climb brake ($0.7\,mg$), acceleration (\ang{25}), cruise
+        (\ang{12}) and brake (\ang{-25}) that bring the drone to rest at \SI{40}{\metre} altitude,
+        \SI{300}{\metre} downrange. Verify by simulation.
+  \item \textbf{Payload limit.} The motors give at most \SI{7.3575}{\newton} each. For safe manoeuvring
+        the operator requires $\TWR \ge 1.6$. What is the maximum all-up mass, and the maximum payload if
+        the empty drone with battery has mass \SI{1.5}{\kilo\gram}?
+  \item \textbf{Fast transit.} The flight controller limits the pitch to \ang{35}. What is the fastest
+        level cruise, what thrust does it need, and how long does a \SI{500}{\metre} transit take
+        (ignore acceleration)? Is the thrust within the limit?
+  \item \textbf{Wind-robust cruise.} Into a \SI{6}{\metre\per\second} headwind the operator wants a ground
+        speed of \SI{10}{\metre\per\second}. Find the cruise pitch, the thrust and the required TWR.
+  \item \textbf{Closed-loop extension} (open-ended). Replace the open-loop altitude-hold thrust by
+        $T = \frac{mg}{\cos\theta} + K_p(z_{\mathrm{ref}} - z) - K_d\vz$ and the hover pitch by a
+        position-hold law $\theta = K_x(x_{\mathrm{ref}} - x) - K_v\vx$ (clipped to $\pm\ang{25}$). Choose
+        gains that land the drone within \SI{0.5}{\metre} of the target in the \SI{5}{\metre\per\second}
+        headwind of Figure~\ref{fig:wind}.
+\end{enumerate}
+
+%% =====================================================================
+\chapter{Answer Key}\label{ch:answers}
+
+All numerical answers were recomputed in Python (\texttt{scripts/verify\_answers.py}).
+
+\section{Beginner}
+\begin{enumerate}[label=\textbf{B\arabic*.}]
+  \item $T = 2.2 \times 9.81 = \SI{21.58}{\newton}$; \SI{5.40}{\newton} per motor.
+  \item $\TWR = 25/(1.2 \times 9.81) = 2.12$; $a_{\max} = (25 - 11.772)/1.2 = \SI{11.02}{\metre\per\second\squared}$.
+  \item $T_x = 20\sin\ang{15} = \SI{5.18}{\newton}$; $T_z = 20\cos\ang{15} = \SI{19.32}{\newton}$.
+  \item $a = 0.2g = \SI{1.962}{\metre\per\second\squared}$; $\vz = \SI{7.85}{\metre\per\second}$, $z = \SI{15.70}{\metre}$.
+  \item $a = \SI{-1.962}{\metre\per\second\squared}$; $t = \sqrt{2 \times 10/1.962} = \SI{3.19}{\second}$;
+        descending at \SI{6.26}{\metre\per\second}.
+  \item $T = 14.715/\cos\ang{20} = \SI{15.66}{\newton}$; $T_x = mg\tan\ang{20} = \SI{5.36}{\newton}$.
+  \item $\vx = \SI{10.39}{\metre\per\second}$, $\vz = \SI{6.00}{\metre\per\second}$.
+  \item $F = 16 - 14.715 = \SI{1.285}{\newton}$ up; $a = \SI{0.857}{\metre\per\second\squared}$.
+\end{enumerate}
+
+\section{Intermediate}
+\begin{enumerate}[label=\textbf{I\arabic*.}]
+  \item $v_\infty = 0.25 \times 11.772/0.3 = \SI{9.81}{\metre\per\second}$; $\tau = 1.2/0.3 = \SI{4}{\second}$;
+        $\vz(5) = 9.81(1 - \e^{-1.25}) = \SI{7.00}{\metre\per\second}$;
+        $z(5) = 9.81[5 - 4(1 - \e^{-1.25})] = \SI{21.05}{\metre}$.
+  \item $v_t = \sqrt{0.4 \times 14.715/0.03} = \SI{14.01}{\metre\per\second}$; $a_0 = 0.4g = \SI{3.924}{\metre\per\second\squared}$;
+        $t_{90} = (v_t/a_0)\operatorname{artanh}0.9 = 3.570 \times 1.4722 = \SI{5.26}{\second}$.
+  \item $v^*(\ang{10}) = \SI{9.21}{\metre\per\second}$, $v^*(\ang{15}) = \SI{11.35}{\metre\per\second}$,
+        $v^*(\ang{20}) = \SI{13.22}{\metre\per\second}$. Since $v^* \propto \sqrt{\tan\theta}$, doubling the speed
+        needs $\tan\theta$ four times larger.
+  \item $\vb y = [x, z, \vx, \vz]\T$, $A = \mat{0&0&1&0\\0&0&0&1\\0&0&-0.2&0\\0&0&0&-0.2}$,
+        $\vb b = \mat{0\\0\\ (T\sin\theta)/2\\ (T\cos\theta)/2 - 9.81}$.
+  \item $T = 14.715/\cos\ang{10} = \SI{14.942}{\newton}$, $T\sin\theta = \SI{2.5947}{\newton}$; drag
+        $k \times 5^2 = \SI{0.7656}{\newton}$; $\vb f = [5,\ 0,\ (2.5947 - 0.7656)/1.5,\ 0] = [5,\ 0,\ 1.2194,\ 0]$;
+        Euler: $\vb y_1 = [0.5,\ 10,\ 5.1219,\ 0]$.
+  \item $z_n = 1.5 - 0.4n$: $z_3 = 0.3$, $z_4 = -0.1$, so $z < 0$ is detected at step 4 ($t = \SI{0.8}{\second}$);
+        interpolation gives $t^* = 0.6 + 0.2 \times 0.3/0.4 = \SI{0.75}{\second}$ (exact).
+  \item $v_d = \sqrt{0.05 \times 14.715/0.030625} = \SI{4.90}{\metre\per\second}$.
+  \item $\theta_{\max} = \arccos(1/1.5) = \ang{48.19}$; $v_{\max} = \sqrt{mg\sqrt{1.5^2 - 1}/k} = \SI{23.18}{\metre\per\second}$.
+\end{enumerate}
+
+\section{Advanced}
+\begin{enumerate}[label=\textbf{A\arabic*.}]
+  \item $F = \SI{4.4145}{\newton}$: $t_s = 4.0796\arctan(10 \times 0.083293) = \SI{2.83}{\second}$;
+        $\Delta z_s = 24.49\ln(1 + 0.030625 \times 100/4.4145) = \SI{12.90}{\metre}$.
+  \item Separation as in Section~\ref{sec:vquad}. With $v_t = \SI{12.006}{\metre\per\second}$,
+        $a_0t/v_t = 1.2256$: $\vz = \SI{10.10}{\metre\per\second}$, $z = \SI{30.13}{\metre}$.
+  \item $t_f = \sqrt{100/9.81} = \SI{3.19}{\second}$; $x_f = \SI{38.31}{\metre}$; $\vz = \SI{-31.32}{\metre\per\second}$;
+        speed \SI{33.54}{\metre\per\second} at \ang{69.0} below the horizontal.
+  \item Airspeed \SI{10.106}{\metre\per\second}. Headwind: \SI{6.11}{\metre\per\second}, \SI{24.57}{\second};
+        tailwind: \SI{14.11}{\metre\per\second}, \SI{10.63}{\second}.
+  \item $3.2\times10^{-6}/2^4 = \SI{2.0e-7}{\metre}$. With $h = \SI{0.2}{\second}$ the switch at
+        \SI{3.9}{\second} falls inside a step, the right-hand side is discontinuous within the step and the
+        error jumps to metres (Figure~\ref{fig:stepsize}).
+  \item $\vx = \frac{mg\tan\theta}{c}(1 - \e^{-ct/m})$, limit $v_\infty = 14.715 \times 0.26795/0.25 =
+        \SI{15.77}{\metre\per\second}$; $\vx(10) = \SI{12.79}{\metre\per\second}$,
+        $x(10) = 15.77[10 - 6(1 - \e^{-5/3})] = \SI{80.96}{\metre}$.
+\end{enumerate}
+
+\section{Mission Design Challenges}
+\begin{enumerate}[label=\textbf{M\arabic*.}]
+  \item Root-finding (as in \texttt{scripts/tune\_mission.py}) gives climb \SI{4.73}{\second}, brake
+        \SI{2.80}{\second}, acceleration \SI{2.68}{\second}, cruise \SI{27.30}{\second}, brake \SI{1.94}{\second};
+        rounding to \SI{0.1}{\second} (4.7, 2.8, 2.7, 27.3, 1.9) and simulating with RK4 leaves the drone at
+        $x = \SI{302.2}{\metre}$, $z = \SI{39.7}{\metre}$ after a \SI{10}{\second} hover, still drifting at
+        \SI{0.19}{\metre\per\second}: within about \SI{2}{\metre} of the target.
+  \item $T_{\max} = 4 \times 7.3575 = \SI{29.43}{\newton}$; $m_{\max} = 29.43/(1.6 \times 9.81) = \SI{1.875}{\kilo\gram}$;
+        payload \SI{0.375}{\kilo\gram}.
+  \item $v^*(\ang{35}) = \SI{18.34}{\metre\per\second}$; $T = 14.715/\cos\ang{35} = \SI{17.96}{\newton}$
+        ($< \SI{29.43}{\newton}$, so within the limit, TWR used 1.22); $500/18.34 = \SI{27.3}{\second}$.
+  \item Airspeed $10 + 6 = \SI{16}{\metre\per\second}$; $\tan\theta = k \times 16^2/(mg) = 0.5328$,
+        $\theta = \ang{28.05}$; $T = mg/\cos\theta = \SI{16.67}{\newton}$; required $\TWR \ge 1.13$.
+  \item Open-ended. One tested design: climb under the altitude loop alone for \SI{6.5}{\second}, then
+        use the position-hold pitch law to fly to $x_{\mathrm{ref}} = \SI{200}{\metre}$, and from
+        $t = \SI{45}{\second}$ lower $z_{\mathrm{ref}}$ at \SI{1}{\metre\per\second}; gains $K_p = \SI{1.5}{\newton\per\metre}$,
+        $K_d = \SI{2}{\newton\second\per\metre}$, $K_x = \SI{0.15}{\radian\per\metre}$,
+        $K_v = \SI{0.3}{\radian\second\per\metre}$, thrust clipped to $[0, T_{\max}]$. In the
+        \SI{5}{\metre\per\second} headwind it lands at $x = \SI{199.65}{\metre}$ (error \SI{0.35}{\metre}) at
+        \SI{0.67}{\metre\per\second}; in calm air at \SI{200.00}{\metre}. The residual error is the steady-state
+        offset of a P--D law, which needs $\theta \approx \ang{3}$ to lean into the wind
+        ($\Delta x \approx \theta/K_x$); an integral term removes it.
+\end{enumerate}
+
+%% =====================================================================
+\appendix
+\chapter{Quick Reference}\label{app:ref}
+\section{Formula sheet}
+\begin{center}
+\renewcommand{\arraystretch}{1.45}
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+Thrust components & $T_x = T\sin\theta$, \ $T_z = T\cos\theta$ \ ($\theta$ from the vertical)\\
+Hover, TWR & $T = mg$; \ $\TWR = T_{\max}/(mg)$\\
+Equations of motion & $\dot x = \vx$, $\dot z = \vz$, $m\dot\vx = T\sin\theta - D_x$, $m\dot\vz = T\cos\theta - mg - D_z$\\
+Drag & $\vb D = k|\vrel|\vrel$, $k = \frac12\rho C_DA$; \ linear $\vb D = c\vrel$; \ $\vrel = \vb v - \vb w$\\
+Vacuum climb & $\vz = (T/m - g)t$, \ $z = \frac12(T/m - g)t^2$\\
+Linear-drag climb & $\vz = v_\infty(1 - \e^{-t/\tau})$, $v_\infty = (T - mg)/c$, $\tau = m/c$\\
+Quadratic-drag climb & $\vz = v_t\tanh(a_0t/v_t)$, $z = (v_t^2/a_0)\ln\cosh(a_0t/v_t)$, $v_t = \sqrt{(T - mg)/k}$\\
+Braking a climb & $t_s = \frac{m}{\sqrt{Fk}}\arctan(v_0\sqrt{k/F})$, \ $\Delta z_s = \frac m{2k}\ln(1 + kv_0^2/F)$, $F = mg - T$\\
+Trim & $T^* = mg/\cos\theta$, \ $v^* = \sqrt{mg\tan\theta/k}$ \ (linear: $mg\tan\theta/c$)\\
+Limits & $\theta_{\max} = \arccos(1/\TWR)$, \ $v_{\max} = \sqrt{mg\sqrt{\TWR^2 - 1}/k}$\\
+Level acceleration & $\vx = v^*\tanh(g\tan\theta\,t/v^*)$\\
+Hover in wind & $\tan\theta = kw^2/(mg)$\\
+Ballistic (vacuum) & $t_f = \sqrt{2h_0/g}$, \ $x_f = v_0t_f$; \ terminal fall speed $\sqrt{mg/k}$\\
+RK4 & $\vb y_{n+1} = \vb y_n + \frac h6(\vb k_1 + 2\vb k_2 + 2\vb k_3 + \vb k_4)$, error $O(h^4)$\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Symbols and units}
+\begin{center}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}l l l@{}}
+\toprule
+Symbol & Meaning & Unit\\
+\midrule
+$x$, $z$ & horizontal distance, altitude & \si{\metre}\\
+$\vx$, $\vz$, $|\vb v|$ & velocity components, speed & \si{\metre\per\second}\\
+$\vb y$ & state vector $[x, z, \vx, \vz]$ & mixed\\
+$m$, $g$ & mass, gravitational acceleration & \si{\kilo\gram}, \si{\metre\per\second\squared}\\
+$T$, $T_{\max}$ & total thrust, maximum thrust & \si{\newton}\\
+$\theta$, $\gamma$ & pitch angle (from vertical), flight-path angle & \si{\degree} or \si{\radian}\\
+$\TWR$ & thrust-to-weight ratio & ---\\
+$D$, $k$, $c$ & drag force, quadratic and linear drag constants & \si{\newton}, \si{\kilo\gram\per\metre}, \si{\newton\second\per\metre}\\
+$\rho$, $C_DA$ & air density, drag area & \si{\kilo\gram\per\metre\cubed}, \si{\metre\squared}\\
+$\vb w$, $\vrel$ & wind velocity, air-relative velocity & \si{\metre\per\second}\\
+$v_t$, $v^*$ & terminal vertical speed, trim speed & \si{\metre\per\second}\\
+$h$ & time step & \si{\second}\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+%% =====================================================================
+\backmatter
+\begin{thebibliography}{99}
+\addcontentsline{toc}{chapter}{Bibliography}
+\markboth{Bibliography}{Bibliography}
+
+\bibitem{beard2012}
+R.~W. Beard and T.~W. McLain,
+\emph{Small Unmanned Aircraft: Theory and Practice}.
+Princeton, NJ: Princeton University Press, 2012.
+
+\bibitem{quan2017}
+Q.~Quan,
+\emph{Introduction to Multicopter Design and Control}.
+Singapore: Springer, 2017.
+
+\bibitem{anderson2016}
+J.~D. Anderson, Jr.,
+\emph{Introduction to Flight}, 8th ed.
+New York: McGraw-Hill Education, 2016.
+
+\bibitem{boyce2017}
+W.~E. Boyce, R.~C. DiPrima and D.~B. Meade,
+\emph{Elementary Differential Equations and Boundary Value Problems}, 11th ed.
+Hoboken, NJ: Wiley, 2017.
+
+\bibitem{mahony2012}
+R.~Mahony, V.~Kumar and P.~Corke,
+``Multirotor aerial vehicles: Modeling, estimation, and control of quadrotor,''
+\emph{IEEE Robotics \& Automation Magazine}, vol.~19, no.~3, pp.~20--32, 2012.
+
+\bibitem{stevens2016}
+B.~L. Stevens, F.~L. Lewis and E.~N. Johnson,
+\emph{Aircraft Control and Simulation: Dynamics, Controls Design, and Autonomous Systems}, 3rd ed.
+Hoboken, NJ: Wiley, 2016.
+
+\bibitem{etkin1996}
+B.~Etkin and L.~D. Reid,
+\emph{Dynamics of Flight: Stability and Control}, 3rd ed.
+New York: Wiley, 1996.
+
+\bibitem{halliday2014}
+D.~Halliday, R.~Resnick and J.~Walker,
+\emph{Fundamentals of Physics}, 10th ed.
+Hoboken, NJ: Wiley, 2014.
+
+\bibitem{chapra2015}
+S.~C. Chapra and R.~P. Canale,
+\emph{Numerical Methods for Engineers}, 7th ed.
+New York: McGraw-Hill Education, 2015.
+
+\bibitem{burden2011}
+R.~L. Burden and J.~D. Faires,
+\emph{Numerical Analysis}, 9th ed.
+Boston: Brooks/Cole, Cengage Learning, 2011.
+
+\bibitem{butcher2016}
+J.~C. Butcher,
+\emph{Numerical Methods for Ordinary Differential Equations}, 3rd ed.
+Chichester: Wiley, 2016.
+
+\bibitem{hairer1993}
+E.~Hairer, S.~P. N{\o}rsett and G.~Wanner,
+\emph{Solving Ordinary Differential Equations I: Nonstiff Problems}, 2nd ed.
+Berlin: Springer, 1993.
+
+\bibitem{dormand1980}
+J.~R. Dormand and P.~J. Prince,
+``A family of embedded Runge--Kutta formulae,''
+\emph{Journal of Computational and Applied Mathematics}, vol.~6, no.~1, pp.~19--26, 1980.
+
+\bibitem{scipy2020}
+P.~Virtanen \emph{et al.},
+``SciPy 1.0: Fundamental algorithms for scientific computing in Python,''
+\emph{Nature Methods}, vol.~17, pp.~261--272, 2020.
+
+\bibitem{kiusalaas2013}
+J.~Kiusalaas,
+\emph{Numerical Methods in Engineering with Python~3}.
+Cambridge: Cambridge University Press, 2013.
+
+\bibitem{kreyszig2011}
+E.~Kreyszig,
+\emph{Advanced Engineering Mathematics}, 10th ed.
+Hoboken, NJ: Wiley, 2011.
+
+\bibitem{grewal}
+B.~S. Grewal,
+\emph{Higher Engineering Mathematics}, 44th ed.
+New Delhi: Khanna Publishers, 2017.
+\end{thebibliography}
+
+\paragraph{Suggested reading by chapter.}
+Chapter~\ref{ch:prereq}: vectors, Newton's laws and kinematics \cite{halliday2014}; Euler and
+Runge--Kutta methods \cite{chapra2015,burden2011,butcher2016}.
+Chapter~\ref{ch:vertical}: first-order linear and separable ODEs \cite[Ch.~2]{boyce2017},
+\cite{kreyszig2011}; drag \cite{anderson2016}.
+Chapter~\ref{ch:planar}: point-mass and multirotor models \cite{beard2012,quan2017,mahony2012};
+flight mechanics \cite{anderson2016,etkin1996}.
+Chapter~\ref{ch:numerics}: RK4 for systems, adaptive step control and event location
+\cite{hairer1993,butcher2016,dormand1980,scipy2020}; Python implementations \cite{kiusalaas2013}.
+Chapters~\ref{ch:advanced}--\ref{ch:apps}: mission profiles, wind models and simulation
+\cite{beard2012,stevens2016,quan2017}. Further engineering mathematics \cite{grewal,kreyszig2011}.
+
+\end{document}

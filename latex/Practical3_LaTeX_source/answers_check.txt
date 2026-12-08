@@ -1,0 +1,176 @@
+==========================================================================================
+WORKED EXAMPLES (Chapter 8)
+==========================================================================================
+W1 x''+16x=0, x0=3, v0=0                                   3*cos(4*t)   [OK]
+W1 period T = pi/2 (s)                                     1.5708
+W1 frequency f (Hz)                                        0.63662
+W2 x''+9x=0, x0=0, v0=6                                    2*sin(3*t)   [OK]
+W2 A, phi(rad)                                             2, -1.5708
+W3 omega (rad/s)                                           20
+W3 f (Hz)                                                  3.1831
+W3 T (s)                                                   0.314159
+W3 vmax (m/s)                                              1
+W3 amax (m/s^2)                                            20
+W3 E (J)                                                   0.25
+W3 first time x=A/2 (s)  pi/(3 omega)                      0.0523599
+W3 speed at x=A/2 (m/s)                                    0.866025
+W4 A                                                       5
+W4 phi (rad)                                               -0.927295
+W4 phi (deg)                                               -53.1301
+W5 A                                                       2
+W5 phi (rad), pi/3 =                                       1.047198, 1.047198
+W5 symbolic                                                2*cos(2*t + pi/3)   [OK]
+W6 A = 2 sqrt 2                                            2.82843
+W6 phi (rad), 3pi/4 =                                      2.356194, 2.356194
+W6 naive arctan(-v0/(w x0)) (rad)                          -0.785398
+W6 symbolic                                                -2*sqrt(2)*sin(3*t + pi/4)   [OK]
+W7 omega                                                   20
+W7 E (J)                                                   0.1
+W7 speed at x=0.03 (m/s)                                   0.8
+W7 KE at x=0.03 (J)                                        0.064
+W7 PE at x=0.03 (J)                                        0.036
+W7 x where KE=PE (m)  A/sqrt2                              0.0353553
+W8 time of x=0 first (s)                                   0.392699
+W8 time of v min (most negative) (s)                       0.392699
+W8 time of a max positive (s)                              0.785398
+W8 time of period (s)                                      1.5708
+W9 k_total (N/m)                                           5000
+W9 omega0 (rad/s)                                          100
+W9 f0 (Hz)                                                 15.9155
+W9 T (ms)                                                  62.8319
+W9 static sag mg/k (mm)                                    0.981
+W9 A (mm)                                                  3.60555
+W9 phi (rad)                                               -0.982794
+W9 phi (deg)                                               -56.3099
+W9 vmax (m/s)                                              0.360555
+W9 amax (m/s^2)                                            36.0555
+W9 amax/g                                                  3.67538
+W9 E (mJ)                                                  32.5
+W9 first time x=0 (ms)                                     25.5359
+W9 first positive peak time (ms)                           9.82794
+W9 RK4 h=0.1ms max |x err| over 0.2 s (m)                  5.498e-12
+W10 k_total for fn=20 Hz (N/m)                             7895.68
+W10 per ball (N/m)                                         1973.92
+W10 1P at 6000 rpm (Hz)                                    100
+W10 r                                                      5
+W10 TR                                                     0.0416667
+W10 isolation (%)                                          95.8333
+W10 blade-pass (Hz), r, TR                                 200, 10, 0.010101
+W11 omega (rad/s)                                          2.21472
+W11 T0 (s)                                                 2.83701
+W11 f (Hz)                                                 0.352484
+W11 theta0 (rad)                                           0.139626
+W11 arc amplitude L th0 (m)                                0.279253
+W11 horizontal L sin th0 (m)                               0.278346
+W11 max angular speed (rad/s)                              0.309234
+W11 max payload speed (m/s)                                0.618467
+W11 sin th0 vs th0 rel err (%)                             0.325666
+W11 exact period (s)                                       2.84047
+W11 series period (s)                                      2.84047
+W11 exact/T0 - 1 (%)                                       0.121983
+W11 rise height L(1-cos th0) (m)                           0.0194639
+W11 E = m g L(1-cos) (J)                                   0.286411
+W12 I (m^4)                                                1.33125e-09
+W12 EI (N m^2)                                             93.1875
+W12 k = 3EI/L^3 (N/m)                                      17892
+W12 omega (rad/s)                                          386.135
+W12 fn (Hz)                                                61.4552
+W12 arm mass (kg)                                          0.0188496
+W12 m_eff with 33/140 (kg)                                 0.124443
+W12 fn with arm mass (Hz)                                  60.3482
+W12 1P band (Hz)                                           80 - 120
+W12 blade-pass band (Hz)                                   160 - 240
+W12 margin lowest 1P / fn                                  1.30176
+W12 rpm at which 1P = fn                                   3687.31
+W12 rpm at which 2P = fn                                   1843.66
+W12b fn for L=0.20 m (Hz)                                  85.8863
+W12b k (N/m)                                               34945.3
+W12b scaling (0.25/0.20)^1.5                               1.39754
+W12c fn for L=0.16 m (Hz)                                  120.03
+W12c ratio fn/ highest 1P                                  1.00025
+W12c ratio lowest 2P/fn                                    1.333
+W13 Euler per-step energy factor 1+h^2w^2                  1.01
+W13 Euler factor after 100 steps                           2.70481
+W13 RK4 |R|^2 per step                                     0.999999986128
+W13 RK4 energy factor after 100 steps                      0.9999986128
+W13 Euler simulated E100/E0                                2.70481
+W13 RK4 simulated E100/E0                                  0.9999986128
+W14 k1                                                     (0.0000000000, -1.0000000000)
+W14 k2                                                     (-0.0500000000, -1.0000000000)
+W14 k3                                                     (-0.0500000000, -0.9975000000)
+W14 k4                                                     (-0.0997500000, -0.9950000000)
+W14 y1                                                     (0.9950041667, -0.0998333333)
+W14 exact cos(0.1), -sin(0.1)                              (0.9950041653, -0.0998334166)
+W14 error in x                                             1.389e-09
+==========================================================================================
+ANSWER KEY (Chapter 11)
+==========================================================================================
+B1 omega, T                                                5, 1.25664
+B2                                                         2*cos(7*t)   [OK]
+B3                                                         sin(pi*t)   [OK]
+B4 omega f T                                               5, 0.795775, 1.25664
+B5 k, omega, f                                             120.122, 20.0102, 3.18472
+B6 vmax amax                                               1.25664, 39.4784
+B7 T (L=0.994)                                             2.00004
+B8 C1, C2                                                  4.33013, 2.5
+B9 roots r^2+36=0                                          [-6*I, 6*I]
+B10 E, PE, KE at x=0.05                                    0.5, 0.125, 0.375
+B11 e^{i pi/3}                                             0.5 + 0.866025 i
+B12 d2/dt2 of 4cos(5t): a(0)                               -100
+I1 A, phi  (-pi/6 = -0.523599)                             2, -0.523599
+I1 symbolic                                                2*sin(2*t + pi/3)   [OK]
+I2 A, phi  (2pi/3 = 2.094395)                              2, 2.094395
+I2 symbolic                                                -2*sin(t + pi/6)   [OK]
+I3 t (s), x (m)                                            0.0523599, 0.0866025
+I4 <KE> over period                                        A**2*m*omega**2/4
+I5 omega, T, amax                                          15.6605, 0.401213, 7.3575
+I5 k (N/m)                                                 98.1
+I6 A, vmax                                                 0.0282843, 0.707107
+I7 omega, f                                                89.4427, 14.2353
+I8 T, f, T(3 m)                                            2.45692, 0.407014, 3.47461
+I9 k_par, k_ser, w_par, w_ser                              900, 200, 30, 14.1421
+I10 x0, v0, a0                                             0.0353553, -0.707107, -14.1421
+I11 T/2 (ms)                                               31.4159
+I12 factor                                                 0.707107
+A1 omega_req, k_req, per ball, fn                          120, 7200, 1800, 19.0986
+A2 arc amp (m), theta_max (rad, deg), T                    0.225762, 0.112881, 6.4676, 2.83701
+A2 horizontal amp L sin(theta_max)                         0.225283
+A3 T0, T_series, T_exact                                   2.00607, 2.04098, 2.04099
+A3 % error of small-angle T0                               1.71109
+A3 numerical period (2 x first v=0 time)                   2.04099
+A4 fn L=0.25, L=0.20                                       61.4552, 85.8863
+A5 Euler factor per step, after 1 s                        1.01, 2.70481
+A5 RK4 factor per step, after 1 s                          0.999999986128472, 0.999998612848
+A5 RK4 1 - |R|^2  (approx (hw)^6/72)                       1.387153e-08, 1.388889e-08
+A6 E (J), area pi A (A w), 2 pi E/(m w)                    0.0225, 0.00282743, 0.00282743
+A7 omega, f                                                63.2456, 10.0658
+A8 omega, A (mm), f                                        158.114, 3.92428, 25.1646
+A9 f from 1 mm sag (Hz)                                    15.7636
+A10 rpm 1P=fn, 2P=fn                                       3687.31, 1843.66
+==========================================================================================
+ALL SYMBOLIC CHECKS PASSED
+==========================================================================================
+MINI-PROJECT (Chapter 9)
+MP r_min, f0_max (Hz), k_max (N/m)                         4.58258, 26.1861, 17596.1
+MP w_min, f0_min (Hz), k_min (N/m)                         66.6667, 10.6103, 2888.89
+==========================================================================================
+EXTRA WORKED EXAMPLES W15-W17
+W15 delta_st (mm)                                          0.981
+W15 x(t) amplitude (mm)                                    0.981
+W15 max stretch 2 delta (mm)                               1.962
+W15 a(0) = delta w^2 (m/s^2)                               9.81
+W15 vmax (m/s)                                             0.0981
+W15 max isolator force k*2delta (N)                        9.81
+W15 symbolic (mm units)                                    -981*cos(100*t)/1000   [OK]
+W16 f, omega                                               20, 125.664
+W16 A (mm)                                                 0.759909
+W16 vmax (m/s)                                             0.095493
+W16 k for m=0.45 (N/m)                                     7106.12
+W17 T0, series, exact                                      2.19754, 2.21439, 2.21439
+W17 % diff                                                 0.766903
+W17 sin vs theta rel err %                                 2.01845
+W17 nonlinear theta at t=10 T0 (deg)                       17.7662
+W17 phase lag after 10 T0 (deg of cycle)                   27.3984
+Sec 7.4 k from measured 14 Hz, m=0.5 (N/m)                 3868.88
+Sec 7.4 softer than 5000 by (%)                            22.6223
+Sec 6.6/9.5 RK4 h=0.5 ms max |x err| over 3 periods (m)    3.442e-09

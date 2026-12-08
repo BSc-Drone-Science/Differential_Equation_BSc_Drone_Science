@@ -1,0 +1,2559 @@
+%% ======================================================================
+%%  Practical 3 -- Simple Harmonic Motion (SHM)
+%%  Solve the Second-Order Differential Equation of SHM and Plot
+%%  Displacement, Velocity and Acceleration versus Time
+%%  B.Sc. Drone Science, Semester IV, Minor-6 (Practical)
+%%  BDSFP4P02 : Differential Equations
+%%  Compile with:  latexmk -pdf Practical3_Simple_Harmonic_Motion.tex
+%%  (needs dronemanual.sty v1.2 and the figures/ folder next to this file)
+%% ======================================================================
+\documentclass[11pt,a4paper,openany]{book}
+\usepackage{dronemanual}
+
+\manualsetup{
+  course     = {B.Sc. Drone Science},
+  semester   = {Semester IV \,\textbullet\, Minor-6 : Practical},
+  subject    = {Differential Equations},
+  code       = {BDSFP4P02},
+  practical  = {Practical 3},
+  title      = {Simple Harmonic Motion (SHM)},
+  subtitle   = {Solving the Second-Order Differential Equation of SHM \&\\
+                Plotting Displacement, Velocity and Acceleration vs Time},
+  instructor = {Amogh Lanjewar},
+  year       = {Academic Year 2026--27},
+  emblem     = {$\omega_0$},
+  coverart   = {shm},
+}
+
+\graphicspath{{figures/}}
+\allowdisplaybreaks
+\raggedbottom
+\newcommand{\wz}{\omega_0}
+\newcommand{\xdot}{\dot{x}}
+\newcommand{\xddot}{\ddot{x}}
+\newcommand{\Oh}{\mathcal{O}}
+\newcommand{\iu}{\mathrm{i}}
+% unique hyperref anchors for the per-chapter tcolorbox counters
+\makeatletter
+% \mainmatter in book.cls always calls \cleardoublepage; with openany we only need a new page
+\renewcommand\mainmatter{\clearpage\@mainmattertrue\pagenumbering{arabic}}
+\def\theHtcb@cnt@definition{\thechapter.\arabic{tcb@cnt@definition}}
+\def\theHtcb@cnt@droneapp{\thechapter.\arabic{tcb@cnt@droneapp}}
+\makeatother
+
+\begin{document}
+\frontmatter
+\makemanualtitle
+
+%% ---------------------------------------------------------------------
+\chapter*{Preface}
+\addcontentsline{toc}{chapter}{Preface}
+\markboth{Preface}{Preface}
+
+Practicals~1 and~2 were about \emph{first-order} behaviour: a drone's climb speed creeping
+towards its terminal value, solved exactly with an integrating factor and numerically with the
+Runge--Kutta method. Nothing in those models ever came back. This practical is about motion
+that \emph{does} come back, again and again: \textbf{oscillation}. A camera gimbal bobbing on
+its rubber mounts, a parcel swinging under a delivery drone, a carbon-fibre arm ringing after
+a hard landing: all of these are, to a first and very useful approximation, the same
+equation,
+\[
+  \frac{\dd^2 x}{\dd t^2} + \wz^2\, x = 0 ,
+\]
+the equation of \textbf{simple harmonic motion (SHM)}. It is the simplest second-order linear
+differential equation with a non-trivial solution, and it is the starting point of the whole
+of vibration engineering, acoustics, control theory and wave physics.
+
+This manual accompanies Practical~3 of \emph{BDSFP4P02: Differential Equations}. It begins
+with the toolkit you need (second derivatives, trigonometric identities, complex numbers and
+Euler's formula, Hooke's law and kinematics), derives the SHM equation from Newton's second
+law for a spring and for a pendulum, and solves it by the \textbf{characteristic-equation}
+method. Complex-conjugate roots lead, through Euler's formula, to the real solution and then
+to the \textbf{amplitude--phase} form $x(t) = A\cos(\wz t+\phi)$. From this single formula we
+derive velocity and acceleration, their phase shifts of $\pi/2$ and $\pi$, the exchange of
+kinetic and potential energy, and the \textbf{phase-space} ellipses. We then step beyond the
+ideal model: the small-angle approximation of a pendulum and its limits, and the numerical
+solution of the equations with RK4 and SciPy.
+
+The second half applies everything to three questions that a drone engineer actually asks:
+\emph{How should I choose the rubber isolators under my camera gimbal? How far and how fast
+will my slung payload swing? Will my propeller arm resonate at hover speed?} A bank of worked
+examples, graded exercises with an answer key, and a Google Colab notebook complete the
+practical.
+
+\paragraph{How to use this manual.}
+\begin{itemize}
+  \item \textbf{Before the lab session:} read Chapters~\ref{ch:prereq}--\ref{ch:kinematics}
+        and try Examples~\ref{ex:w1}--\ref{ex:w5} of Chapter~\ref{ch:worked} with a
+        calculator.
+  \item \textbf{During the lab session:} follow the procedure in Chapter~\ref{ch:lab}, run the
+        accompanying Google Colab notebook
+        (\texttt{Practical3\_\allowbreak SHM\_\allowbreak Drone\_\allowbreak Vibrations.ipynb}) and fill in the
+        observation tables.
+  \item \textbf{After the lab session:} study the drone applications of
+        Chapter~\ref{ch:apps}, attempt the problems of Chapter~\ref{ch:problems} and prepare the
+        viva-voce questions at the end of Chapter~\ref{ch:lab}.
+\end{itemize}
+
+\paragraph{Conventions.}
+The colour coding of Practicals~1 and~2 is kept: \textcolor{dmNavy}{\textbf{blue}} boxes hold
+definitions, \textcolor{dmRed}{\textbf{red}} boxes theorems, \textcolor{dmTeal}{\textbf{teal}}
+boxes worked examples, \textcolor{dmOrange}{\textbf{orange}} boxes drone applications and
+\textcolor{dmGreen}{\textbf{green}} boxes tips. SI units are used throughout and
+$g = \SI{9.81}{\metre\per\second\squared}$. Dots denote time derivatives,
+$\dot x = \dd x/\dd t$, $\ddot x = \dd^2x/\dd t^2$. The natural angular frequency is always
+$\wz$ (in \si{\radian\per\second}), the natural frequency $f_0 = \wz/2\pi$ (in \si{\hertz}) and the
+period $T = 2\pi/\wz$ (in \si{\second}). All angles inside trigonometric functions are in
+radians.
+
+\paragraph{About the illustrations.}
+The three explanatory
+illustrations (Figures~\ref{fig:ill-gimbal}, \ref{fig:ill-slung} and~\ref{fig:ill-energy}) were
+therefore drawn programmatically in Python with Matplotlib. The engineering schematics and the flowchart are drawn in
+Ti\textit{k}Z, and every graph is plotted from the code described in Chapter~\ref{ch:lab}.
+Every number in every worked example and in the answer key has been recomputed by a script
+(\texttt{scripts/verify\_answers.py}); the symbolic solutions are checked with SymPy by
+substitution into the differential equation and the initial conditions.
+
+\bigskip
+\hfill\begin{tabular}{r}
+\textbf{Amogh Lanjewar}\\
+\emph{Course Instructor, BDSFP4P02}
+\end{tabular}
+
+%% ---------------------------------------------------------------------
+\chapter*{Learning Outcomes}
+\addcontentsline{toc}{chapter}{Learning Outcomes}
+\markboth{Learning Outcomes}{Learning Outcomes}
+
+\begin{objectives}[Aim of Practical 3]
+To derive and solve the second-order linear homogeneous differential equation of
+\textbf{simple harmonic motion}, $\ddot x + \wz^2 x = 0$, analytically (characteristic
+equation, SymPy) and numerically (RK4, SciPy); to plot \textbf{displacement, velocity and
+acceleration versus time}, energy versus time and phase-space trajectories; and to apply the
+model to the vibration isolation of a drone camera gimbal, the swing of a slung payload and the
+resonance of a propeller arm.
+\end{objectives}
+
+\noindent After completing this practical you should be able to:
+\begin{enumerate}[label=\textbf{LO\arabic*.},leftmargin=3.2em]
+  \item \textbf{Derive} the SHM equation from Hooke's law and Newton's second law, for a
+        horizontal spring, a vertical spring with static deflection, and a pendulum in the
+        small-angle approximation.
+  \item \textbf{Solve} $\ddot x + \wz^2 x = 0$ with the characteristic equation, interpret the
+        complex-conjugate roots $\pm \iu\wz$ with Euler's formula, and write the real general
+        solution.
+  \item \textbf{Convert} between the forms $C_1\cos\wz t + C_2\sin\wz t$ and
+        $A\cos(\wz t + \phi)$, using the two-argument arctangent to get the correct quadrant,
+        and \textbf{solve} initial value problems.
+  \item \textbf{Derive} $v(t)$ and $a(t)$, explain their phase leads of $\pi/2$ and $\pi$, and
+        compute peak speed $A\wz$ and peak acceleration $A\wz^2$.
+  \item \textbf{Show} that the total energy $\tfrac12 m v^2 + \tfrac12 k x^2$ is conserved, and
+        draw and interpret phase-space ellipses.
+  \item \textbf{State} the small-angle approximation, quantify its error, and compare the
+        linear and nonlinear pendulum.
+  \item \textbf{Implement} the analytical solution in SymPy and the numerical solution with RK4
+        and \texttt{scipy.\allowbreak integrate.\allowbreak solve\_ivp} in Python, and produce
+        synchronised $x$--$v$--$a$ plots, energy plots and phase portraits.
+  \item \textbf{Apply} SHM to drone engineering: isolator stiffness selection, slung-load swing,
+        and natural-frequency placement of an arm to avoid resonance with rotor excitation.
+\end{enumerate}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{@{}l X c@{}}
+\toprule
+\textbf{Chapter} & \textbf{Content} & \textbf{Level}\\
+\midrule
+\ref{ch:prereq}     & Prerequisites: second derivatives, trigonometry, complex numbers, Hooke's law, kinematics & Beginner\\
+\ref{ch:model}      & Modelling oscillations: deriving the SHM equation & Beginner\\
+\ref{ch:solve}      & Solving the SHM equation: characteristic roots and amplitude--phase form & Core\\
+\ref{ch:kinematics} & Velocity, acceleration and phase relationships & Core\\
+\ref{ch:energy}     & Energy, phase space and the small-angle approximation & Core/Advanced\\
+\ref{ch:numerics}   & Algorithm, flowchart and numerical solution & Advanced\\
+\ref{ch:apps}       & Drone applications: gimbal, slung load, propeller arm & Applied\\
+\ref{ch:worked}     & Worked examples, from basic IVPs to gimbal design & All levels\\
+\ref{ch:lab}        & Laboratory procedure, Python code, observations, viva & Practical\\
+\ref{ch:problems}   & Graded practice problem bank & All levels\\
+\ref{ch:answers}    & Answer key & ---\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\tableofcontents
+
+%% =====================================================================
+\mainmatter
+\chapter{Prerequisites: The Toolkit You Need}\label{ch:prereq}
+
+\begin{objectives}[In this chapter]
+Second derivatives and the chain rule for trigonometric functions; the trigonometric identities
+used in SHM; complex numbers and Euler's formula; Hooke's law and spring combinations; the
+kinematic definitions of velocity and acceleration.
+\end{objectives}
+
+\section{Second Derivatives}\label{sec:secondderiv}
+
+If $x(t)$ is a position, its first derivative $\dot x = \dd x/\dd t$ is the velocity, and the
+derivative of the velocity,
+\[
+  \ddot x = \frac{\dd}{\dd t}\!\left(\frac{\dd x}{\dd t}\right) = \frac{\dd^2 x}{\dd t^2},
+\]
+is the acceleration. A \textbf{second-order differential equation} is an equation that
+contains $\ddot x$ (and possibly $\dot x$, $x$ and $t$) but no higher derivatives.
+
+\begin{definition}{Derivatives of sine and cosine}{trigderiv}
+For a constant $\omega$ (the chain rule brings out one factor $\omega$ per derivative):
+\begin{align*}
+  \frac{\dd}{\dd t}\cos\omega t &= -\omega\sin\omega t, &
+  \frac{\dd^2}{\dd t^2}\cos\omega t &= -\omega^2\cos\omega t,\\
+  \frac{\dd}{\dd t}\sin\omega t &= \phantom{-}\omega\cos\omega t, &
+  \frac{\dd^2}{\dd t^2}\sin\omega t &= -\omega^2\sin\omega t.
+\end{align*}
+\end{definition}
+
+The right-hand column is the key observation of this whole practical: \emph{differentiating
+a sine or a cosine twice gives back the same function multiplied by $-\omega^2$}. Any function
+with this property satisfies $\ddot x = -\omega^2 x$.
+
+\begin{example}{A second derivative that reproduces the function}{secondderiv}
+Let $x(t) = 4\cos 5t$. Then $\dot x = -20\sin 5t$ and $\ddot x = -100\cos 5t = -25\,x$.
+Hence $x$ satisfies $\ddot x + 25x = 0$. At $t=0$: $x = 4$, $\dot x = 0$ and
+$\ddot x = -100$.
+\end{example}
+
+\begin{example}{Exponentials}{expderiv}
+For $x = \e^{rt}$: $\dot x = r\e^{rt}$, $\ddot x = r^2\e^{rt}$. Substituting into
+$\ddot x + \wz^2 x = 0$ gives $(r^2 + \wz^2)\e^{rt} = 0$. Because $\e^{rt}\neq 0$, we need
+$r^2 = -\wz^2$, which has \emph{no real} solution. This is why complex numbers
+(Section~\ref{sec:complex}) are unavoidable.
+\end{example}
+
+\section{Trigonometric Identities}\label{sec:trig}
+
+\begin{keypoint}[Identities used in this practical]
+\begin{align*}
+  &\sin^2\theta + \cos^2\theta = 1 \\
+  &\cos(\alpha\pm\beta) = \cos\alpha\cos\beta \mp \sin\alpha\sin\beta \\
+  &\sin(\alpha\pm\beta) = \sin\alpha\cos\beta \pm \cos\alpha\sin\beta \\
+  &-\sin\theta = \cos\!\left(\theta + \tfrac{\pi}{2}\right), \qquad
+   -\cos\theta = \cos(\theta + \pi) \\
+  &\cos^2\theta = \tfrac12(1+\cos2\theta), \qquad \sin^2\theta = \tfrac12(1-\cos2\theta)
+\end{align*}
+\end{keypoint}
+
+The phase-shift identities in the fourth line explain why velocity \emph{leads}
+displacement by a quarter cycle and acceleration leads by half a cycle
+(Chapter~\ref{ch:kinematics}). The double-angle identities in the last line show that energy
+oscillates at \emph{twice} the frequency of the motion (Chapter~\ref{ch:energy}).
+
+\paragraph{Small-angle values.} For a small angle $\theta$ measured in radians,
+\[
+  \sin\theta \approx \theta - \frac{\theta^3}{6}, \qquad
+  \cos\theta \approx 1 - \frac{\theta^2}{2}, \qquad
+  \tan\theta \approx \theta + \frac{\theta^3}{3}.
+\]
+These Maclaurin series are the basis of the small-angle approximation of
+Section~\ref{sec:smallangle}.
+
+\begin{note}[Degrees or radians?]
+Calculus formulas such as $\frac{\dd}{\dd t}\sin\omega t = \omega\cos\omega t$ and
+$\sin\theta\approx\theta$ are true only in \textbf{radians}. Set your calculator to RAD mode
+and convert with $\theta_{\text{rad}} = \theta_{\text{deg}}\times\pi/180$. Example:
+$8^\circ = 0.139626$~rad.
+\end{note}
+
+\section{Complex Numbers and Euler's Formula}\label{sec:complex}
+
+A complex number is $z = a + \iu b$ with $\iu^2 = -1$, real part $a$ and imaginary part $b$.
+It is drawn as the point $(a,b)$ in the complex plane, at distance $|z| = \sqrt{a^2+b^2}$ from
+the origin and at angle $\arg z$ from the positive real axis.
+
+\begin{theorem}{Euler's formula}{euler}
+For every real $\theta$,
+\[
+  \e^{\iu\theta} = \cos\theta + \iu\sin\theta .
+\]
+Consequently $\e^{-\iu\theta} = \cos\theta - \iu\sin\theta$,
+\[
+  \cos\theta = \frac{\e^{\iu\theta}+\e^{-\iu\theta}}{2}, \qquad
+  \sin\theta = \frac{\e^{\iu\theta}-\e^{-\iu\theta}}{2\iu},
+\]
+and $|\e^{\iu\theta}| = 1$: the point $\e^{\iu\theta}$ lies on the unit circle.
+\end{theorem}
+
+\paragraph{Why it is true (Maclaurin series).}
+Substitute $\iu\theta$ into $\e^{u} = 1 + u + u^2/2! + u^3/3! + \cdots$ and use
+$\iu^2=-1$, $\iu^3=-\iu$, $\iu^4=1$:
+\[
+  \e^{\iu\theta}
+  = \Big(1 - \frac{\theta^2}{2!} + \frac{\theta^4}{4!} - \cdots\Big)
+  + \iu\Big(\theta - \frac{\theta^3}{3!} + \frac{\theta^5}{5!} - \cdots\Big)
+  = \cos\theta + \iu\sin\theta .
+\]
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=2.1,>=Latex]
+  \draw[->,thick,dmGrey] (-1.3,0) -- (1.45,0) node[right] {Re};
+  \draw[->,thick,dmGrey] (0,-1.25) -- (0,1.3) node[above] {Im};
+  \draw[dmNavy,thick] (0,0) circle (1);
+  \draw[->,very thick,dmOrange] (0,0) -- (40:1) node[above right] {$\e^{\iu\theta}$};
+  \draw[dashed,dmTeal] (40:1) -- ({cos(40)},0) node[below] {$\cos\theta$};
+  \draw[dashed,dmTeal] (40:1) -- (0,{sin(40)}) node[left] {$\sin\theta$};
+  \draw[dmRed,thick,->] (0.35,0) arc (0:40:0.35); \node[dmRed] at (20:0.5) {$\theta$};
+  \draw[->,very thick,dmPurple] (0,0) -- (-40:1) node[below right] {$\e^{-\iu\theta}$};
+  \draw[dmPurple,->] (130:1.12) arc (130:175:1.12);
+  \node[dmPurple,font=\small,align=center] at (150:1.45) {rotates at\\ rate $\omega$ if $\theta=\omega t$};
+\end{tikzpicture}
+\caption{Euler's formula: $\e^{\iu\theta}$ is the point on the unit circle at angle $\theta$.
+Its horizontal shadow is $\cos\theta$ and its vertical shadow is $\sin\theta$. With
+$\theta = \omega t$ the point rotates uniformly; its shadow performs SHM.}
+\label{fig:euler}
+\end{figure}
+
+\begin{example}{Evaluating with Euler's formula}{eulerex}
+$\e^{\iu\pi/3} = \cos\frac{\pi}{3} + \iu\sin\frac{\pi}{3} = 0.5 + 0.866025\,\iu$, and
+$\e^{\iu\pi} = -1$, so $\e^{\iu\pi} + 1 = 0$.
+\end{example}
+
+\paragraph{Complex roots of a quadratic.} The equation $r^2 + 36 = 0$ gives $r^2 = -36$ and
+$r = \pm\sqrt{-36} = \pm 6\iu$. In general $r^2 + \wz^2 = 0$ has the
+\textbf{complex-conjugate pair} $r = \pm\iu\wz$.
+
+\section{Hooke's Law and Springs}\label{sec:hooke}
+
+\begin{definition}{Hooke's law}{hooke}
+For small deformations, an elastic element (a coil spring, a rubber ball, a bending beam)
+exerts a force proportional to its deformation $x$ from the unstrained length and opposite
+to it:
+\[
+  F = -k\,x .
+\]
+The constant $k>0$ is the \textbf{stiffness} or spring constant, in \si{\newton\per\metre}.
+\end{definition}
+
+The minus sign is everything: the force always points \emph{back towards equilibrium}. Such
+a force is called a \textbf{restoring force}.
+
+\begin{keypoint}[Combining springs]
+\textbf{Parallel} (springs share the load and the same deflection, like the four rubber balls
+under a gimbal plate): $k_{\text{eq}} = k_1 + k_2 + \cdots$.\\[2pt]
+\textbf{Series} (springs carry the same force and their deflections add):
+$\dfrac{1}{k_{\text{eq}}} = \dfrac{1}{k_1} + \dfrac{1}{k_2} + \cdots$.
+\end{keypoint}
+
+\begin{example}{Two springs}{springs}
+$k_1 = \SI{300}{\newton\per\metre}$ and $k_2 = \SI{600}{\newton\per\metre}$. In parallel
+$k = \SI{900}{\newton\per\metre}$; in series $k = (1/300+1/600)^{-1} = \SI{200}{\newton\per\metre}$.
+\end{example}
+
+\paragraph{Elastomeric isolators.} The rubber or silicone balls used under camera gimbals are
+not ideal springs, but for small displacements their force--deflection curve is nearly
+straight, and an effective stiffness $k$ can be measured from a static load test:
+$k = \text{load}/\text{deflection}$. Rubber also dissipates energy (damping). In this practical
+we neglect damping; it is the subject of the next practical in the course.
+
+\section{Basic Kinematics}\label{sec:kinematics-basics}
+
+For motion along a line, position $x(t)$, velocity $v(t)$ and acceleration $a(t)$ are linked by
+\[
+  v = \frac{\dd x}{\dd t}, \qquad a = \frac{\dd v}{\dd t} = \frac{\dd^2x}{\dd t^2},
+  \qquad a = v\,\frac{\dd v}{\dd x}.
+\]
+The last form follows from the chain rule and is useful when $a$ is given as a function of
+position, as it is for a spring. Newton's second law $F = ma$ for a mass $m$ on a spring of
+stiffness $k$ therefore reads $m\ddot x = -kx$: a \emph{second-order} differential equation
+for $x(t)$.
+
+\paragraph{Periodic motion vocabulary.}
+\begin{itemize}
+  \item \textbf{Period} $T$: the time for one complete cycle (s).
+  \item \textbf{Frequency} $f = 1/T$: cycles per second (Hz).
+  \item \textbf{Angular frequency} $\omega = 2\pi f = 2\pi/T$: radians per second (rad/s).
+  \item \textbf{Amplitude} $A$: the maximum displacement from equilibrium.
+  \item \textbf{Phase} $\phi$: where in its cycle the motion is at $t=0$ (rad).
+\end{itemize}
+
+\begin{warning}[Hz versus rad/s]
+$\omega$ and $f$ differ by the factor $2\pi$. A gimbal isolator with
+$\wz = \SI{100}{\radian\per\second}$ vibrates at $f_0 = 100/2\pi = \SI{15.92}{\hertz}$, not at
+\SI{100}{\hertz}. Mixing them up is the commonest numerical error in vibration problems.
+\end{warning}
+
+\section{Self-Check}
+\begin{enumerate}[label=\textbf{\arabic*.}]
+  \item Differentiate $x = 0.02\sin(30t)$ twice and show that $\ddot x = -900x$.
+  \item Write $\e^{\iu\pi/2}$ and $\e^{-\iu\pi}$ in the form $a+\iu b$.
+  \item Solve $r^2 + 49 = 0$.
+  \item Four identical rubber balls of stiffness \SI{1250}{\newton\per\metre} support a plate in
+        parallel. What is the total stiffness?
+  \item Convert \SI{15}{\degree} to radians and compare $\sin 15^\circ$ with the angle in radians.
+\end{enumerate}
+\emph{Answers:} 1. $\ddot x = -18\sin30t = -900x$. 2. $\iu$; $-1$. 3. $r = \pm7\iu$.
+4. \SI{5000}{\newton\per\metre}. 5. $0.261799$ rad; $\sin15^\circ = 0.258819$ (1.1\% smaller).
+
+%% =====================================================================
+\chapter{Modelling Oscillations: Deriving the SHM Equation}\label{ch:model}
+
+\begin{objectives}[In this chapter]
+What makes a system oscillate; derivation of $\ddot x + \wz^2 x = 0$ for a horizontal spring,
+for a vertical spring with static sag (the camera gimbal), and for a pendulum in the
+small-angle approximation (the slung load); the general reason why \emph{every} stable
+equilibrium oscillates harmonically for small disturbances.
+\end{objectives}
+
+\section{The Recipe for Oscillation}
+
+Every oscillator has two ingredients:
+\begin{enumerate}[label=\textbf{\arabic*.}]
+  \item an \textbf{inertia} (a mass $m$ or a moment of inertia) that keeps the body moving
+        through the equilibrium position, and
+  \item a \textbf{restoring force} that always pushes the body back towards that position.
+\end{enumerate}
+When the restoring force is \emph{proportional} to the displacement, the motion is called
+\textbf{simple harmonic}. Inertia makes the body overshoot; the restoring force turns it round;
+and, with no friction, the cycle repeats for ever.
+
+\begin{definition}{Simple harmonic motion}{shm}
+A body performs simple harmonic motion (SHM) about an equilibrium position $x=0$ if its
+acceleration is proportional to its displacement and directed towards equilibrium:
+\[
+  \ddot x = -\wz^2\, x, \qquad\text{i.e.}\qquad \ddot x + \wz^2\, x = 0,
+\]
+with a constant $\wz>0$ called the \textbf{natural angular frequency}.
+\end{definition}
+
+\section{Horizontal Spring--Mass System}\label{sec:horizontal}
+
+A block of mass $m$ slides without friction on a horizontal surface and is attached to a wall
+by a spring of stiffness $k$. Let $x$ be the displacement from the position where the spring
+is unstrained. The only horizontal force is the spring force $-kx$, so Newton's second law
+gives
+\[
+  m\,\ddot x = -k\,x
+  \quad\Longrightarrow\quad
+  \boxed{\;\ddot x + \frac{k}{m}\,x = 0, \qquad \wz = \sqrt{\frac{k}{m}}\;}
+\]
+A stiffer spring (larger $k$) or a lighter body (smaller $m$) oscillates faster.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[>=Latex,scale=1.0]
+  \fill[pattern=north east lines,pattern color=dmGrey] (-0.3,-0.2) rectangle (0,1.6);
+  \draw[thick] (0,-0.2) -- (0,1.6);
+  \fill[pattern=north east lines,pattern color=dmGrey] (0,-0.25) rectangle (9.5,0);
+  \draw[thick] (0,0) -- (9.5,0);
+  \draw[decorate,decoration={coil,aspect=0.5,segment length=6pt,amplitude=6pt},thick,dmNavy]
+     (0,0.7) -- (5.2,0.7);
+  \node[draw,thick,fill=dmTeal!80,text=white,minimum width=1.6cm,minimum height=1.2cm,
+        anchor=south west,font=\sffamily\bfseries] (m) at (5.2,0.05) {$m$};
+  \draw[dashed,dmGrey] (4.4,-0.2) -- (4.4,2.1) node[above,font=\small] {equilibrium};
+  \draw[->,thick,dmNavy] (4.4,1.75) -- (5.2,1.75) node[midway,above,font=\small] {$x$};
+  \draw[->,very thick,dmGreen] (5.2,0.65) -- (3.8,0.65);
+  \node[dmGreen,font=\small] at (3.6,1.15) {$F=-kx$};
+  \node[dmNavy] at (2.4,1.3) {$k$};
+  \draw[->,thick] (7.4,0.65) -- (8.6,0.65) node[right] {$+x$};
+\end{tikzpicture}
+\caption{Horizontal spring--mass oscillator. When the block is displaced to the right
+($x>0$) the spring pulls it to the left, and vice versa.}
+\label{fig:horizontal}
+\end{figure}
+
+\section{Vertical Spring and Static Deflection: the Camera Gimbal}\label{sec:vertical}
+
+A drone camera gimbal hangs from the airframe on a set of elastomeric balls
+(Figure~\ref{fig:ill-gimbal}). Gravity now acts as well, so we must be careful about where we
+measure $x$ from.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{ill_gimbal_isolator.png}
+\caption{\textbf{Illustration (a)}: cutaway of a drone camera gimbal mounted on elastomeric
+vibration-isolation balls. The lower (gimbal) plate and the camera form the isolated mass $m$;
+the balls act as springs of combined stiffness $k$. When the plate is displaced by $x$ from
+equilibrium, the rubber pushes or pulls it back with $F=-kx$ (green arrow); the faint bands show
+the plate's extreme positions. Inset: the equivalent spring--mass model.
+\emph{Drawn programmatically with Python/Matplotlib.}}
+\label{fig:ill-gimbal}
+\end{figure}
+
+Let $y$ be the downward stretch of the isolators measured from their unstrained length. The
+forces on the hanging mass are its weight $mg$ (down) and the elastic force $-ky$ (up when
+$y>0$):
+\[
+  m\ddot y = mg - k y .
+\]
+At \textbf{static equilibrium} $\ddot y = 0$, so the isolators sag by
+\[
+  \delta_{st} = \frac{mg}{k}.
+\]
+Now measure the displacement \emph{from the equilibrium position}: $x = y - \delta_{st}$.
+Then $\ddot x = \ddot y$ and $mg - ky = mg - k(x+\delta_{st}) = -kx$, so
+\[
+  m\ddot x + kx = 0 .
+\]
+\textbf{Gravity has disappeared.} It only shifts the centre of the oscillation; it does not
+change the frequency.
+
+\begin{keypoint}[Static sag gives the natural frequency]
+Since $k/m = g/\delta_{st}$,
+\[
+  \wz = \sqrt{\frac{g}{\delta_{st}}}, \qquad
+  f_0 = \frac{1}{2\pi}\sqrt{\frac{g}{\delta_{st}}} .
+\]
+Measure how far the camera sinks when it is mounted, and you know its bounce frequency. A sag
+of \SI{1}{\milli\metre} means $f_0 \approx \SI{15.8}{\hertz}$; a sag of \SI{5}{\milli\metre}
+means $f_0\approx\SI{7.0}{\hertz}$.
+\end{keypoint}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[>=Latex,scale=0.95]
+  % airframe
+  \fill[dmNavy] (-3.2,4.2) rectangle (3.2,4.75);
+  \node[white,font=\sffamily\small\bfseries] at (0,4.47) {drone airframe (vibrating base, $y_b(t)$)};
+  \fill[pattern=north east lines,pattern color=dmGrey] (-2.6,3.95) rectangle (2.6,4.2);
+  \draw[thick] (-2.6,3.95) rectangle (2.6,4.2);
+  % isolators: spring + rubber symbol
+  \foreach \x in {-1.8,1.8}{
+    \draw[decorate,decoration={zigzag,segment length=6pt,amplitude=5pt},thick,dmNavy]
+      (\x,3.95) -- (\x,2.35);
+  }
+  \node[dmNavy,font=\small,right] at (2.05,3.15) {$k_1$};
+  \node[dmNavy,font=\small,left] at (-2.05,3.15) {$k_1$};
+  % plate + camera mass
+  \draw[thick,fill=dmTeal!25] (-2.6,2.05) rectangle (2.6,2.35);
+  \draw[thick,fill=dmTeal!80] (-1.0,0.75) rectangle (1.0,2.05);
+  \node[white,font=\sffamily\bfseries] at (0,1.4) {$m$};
+  \node[font=\small,align=left,right] at (2.75,1.6) {gimbal plate\\+ camera};
+  % equilibrium line and x
+  \draw[dashed,dmGrey] (-3.4,1.4) -- (-1.1,1.4);
+  \node[dmGrey,font=\small,left] at (-3.4,1.4) {equilibrium};
+  \draw[->,thick,dmRed] (-2.2,1.4) -- (-2.2,0.6) node[below,font=\small] {$x$ (down $+$)};
+  % forces
+  \draw[->,very thick,dmGreen] (0,2.35) -- (0,3.3) node[above,font=\small,fill=white,inner sep=1pt] {$k(x+\delta_{st})$};
+  \draw[->,very thick,dmRed] (0,0.75) -- (0,-0.2) node[below,font=\small] {$mg$};
+  % equivalent
+  \begin{scope}[shift={(8.6,0)}]
+    \draw[thick,fill=dmGrey!25] (-1.2,4.0) rectangle (1.2,4.25);
+    \draw[decorate,decoration={zigzag,segment length=6pt,amplitude=5pt},thick,dmNavy]
+      (0,4.0) -- (0,2.3);
+    \node[right,dmNavy] at (0.25,3.15) {$k=n\,k_1$};
+    \draw[thick,fill=dmTeal!80] (-0.8,1.3) rectangle (0.8,2.3);
+    \node[white,font=\sffamily\bfseries] at (0,1.8) {$m$};
+    \node[font=\small,align=center] at (0,0.6) {$m\ddot x + kx = 0$\\[2pt]$\wz=\sqrt{k/m}$};
+  \end{scope}
+  \draw[->,thick,dmOrange] (4.9,3.2) -- (6.8,3.2) node[midway,above,font=\small] {equivalent};
+\end{tikzpicture}
+\caption{Ti\textit{k}Z schematic of a spring--mass gimbal isolator. The $n$ elastomeric balls of
+stiffness $k_1$ act in parallel ($k = n k_1$). Measured from the static equilibrium position,
+the weight is balanced by the static spring force $k\delta_{st}$ and the motion obeys
+$m\ddot x + kx = 0$.}
+\label{fig:tikz-gimbal}
+\end{figure}
+
+\begin{droneapp}{Why gimbals sit on soft rubber}{whyrubber}
+Propellers and motors shake the airframe at the shaft frequency and at the blade-pass
+frequency (typically \SIrange{80}{250}{\hertz} on small multirotors). If the camera were bolted
+rigidly to the frame it would shake with it, and the image would show ``jello'' (rolling-shutter
+wobble). The rubber balls turn the camera into a spring--mass system with a \emph{low} natural
+frequency; vibrations well above that frequency are hardly transmitted
+(Section~\ref{sec:isolation}). Choosing $k$ is therefore a natural-frequency design problem, and
+the SHM equation is the design tool.
+\end{droneapp}
+
+\section{The Simple Pendulum: the Slung Load}\label{sec:pendulum}
+
+Cargo drones often carry their payload on a cable beneath the aircraft. When the drone hovers,
+the payload is a pendulum of length $L$ hanging from the hook (Figure~\ref{fig:ill-slung}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{ill_slung_load.png}
+\caption{\textbf{Illustration (b)}: a cargo drone carrying a swinging slung-load payload. The
+cable of length $L$ makes an angle $\theta$ with the vertical; the payload moves on an arc
+$s = L\theta$, and the tangential component of gravity, $-mg\sin\theta$, pulls it back. The inset
+compares $\theta$ and $\sin\theta$: below about $10^\circ$ they differ by less than
+\SI{0.6}{\percent}, which justifies the small-angle approximation.
+\emph{Drawn programmatically with Python/Matplotlib. Angle exaggerated for clarity.}}
+\label{fig:ill-slung}
+\end{figure}
+
+Treat the payload as a point mass $m$ on a light, inextensible cable, and assume the drone
+holds its position. The payload moves on a circle of radius $L$; its arc-length coordinate is
+$s = L\theta$, so its tangential acceleration is $L\ddot\theta$. The cable tension acts along
+the cable and has no tangential component; the tangential component of the weight is
+$-mg\sin\theta$ (towards $\theta = 0$). Newton's second law along the tangent gives
+\[
+  mL\ddot\theta = -mg\sin\theta
+  \quad\Longrightarrow\quad
+  \ddot\theta + \frac{g}{L}\sin\theta = 0 .
+\]
+This is the \textbf{nonlinear pendulum equation}. It is \emph{not} SHM, because the restoring
+term is proportional to $\sin\theta$, not to $\theta$.
+
+\begin{theorem}{Small-angle approximation}{smallangle}
+If $|\theta|$ stays small (in radians), $\sin\theta\approx\theta$ and the pendulum equation
+becomes the SHM equation
+\[
+  \ddot\theta + \wz^2\,\theta = 0, \qquad \wz = \sqrt{\frac{g}{L}},\qquad
+  T_0 = 2\pi\sqrt{\frac{L}{g}} .
+\]
+The period depends only on the cable length, not on the payload mass or (to first order)
+the amplitude.
+\end{theorem}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[>=Latex,scale=1.0]
+  % drone
+  \fill[dmNavy,rounded corners=3pt] (-1.1,0.15) rectangle (1.1,0.75);
+  \draw[line width=3pt,dmGrey] (-2.6,0.55) -- (2.6,0.55);
+  \foreach \x in {-2.4,2.4}{\draw[thick,fill=dmSky,draw=dmNavy] (\x,0.95) ellipse (0.95 and 0.1);
+    \fill[dmNavy!80] (\x-0.08,0.55) rectangle (\x+0.08,0.9);}
+  \fill[dmOrange] (0,0.12) circle (0.1);
+  \node[font=\small,dmNavy,right] at (3.6,0.35) {hover: hook fixed};
+  % vertical and cable
+  \def\L{5}\def\th{20}
+  \draw[dashed,dmGrey] (0,0.1) -- (0,-\L-0.6);
+  \draw[very thick,dmGrey!80!black] (0,0.1) -- ++(-90+\th:\L) coordinate (P);
+  \draw[dmOrange,thick,dashed] (0,0.1) ++(-90-\th:\L) arc (-90-\th:-90+\th:\L);
+  \draw[dmRed,thick] (0,0.1) ++(-90:1.4) arc (-90:-90+\th:1.4);
+  \node[dmRed] at ($(0,0.1)+(-90+\th/2:1.75)$) {$\theta$};
+  \node[right] at ($(0,0.1)+(-90+\th:2.7)$) {$L$};
+  % payload
+  \node[draw,thick,fill=brown!45,minimum size=0.75cm,rotate=\th] (B) at (P) {};
+  \node[font=\small] at ($(P)+(1.0,0.35)$) {$m$};
+  % forces
+  \draw[->,very thick,dmRed] (P) -- ++(0,-1.6) node[below left] {$mg$};
+  \draw[->,very thick,dmGreen] (P) -- ++(90+\th:1.5) node[left] {$T$};
+  \draw[->,very thick,dmPurple] (P) -- ++(180+\th:1.5) node[below left,font=\small] {$mg\sin\theta$};
+  \draw[dmGrey,densely dotted] (P) -- ++(-90+\th:1.5);
+  \node[dmGrey,font=\small,right] at ($(P)+(-90+\th:1.5)$) {$mg\cos\theta$};
+  % arc length
+  \node[dmOrange,font=\small] at (-2.3,-4.3) {arc $s=L\theta$};
+\end{tikzpicture}
+\caption{Ti\textit{k}Z geometry of the UAV slung-load pendulum. Tension $T$ acts along the cable;
+the weight $mg$ resolves into $mg\cos\theta$ along the cable and $mg\sin\theta$ along the arc,
+towards the vertical.}
+\label{fig:tikz-slung}
+\end{figure}
+
+\begin{note}[How small is ``small''?]
+The relative error of $\sin\theta\approx\theta$ is about $\theta^2/6$: \SI{0.05}{\percent} at
+$3^\circ$, \SI{0.33}{\percent} at $8^\circ$, \SI{1.2}{\percent} at $15^\circ$ and
+\SI{4.7}{\percent} at $30^\circ$. The resulting \emph{period} error is smaller still, about
+$\theta_0^2/16$ (Section~\ref{sec:smallangle}).
+\end{note}
+
+\section{Torsional and Bending Oscillators}
+
+The same equation appears whenever an elastic element restores a displacement.
+\begin{itemize}
+  \item \textbf{Torsion} (a gimbal motor shaft or a yaw-axis rubber mount): torque
+        $-\kappa\theta$ on a body of moment of inertia $J$ gives
+        $J\ddot\theta + \kappa\theta = 0$, $\wz = \sqrt{\kappa/J}$.
+  \item \textbf{Bending} (a drone arm carrying a motor at its tip): a cantilever of length $L$,
+        Young's modulus $E$ and second moment of area $I$ has tip stiffness
+        $k = 3EI/L^3$. With the motor mass $M$ at the tip, $M\ddot y + ky = 0$
+        (Section~\ref{sec:arm}).
+\end{itemize}
+
+\section{Why SHM Is Everywhere: Small Oscillations about a Minimum}\label{sec:universal}
+
+Let a body move in a potential energy $U(x)$ with a minimum at $x=0$, so $U'(0) = 0$ and
+$U''(0) > 0$. Expanding $U$ in a Taylor series,
+\[
+  U(x) = U(0) + \tfrac12 U''(0)\,x^2 + \tfrac16 U'''(0)\,x^3 + \cdots,
+\]
+the force is $F = -U'(x) = -U''(0)\,x + \Oh(x^2)$. For small $x$ this is Hooke's law with
+\emph{effective stiffness} $k_{\text{eff}} = U''(0)$, so
+\[
+  \wz = \sqrt{\frac{U''(0)}{m}} .
+\]
+\textbf{Every stable equilibrium oscillates harmonically for small disturbances.} This is why
+SHM is the first model an engineer writes down for a new vibrating structure, and why it is
+worth understanding perfectly. For the pendulum $U = mgL(1-\cos\theta)$, $U''(0) = mgL$, and
+with moment of inertia $mL^2$ we recover $\wz = \sqrt{g/L}$.
+
+\section{Assumptions of the Ideal Model}
+\begin{enumerate}[label=\textbf{A\arabic*.}]
+  \item The restoring force is exactly linear in the displacement (small amplitudes).
+  \item There is no damping (no friction, air resistance or internal losses in the rubber).
+  \item There is no external driving force (the drone is not shaking the base during the
+        free oscillation we analyse).
+  \item The mass is concentrated (a lumped parameter); the spring has negligible mass.
+  \item Motion is along one coordinate only (one degree of freedom).
+\end{enumerate}
+Each assumption is relaxed somewhere in this course; here they make the equation solvable in
+closed form and they give remarkably good first estimates.
+
+%% =====================================================================
+\chapter{Solving the SHM Equation}\label{ch:solve}
+
+\begin{objectives}[In this chapter]
+Linear homogeneous equations and superposition; the trial solution $\e^{rt}$ and the
+characteristic (auxiliary) equation; complex-conjugate roots and Euler's formula; the real
+general solution; conversion to amplitude--phase form $A\cos(\wz t+\phi)$; initial value
+problems; existence and uniqueness.
+\end{objectives}
+
+\section{Classifying the Equation}
+
+\[
+  \ddot x + \wz^2 x = 0
+\]
+is a \textbf{second-order} (highest derivative $\ddot x$), \textbf{linear} ($x$ and its
+derivatives appear only to the first power and are not multiplied together),
+\textbf{homogeneous} (no term free of $x$), \textbf{constant-coefficient} ODE.
+
+\begin{theorem}{Superposition principle}{superposition}
+If $x_1(t)$ and $x_2(t)$ are solutions of a linear homogeneous ODE, then so is
+$c_1x_1(t) + c_2x_2(t)$ for any constants $c_1, c_2$.
+\end{theorem}
+\emph{Proof.} $\frac{\dd^2}{\dd t^2}(c_1x_1+c_2x_2) + \wz^2(c_1x_1+c_2x_2)
+= c_1(\ddot x_1+\wz^2x_1) + c_2(\ddot x_2+\wz^2x_2) = 0 + 0$. \hfill$\square$
+
+A second-order linear homogeneous ODE has exactly two independent solutions; every solution is
+a combination of them. Our task is to find two.
+
+\section{The Characteristic (Auxiliary) Equation}\label{sec:charEq}
+
+For constant-coefficient equations we try an exponential, because differentiating an
+exponential only multiplies it by a constant:
+\[
+  x = \e^{rt} \;\Rightarrow\; \ddot x = r^2\e^{rt}
+  \;\Rightarrow\; (r^2 + \wz^2)\,\e^{rt} = 0 .
+\]
+Since $\e^{rt}$ is never zero:
+
+\begin{keypoint}[Characteristic equation of SHM]
+\[
+  r^2 + \wz^2 = 0 \quad\Longrightarrow\quad r = \pm\sqrt{-\wz^2} = \pm\,\iu\wz .
+\]
+The roots are a \textbf{complex-conjugate pair} with zero real part.
+\end{keypoint}
+
+For the general equation $a\ddot x + b\dot x + cx = 0$ the characteristic equation is
+$ar^2+br+c=0$, with discriminant $\Delta = b^2-4ac$. SHM is the case $b = 0$, $c/a = \wz^2>0$,
+so $\Delta = -4\wz^2 < 0$: the oscillatory case.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{@{}l l X@{}}
+\toprule
+Roots of $ar^2+br+c=0$ & General solution & Physical behaviour\\
+\midrule
+Real, distinct $r_1\neq r_2$ & $c_1\e^{r_1t}+c_2\e^{r_2t}$ & no oscillation (overdamped)\\
+Real, repeated $r$ & $(c_1+c_2t)\e^{rt}$ & critically damped\\
+Complex $\alpha\pm\iu\beta$ & $\e^{\alpha t}(c_1\cos\beta t + c_2\sin\beta t)$ & oscillation, growing or decaying\\
+\textbf{Pure imaginary} $\pm\iu\wz$ & $c_1\cos\wz t + c_2\sin\wz t$ & \textbf{SHM: constant amplitude}\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{From Complex Exponentials to Real Solutions}\label{sec:complexToReal}
+
+The two roots give two complex solutions, $\e^{\iu\wz t}$ and $\e^{-\iu\wz t}$. By Euler's
+formula (Theorem~\ref{thm:euler}),
+\[
+  \e^{\pm\iu\wz t} = \cos\wz t \pm \iu\sin\wz t .
+\]
+By superposition, the combinations
+\[
+  x_1 = \frac{\e^{\iu\wz t}+\e^{-\iu\wz t}}{2} = \cos\wz t, \qquad
+  x_2 = \frac{\e^{\iu\wz t}-\e^{-\iu\wz t}}{2\iu} = \sin\wz t
+\]
+are also solutions, and they are \emph{real}. They are independent (their Wronskian is
+$x_1\dot x_2 - \dot x_1 x_2 = \wz\cos^2\wz t + \wz\sin^2\wz t = \wz \ne 0$).
+
+\begin{theorem}{General solution of SHM}{general}
+Every solution of $\ddot x + \wz^2 x = 0$ can be written as
+\[
+  x(t) = C_1\cos\wz t + C_2\sin\wz t
+\]
+with real constants $C_1$, $C_2$; equivalently as $x(t) = A\cos(\wz t+\phi)$ with amplitude
+$A\ge 0$ and phase $\phi$.
+\end{theorem}
+
+\paragraph{Check by substitution.} $\ddot x = -\wz^2C_1\cos\wz t - \wz^2C_2\sin\wz t = -\wz^2x$.
+\checkmark
+
+\section{The Amplitude--Phase Form}\label{sec:ampphase}
+
+The form $C_1\cos\wz t + C_2\sin\wz t$ is convenient for initial conditions, but it hides the
+physics. Expand the amplitude--phase form with the compound-angle identity:
+\[
+  A\cos(\wz t+\phi) = A\cos\phi\,\cos\wz t - A\sin\phi\,\sin\wz t .
+\]
+Comparing coefficients:
+\[
+  C_1 = A\cos\phi, \qquad C_2 = -A\sin\phi .
+\]
+
+\begin{keypoint}[Conversion formulas]
+\[
+  A = \sqrt{C_1^2 + C_2^2}, \qquad
+  \cos\phi = \frac{C_1}{A}, \quad \sin\phi = -\frac{C_2}{A}, \qquad
+  \phi = \operatorname{atan2}(-C_2,\; C_1) .
+\]
+Conversely $C_1 = A\cos\phi$, $C_2 = -A\sin\phi$.
+\end{keypoint}
+
+\begin{warning}[The quadrant trap]
+$\tan\phi = -C_2/C_1$ does \textbf{not} determine $\phi$: $\phi$ and $\phi+\pi$ have the same
+tangent. A calculator's $\tan^{-1}$ always returns an angle in $(-\pi/2,\pi/2)$, which is wrong
+whenever $C_1<0$. Always use the signs of $\cos\phi$ and $\sin\phi$ separately, or the
+two-argument function \texttt{atan2(sin\_part, cos\_part)} available in every programming
+language (\texttt{numpy.arctan2}). Example~\ref{ex:w6} shows the trap in action.
+\end{warning}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{plot_superposition.pdf}
+\caption{$3\cos2t + 4\sin2t$ is a single cosine of amplitude $A = \sqrt{3^2+4^2} = 5$ and phase
+$\phi = \operatorname{atan2}(-4,3) = -0.9273$~rad. Its first peak occurs at
+$t = -\phi/\wz = 0.4636$~s.}
+\label{fig:superposition}
+\end{figure}
+
+\paragraph{The three parameters.} $A$ sets the size of the swing, $\wz$ sets how fast it
+repeats, and $\phi$ slides the curve left or right in time (a positive $\phi$ shifts it to the
+\emph{left}, i.e.\ earlier). Figure~\ref{fig:parameters} shows each one in isolation.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_parameters.pdf}
+\caption{Effect of amplitude, angular frequency and phase on $x = A\cos(\wz t + \phi)$.}
+\label{fig:parameters}
+\end{figure}
+
+\section{Initial Value Problems}\label{sec:ivp}
+
+A second-order equation needs \textbf{two} initial conditions: the initial position
+$x(0) = x_0$ and the initial velocity $\dot x(0) = v_0$.
+
+From $x = C_1\cos\wz t + C_2\sin\wz t$ and $\dot x = -\wz C_1\sin\wz t + \wz C_2\cos\wz t$:
+\[
+  x(0) = C_1 = x_0, \qquad \dot x(0) = \wz C_2 = v_0 .
+\]
+
+\begin{theorem}{Solution of the SHM initial value problem}{ivp}
+The unique solution of $\ddot x + \wz^2 x = 0$, $x(0) = x_0$, $\dot x(0) = v_0$ is
+\[
+  x(t) = x_0\cos\wz t + \frac{v_0}{\wz}\sin\wz t = A\cos(\wz t + \phi),
+\]
+\[
+  A = \sqrt{x_0^2 + \left(\frac{v_0}{\wz}\right)^2}, \qquad
+  \phi = \operatorname{atan2}\!\left(-\frac{v_0}{\wz},\; x_0\right).
+\]
+\end{theorem}
+
+\paragraph{Existence and uniqueness.} Writing the equation as the first-order system
+$\dot x = v$, $\dot v = -\wz^2x$, the right-hand side is linear with constant coefficients and
+hence Lipschitz continuous; by the Picard--Lindel\"of theorem there is exactly one solution
+for each pair $(x_0, v_0)$, defined for all $t$. Physically: \emph{if you know where the mass is
+and how fast it is moving, its whole future is determined.}
+
+\begin{note}[Special cases worth remembering]
+\begin{itemize}
+  \item Released from rest at $x_0$: $x = x_0\cos\wz t$ ($A = |x_0|$, $\phi = 0$ or $\pi$).
+  \item Kicked from equilibrium with $v_0$: $x = (v_0/\wz)\sin\wz t$, $A = |v_0|/\wz$.
+        A harder kick or a softer spring gives a larger swing.
+\end{itemize}
+\end{note}
+
+\section{Period, Frequency and What They Do \emph{Not} Depend On}
+
+Because $\cos$ repeats every $2\pi$, the motion repeats when $\wz t$ increases by $2\pi$:
+\[
+  T = \frac{2\pi}{\wz} = 2\pi\sqrt{\frac{m}{k}}, \qquad f_0 = \frac{1}{T} = \frac{1}{2\pi}\sqrt{\frac{k}{m}} .
+\]
+\textbf{The period does not depend on the amplitude} (isochronism). A gimbal disturbed by a
+tiny tap and one disturbed by a hard landing oscillate at the same frequency, as long as the
+rubber stays linear. Initial conditions decide $A$ and $\phi$; the \emph{system} ($m$ and $k$)
+decides $\wz$.
+
+\section{Solving with SymPy}\label{sec:sympy}
+
+SymPy, Python's computer-algebra library, solves the IVP exactly:
+\begin{lstlisting}
+import sympy as sp
+t = sp.symbols('t', real=True)
+w0, x0, v0 = sp.symbols('omega_0 x_0 v_0', positive=True)
+x = sp.Function('x')
+ode = sp.Eq(x(t).diff(t, 2) + w0**2 * x(t), 0)
+sol = sp.dsolve(ode, x(t), ics={x(0): x0, x(t).diff(t).subs(t, 0): v0})
+print(sol)          # Eq(x(t), x_0*cos(omega_0*t) + v_0*sin(omega_0*t)/omega_0)
+\end{lstlisting}
+The output is exactly Theorem~\ref{thm:ivp}. In the lab we also verify every hand solution by
+substituting it back into the ODE with \texttt{sp.simplify}; a zero residual proves it.
+
+%% =====================================================================
+\chapter{Velocity, Acceleration and Phase Relationships}\label{ch:kinematics}
+
+\begin{objectives}[In this chapter]
+Differentiating $x = A\cos(\wz t+\phi)$; peak speed and peak acceleration; phase lead of
+$\pi/2$ (velocity) and $\pi$ (acceleration); the reference-circle picture; speed as a function
+of position; synchronised $x$--$v$--$a$ graphs.
+\end{objectives}
+
+\section{Velocity and Acceleration}\label{sec:va}
+
+Differentiate the amplitude--phase form once and twice:
+\begin{align*}
+  x(t) &= A\cos(\wz t+\phi),\\
+  v(t) = \dot x &= -A\wz\sin(\wz t+\phi) = A\wz\cos\!\left(\wz t+\phi+\tfrac{\pi}{2}\right),\\
+  a(t) = \ddot x &= -A\wz^2\cos(\wz t+\phi) = A\wz^2\cos(\wz t+\phi+\pi) = -\wz^2\,x(t).
+\end{align*}
+
+\begin{keypoint}[Amplitudes and phases of $x$, $v$, $a$]
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}l c c l@{}}
+Quantity & Amplitude & Phase & Relation to $x$\\
+\hline
+displacement $x$ & $A$ & $\phi$ & ---\\
+velocity $v$ & $v_{\max} = A\wz$ & $\phi + \pi/2$ & leads $x$ by a quarter period $T/4$\\
+acceleration $a$ & $a_{\max} = A\wz^2$ & $\phi + \pi$ & exactly opposite to $x$: $a = -\wz^2x$\\
+\end{tabular}
+\end{keypoint}
+
+\paragraph{Reading the phase shifts.}
+\begin{itemize}
+  \item At the turning points ($x = \pm A$) the body stops ($v = 0$) and the acceleration is
+        largest, pointing back to the centre ($a = \mp A\wz^2$).
+  \item At the centre ($x = 0$) the speed is largest ($|v| = A\wz$) and the acceleration is
+        zero: the spring force vanishes and the body coasts through.
+  \item ``Velocity leads by $\pi/2$'' means $v$ reaches its maximum a quarter period
+        \emph{before} $x$ reaches its maximum.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\textwidth]{plot_xva_generic.pdf}
+\caption{Synchronised graphs of displacement, velocity and acceleration for
+$x = A\cos\wz t$, scaled by their amplitudes. Dotted vertical lines mark quarter periods.
+Velocity peaks a quarter period ahead of displacement; acceleration is the mirror image of
+displacement.}
+\label{fig:xva-generic}
+\end{figure}
+
+\section{The Reference Circle}\label{sec:refcircle}
+
+Imagine a point $P$ moving anticlockwise round a circle of radius $A$ with constant angular
+speed $\wz$, starting at angle $\phi$. Its horizontal projection is
+$x = A\cos(\wz t+\phi)$: \emph{SHM is the shadow of uniform circular motion.} The velocity of $P$
+is tangent to the circle (magnitude $A\wz$, $90^\circ$ ahead of the radius), and its
+acceleration is centripetal (magnitude $A\wz^2$, pointing to the centre, $180^\circ$ from the
+radius). Projecting these vectors onto the horizontal axis gives $v$ and $a$, and the phase
+leads of $\pi/2$ and $\pi$ become visible geometry.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=1.5,>=Latex]
+  \def\ang{50}
+  \draw[->,dmGrey] (-2.2,0) -- (2.5,0) node[right] {$x$};
+  \draw[->,dmGrey] (0,-2.0) -- (0,2.1);
+  \draw[thick,dmNavy] (0,0) circle (1.6);
+  \coordinate (P) at (\ang:1.6);
+  \draw[thick,dmNavy] (0,0) -- (P) node[midway,above left] {$A$};
+  \fill[dmNavy] (P) circle (0.06) node[above right] {$P$};
+  \draw[->,very thick,dmOrange] (P) -- ++(\ang+90:1.1) node[above] {$\vec v_P$ ($A\wz$)};
+  \draw[->,very thick,dmRed] (P) -- ($(P)!0.55!(0,0)$) node[below right,xshift=-2pt] {$\vec a_P$ ($A\wz^2$)};
+  \draw[dashed,dmTeal] (P) -- ({1.6*cos(\ang)},0);
+  \fill[dmTeal] ({1.6*cos(\ang)},0) circle (0.07);
+  \node[dmTeal,below] at ({1.6*cos(\ang)},-0.05) {$x = A\cos(\wz t+\phi)$};
+  \draw[->,dmPurple,thick] (0.45,0) arc (0:\ang:0.45);
+  \node[dmPurple] at ({\ang/2}:0.78) {$\wz t+\phi$};
+  \draw[->,dmGrey] (-1.9,1.05) arc (150:120:2.1);
+  \node[dmGrey,font=\small] at (-1.65,1.55) {$\wz$};
+\end{tikzpicture}
+\caption{The reference circle. The projection of a point moving uniformly on a circle performs
+SHM. The projected velocity is $-A\wz\sin(\wz t+\phi)$ and the projected acceleration is
+$-A\wz^2\cos(\wz t+\phi)$.}
+\label{fig:refcircle}
+\end{figure}
+
+\section{Speed as a Function of Position}\label{sec:vofx}
+
+Eliminating $t$ between $x = A\cos\theta$ and $v = -A\wz\sin\theta$ (with
+$\theta = \wz t+\phi$) using $\sin^2\theta + \cos^2\theta = 1$:
+\[
+  \frac{x^2}{A^2} + \frac{v^2}{A^2\wz^2} = 1
+  \quad\Longrightarrow\quad
+  \boxed{\;v = \pm\,\wz\sqrt{A^2 - x^2}\;}
+\]
+This tells you the speed at any position without knowing the time; for example, at
+$x = A/2$ the speed is $\frac{\sqrt3}{2}A\wz \approx 0.866\,A\wz$. Geometrically it is the
+equation of an ellipse in the $(x,v)$ plane: the phase-space trajectory of
+Section~\ref{sec:phase}.
+
+\section{Timing Within a Cycle}
+
+For $x = A\cos\wz t$ (released from rest at $+A$), the key events of one period are:
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}c c c c c l@{}}
+\toprule
+$t$ & $\wz t$ & $x$ & $v$ & $a$ & Event\\
+\midrule
+$0$ & $0$ & $A$ & $0$ & $-A\wz^2$ & released, maximum restoring acceleration\\
+$T/4$ & $\pi/2$ & $0$ & $-A\wz$ & $0$ & passes centre at top speed\\
+$T/2$ & $\pi$ & $-A$ & $0$ & $+A\wz^2$ & opposite turning point\\
+$3T/4$ & $3\pi/2$ & $0$ & $+A\wz$ & $0$ & passes centre again\\
+$T$ & $2\pi$ & $A$ & $0$ & $-A\wz^2$ & back to start: cycle complete\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{note}[Time to reach a given displacement]
+Solve $A\cos\wz t = x_1$ for $t$: $t = \frac{1}{\wz}\cos^{-1}(x_1/A)$ for the first crossing.
+The mass takes $T/6$ to fall from $A$ to $A/2$, but only $T/12$ to go from $A/2$ to $0$: it
+speeds up towards the centre.
+\end{note}
+
+\section{A First Drone Example: the Gimbal Plate}\label{sec:gimbalfirst}
+
+The gimbal of Figure~\ref{fig:ill-gimbal} has $m = \SI{0.50}{\kilo\gram}$ on four balls of
+\SI{1250}{\newton\per\metre} each, so $k = \SI{5000}{\newton\per\metre}$ and
+$\wz = \sqrt{5000/0.5} = \SI{100}{\radian\per\second}$ ($f_0 = \SI{15.92}{\hertz}$,
+$T = \SI{62.83}{\milli\second}$). A gust and a quick yaw leave the plate at
+$x_0 = \SI{2}{\milli\metre}$ moving at $v_0 = \SI{0.30}{\metre\per\second}$. Then
+\begin{gather*}
+  A = \sqrt{0.002^2 + (0.30/100)^2} = \SI{3.606}{\milli\metre},\\
+  v_{\max} = A\wz = \SI{0.3606}{\metre\per\second},\qquad
+  a_{\max} = A\wz^2 = \SI{36.06}{\metre\per\second\squared}\approx 3.7g .
+\end{gather*}
+Figure~\ref{fig:xva-gimbal} shows the exact curves together with RK4 values; the full solution is
+Example~\ref{ex:w9}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\textwidth]{plot_xva_gimbal.pdf}
+\caption{Synchronised displacement, velocity and acceleration of the gimbal isolator over three
+periods: exact solution (lines) and RK4 with 20 steps per period (circles). Dashed lines mark the
+amplitudes $A$, $A\wz$ and $A\wz^2$.}
+\label{fig:xva-gimbal}
+\end{figure}
+
+%% =====================================================================
+\chapter{Energy, Phase Space and the Small-Angle Approximation}\label{ch:energy}
+
+\begin{objectives}[In this chapter]
+Kinetic, potential and total energy of SHM and the proof of energy conservation; average
+energies; phase-space ellipses and what they tell us; the pendulum beyond small angles: period
+correction, nonlinear phase portrait and the limits of the linear model.
+\end{objectives}
+
+\section{Kinetic and Potential Energy}\label{sec:energy}
+
+For a mass on a spring, the kinetic energy $K$ and the elastic potential energy $U$ are
+\[
+  K = \tfrac12 m v^2, \qquad U = \tfrac12 k x^2 .
+\]
+(For the vertical gimbal, $U$ measured from the equilibrium position already includes the
+change in gravitational energy, because gravity only shifted the equilibrium,
+Section~\ref{sec:vertical}.)
+
+Substitute $x = A\cos\theta$, $v = -A\wz\sin\theta$ with $\theta = \wz t+\phi$ and
+$m\wz^2 = k$:
+\begin{align*}
+  K &= \tfrac12 m A^2\wz^2\sin^2\theta = \tfrac12 kA^2\sin^2\theta,\\
+  U &= \tfrac12 kA^2\cos^2\theta,\\
+  E = K + U &= \tfrac12 kA^2(\sin^2\theta + \cos^2\theta) = \tfrac12 kA^2 .
+\end{align*}
+
+\begin{theorem}{Conservation of energy in SHM}{energy}
+The total mechanical energy of an undamped harmonic oscillator is constant:
+\[
+  E = \tfrac12 m v^2 + \tfrac12 k x^2 = \tfrac12 k A^2 = \tfrac12 m v_{\max}^2 .
+\]
+\end{theorem}
+
+\paragraph{Second proof, directly from the ODE.} Multiply $m\ddot x + kx = 0$ by $\dot x$:
+\[
+  m\dot x\ddot x + k x\dot x = \frac{\dd}{\dd t}\left(\tfrac12 m\dot x^2 + \tfrac12 kx^2\right) = 0 .
+\]
+This proof never uses the solution formula; it is the method used for nonlinear oscillators,
+for which no formula exists.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{ill_energy_exchange.png}
+\caption{\textbf{Illustration (c)}: the continuous exchange between kinetic energy $K$ (orange)
+and potential energy $U$ (purple) across one full oscillation. Top: the mass at nine instants
+from $t = 0$ to $t = T$, with its velocity (blue arrow). Middle: energy bars at the same
+instants. Bottom: $K$, $U$ and the constant total $E$. Energy changes form twice per period.
+\emph{Drawn programmatically with Python/Matplotlib.}}
+\label{fig:ill-energy}
+\end{figure}
+
+\paragraph{Energy oscillates at twice the frequency.} Using
+$\sin^2\theta = \tfrac12(1-\cos2\theta)$,
+\[
+  K = \tfrac{E}{2}\big(1 - \cos(2\wz t+2\phi)\big), \qquad
+  U = \tfrac{E}{2}\big(1 + \cos(2\wz t+2\phi)\big).
+\]
+Each energy swings between $0$ and $E$ with angular frequency $2\wz$, and over a full period
+the averages are equal: $\langle K\rangle = \langle U\rangle = E/2$ (Problem~I4).
+
+\begin{note}[Where is $K = U$?]
+$K = U$ when $\tfrac12 kx^2 = \tfrac12 E = \tfrac14 kA^2$, i.e.\ at $x = \pm A/\sqrt2 \approx
+\pm0.707A$, which happens four times per cycle, at $t = T/8, 3T/8, 5T/8, 7T/8$ when $\phi=0$.
+\end{note}
+
+\paragraph{Energy versus position.} Plotting the energies against $x$ instead of $t$ gives the
+\emph{potential well} picture used throughout physics (Figure~\ref{fig:pgf-well}). The body moves
+inside the parabola $U(x) = \tfrac12 kx^2$; at each position the vertical gap between the total
+energy line and the parabola is its kinetic energy, and the turning points $x = \pm A$ are where
+the line meets the parabola.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.78\textwidth,height=6.2cm,xmin=-1.45,xmax=1.45,ymin=0,ymax=1.3,clip=false,
+  xlabel={position $x/A$},ylabel={energy$/E$},axis lines=left,
+  xtick={-1,-0.7071,0,0.7071,1},xticklabels={$-1$,$-\tfrac{1}{\sqrt2}$,$0$,$\tfrac{1}{\sqrt2}$,$1$},
+  ytick={0,0.5,1},grid=major,grid style={dmGrey!20},
+  legend style={at={(0.5,1.02)},anchor=south,legend columns=3,draw=none,font=\small},
+  every axis plot/.append style={line width=1.4pt}]
+  \addplot[dmPurple,domain=-1.18:1.18,samples=100] {x^2};
+  \addlegendentry{$U = \tfrac12 kx^2$}
+  \addplot[dmOrange,domain=-1:1,samples=100] {1-x^2};
+  \addlegendentry{$K = E - U$}
+  \addplot[dmNavy,dashed,domain=-1.18:1.18] {1};
+  \addlegendentry{$E = \tfrac12 kA^2$}
+  \addplot[only marks,mark=*,dmRed,mark size=2.2pt] coordinates {(-1,1) (1,1)};
+  \addplot[only marks,mark=o,dmTeal,mark size=2.4pt] coordinates {(-0.7071,0.5) (0.7071,0.5)};
+  \node[dmRed,font=\small,anchor=north west,align=left] at (axis cs:1.03,0.97) {turning\\point};
+  \node[dmRed,font=\small,anchor=north east,align=right] at (axis cs:-1.03,0.97) {turning\\point};
+  \node[dmTeal,font=\small,anchor=west] at (axis cs:0.76,0.42) {$K=U$};
+\end{axis}
+\end{tikzpicture}
+\caption{The potential well of SHM, drawn with \texttt{pgfplots}: potential, kinetic and total
+energy as functions of position. The body can never leave the region where $U \le E$.}
+\label{fig:pgf-well}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{plot_energy_gimbal.pdf}
+\caption{Energy of the gimbal isolator of Section~\ref{sec:gimbalfirst}:
+$E = \tfrac12 kA^2 = \tfrac12(5000)(0.003606)^2 = \SI{32.5}{\milli\joule}$ at every instant,
+while $K$ and $U$ trade places twice per period.}
+\label{fig:energy-gimbal}
+\end{figure}
+
+\section{Phase Space}\label{sec:phase}
+
+Instead of plotting $x$ and $v$ separately against time, plot $v$ against $x$. The state of
+the oscillator at any instant is one point $(x, v)$ in the \textbf{phase plane}, and as time
+passes the point traces a \textbf{phase trajectory}.
+
+\begin{keypoint}[Phase-space ellipse]
+From energy conservation, $\dfrac{x^2}{A^2} + \dfrac{v^2}{(A\wz)^2} = 1$. Every SHM trajectory
+is an \textbf{ellipse} centred at the origin with semi-axes $A$ (along $x$) and $A\wz$ (along
+$v$), traversed \textbf{clockwise} once per period. Its area is
+\[
+  \pi\cdot A\cdot A\wz = \frac{2\pi E}{m\wz} .
+\]
+\end{keypoint}
+
+\paragraph{What the phase portrait tells you.}
+\begin{itemize}
+  \item \textbf{Closed curve} $\Rightarrow$ periodic motion; nothing is gained or lost.
+  \item \textbf{Size} $\Rightarrow$ energy: bigger ellipses mean more energy. Ellipses of
+        different energies never cross (uniqueness, Section~\ref{sec:ivp}).
+  \item \textbf{Shape} $\Rightarrow$ $\wz$: plotting $v/\wz$ against $x$ turns every ellipse
+        into a circle of radius $A$ (Figure~\ref{fig:phase-space}, right).
+  \item \textbf{Direction}: in the upper half ($v>0$) $x$ increases, so motion is to the right
+        on top and to the left underneath: clockwise.
+  \item A \textbf{spiral} in a numerical phase portrait reveals energy that is not conserved:
+        damping in the physics, or an error in the method (Section~\ref{sec:energydrift}).
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_phase_space.pdf}
+\caption{Left: phase portrait of the gimbal isolator ($\wz = \SI{100}{\radian\per\second}$); each
+ellipse is one energy level; the red ellipse starts at $(x_0, v_0) = (\SI{2}{\milli\metre},
+\SI{0.3}{\metre\per\second})$. Right: in scaled coordinates the trajectory is a unit circle,
+with the eight instants $0, T/8, \dots, 7T/8$ equally spaced.}
+\label{fig:phase-space}
+\end{figure}
+
+\section{The Small-Angle Approximation in Depth}\label{sec:smallangle}
+
+For the slung load (Section~\ref{sec:pendulum}) the exact equation is
+$\ddot\theta + \wz^2\sin\theta = 0$, $\wz^2 = g/L$. The linear model replaces $\sin\theta$ by
+$\theta$. How good is that?
+
+\paragraph{Exact period.} Energy conservation for the pendulum,
+$\tfrac12 mL^2\dot\theta^2 + mgL(1-\cos\theta) = mgL(1-\cos\theta_0)$, can be integrated to give
+the exact period of a swing released from rest at $\theta_0$:
+\[
+  T = 4\sqrt{\frac{L}{g}}\;K\!\left(\sin\frac{\theta_0}{2}\right),
+  \qquad K(k) = \int_0^{\pi/2}\frac{\dd u}{\sqrt{1-k^2\sin^2u}},
+\]
+where $K$ is the complete elliptic integral of the first kind. Expanding for small $\theta_0$,
+\[
+  T = T_0\left(1 + \frac{\theta_0^2}{16} + \frac{11\,\theta_0^4}{3072} + \cdots\right),
+  \qquad T_0 = 2\pi\sqrt{\frac{L}{g}} .
+\]
+
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}c c c c@{}}
+\toprule
+$\theta_0$ & $T_0$ (s), $L = \SI{2}{\metre}$ & exact $T$ (s) & period error of linear model\\
+\midrule
+$5^\circ$  & 2.8370 & 2.8384 & 0.048\%\\
+$8^\circ$  & 2.8370 & 2.8405 & 0.122\%\\
+$15^\circ$ & 2.8370 & 2.8492 & 0.430\%\\
+$30^\circ$ & 2.8370 & 2.8864 & 1.741\%\\
+$45^\circ$ & 2.8370 & 2.9504 & 3.997\%\\
+\bottomrule
+\end{tabular}
+\end{center}
+(Values from numerical integration with \texttt{solve\_ivp}, tolerance $10^{-12}$; they agree with
+the elliptic-integral formula to all digits shown.)
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_pendulum_compare.pdf}
+\caption{Left: normalised swing $\theta/\theta_0$ of the nonlinear pendulum for three release
+angles against the linear SHM solution. At $10^\circ$ the curves coincide; at $60^\circ$ the
+swing falls visibly behind. Right: period ratio $T/T_0$ versus release angle; the two-term
+series is excellent up to about $60^\circ$.}
+\label{fig:pendulum-compare}
+\end{figure}
+
+\paragraph{The nonlinear phase portrait.} Figure~\ref{fig:pendulum-phase} shows the trajectories
+of the full equation. Near the origin they are the ellipses of SHM. Further out they become
+flattened ``eyes''. The red dashed \textbf{separatrix} is the trajectory with just enough energy
+to reach the inverted position; outside it the payload would swing right over the top, a
+situation that is obviously unacceptable for a slung load.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{plot_pendulum_phase.pdf}
+\caption{Phase portrait of the nonlinear pendulum. Small closed curves around $\theta=0$ are
+almost the ellipses of SHM; the separatrix (dashed) divides swinging from rotating motion.}
+\label{fig:pendulum-phase}
+\end{figure}
+
+\begin{keypoint}[When may I use the linear model?]
+For the slung load, keep the cable angle below about $10^\circ$--$15^\circ$: the period error
+is then below \SI{0.5}{\percent}, which is smaller than the uncertainty in cable length or in
+the payload's centre of mass. Larger angles need the nonlinear equation and a numerical
+solver (Chapter~\ref{ch:numerics}); in practice they also indicate that the drone's
+flight controller should be damping the swing.
+\end{keypoint}
+
+%% =====================================================================
+\chapter{Algorithm, Flowchart and Numerical Solution}\label{ch:numerics}
+
+\begin{objectives}[In this chapter]
+Writing the second-order SHM equation as a first-order system; solving it with RK4 and with
+\texttt{scipy.\allowbreak integrate.\allowbreak solve\_ivp}; the algorithm and flowchart for an SHM initial value
+problem with energy and phase plots; energy drift of Euler's method; convergence.
+\end{objectives}
+
+\section{Why Solve Numerically When We Have a Formula?}
+
+For ideal SHM the exact solution is known, so the numerical solution serves as a
+\emph{benchmark}: it lets us test our code and measure the accuracy of the method on a problem
+whose answer we know. Once trusted, the same code solves the problems that have no formula:
+the large-angle pendulum, a nonlinear rubber isolator, or an oscillator driven by the rotors.
+
+\section{From One Second-Order Equation to a First-Order System}
+
+Introduce the state vector $\mathbf{y} = (x, v)^{\mathsf T}$. Then $\ddot x + \wz^2x = 0$ becomes
+\[
+  \frac{\dd}{\dd t}\begin{pmatrix}x\\ v\end{pmatrix}
+  = \begin{pmatrix} v\\ -\wz^2 x\end{pmatrix}
+  = \begin{pmatrix}0 & 1\\ -\wz^2 & 0\end{pmatrix}\begin{pmatrix}x\\ v\end{pmatrix},
+  \qquad \mathbf y(0) = \begin{pmatrix}x_0\\ v_0\end{pmatrix}.
+\]
+The eigenvalues of the matrix are $\pm\iu\wz$, the same as the characteristic roots. For the
+pendulum, replace the second component by $-\wz^2\sin\theta$.
+
+\section{RK4 for the SHM System}
+
+The classical fourth-order Runge--Kutta method of Practical~2, applied component-wise with
+step $h$:
+\begin{align*}
+  \mathbf k_1 &= \mathbf f(t_n,\mathbf y_n), &
+  \mathbf k_2 &= \mathbf f\big(t_n+\tfrac h2,\ \mathbf y_n+\tfrac h2\mathbf k_1\big),\\
+  \mathbf k_3 &= \mathbf f\big(t_n+\tfrac h2,\ \mathbf y_n+\tfrac h2\mathbf k_2\big), &
+  \mathbf k_4 &= \mathbf f\big(t_n+h,\ \mathbf y_n+h\mathbf k_3\big),\\
+  \mathbf y_{n+1} &= \mathbf y_n + \tfrac h6\big(\mathbf k_1+2\mathbf k_2+2\mathbf k_3+\mathbf k_4\big).
+\end{align*}
+Example~\ref{ex:w14} carries out one step by hand.
+
+\section{Algorithm}\label{sec:algorithm}
+
+\begin{labsheet}{Algorithm: SHM initial value problem with energy and phase plots}
+\textbf{Input:} $m$, $k$ (or $g$, $L$), initial conditions $x_0$, $v_0$, end time $t_{\text{end}}$,
+step $h$.\\
+\textbf{Output:} $x(t)$, $v(t)$, $a(t)$, energies, plots, and the error of the numerical solution.
+\begin{enumerate}[label=\textbf{Step \arabic*.},leftmargin=4.2em]
+  \item Compute $\wz = \sqrt{k/m}$, $f_0 = \wz/2\pi$, $T = 2\pi/\wz$.
+  \item \textbf{Analytical solution:} $A = \sqrt{x_0^2 + (v_0/\wz)^2}$,
+        $\phi = \operatorname{atan2}(-v_0/\wz,\ x_0)$; $x = A\cos(\wz t+\phi)$,
+        $v = -A\wz\sin(\wz t+\phi)$, $a = -\wz^2x$. (Optionally confirm with SymPy
+        \texttt{dsolve}.)
+  \item \textbf{Numerical solution:} write $\mathbf y' = (v, -\wz^2x)$; set $n=0$,
+        $\mathbf y_0 = (x_0, v_0)$; while $t_n < t_{\text{end}}$ do one RK4 step and store
+        $(t_{n+1}, \mathbf y_{n+1})$. Cross-check with \texttt{solve\_ivp}.
+  \item \textbf{Accelerations:} $a_n = -\wz^2x_n$.
+  \item \textbf{Energies:} $K_n = \tfrac12 mv_n^2$, $U_n = \tfrac12 kx_n^2$, $E_n = K_n+U_n$.
+  \item \textbf{Verification:} error $\max_n|x_n - x(t_n)|$ and energy drift
+        $\max_n|E_n - E_0|/E_0$.
+  \item \textbf{Plots:} stacked $x$, $v$, $a$ versus $t$ on a shared time axis; $K$, $U$, $E$
+        versus $t$; phase portrait $v$ versus $x$.
+  \item Interpret: read $A$, $T$, $v_{\max}$, $a_{\max}$ from the plots and compare with the
+        formulas. Stop.
+\end{enumerate}
+\end{labsheet}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=6mm,
+  base/.style={draw,thick,font=\sffamily\small,align=center,minimum width=50mm,minimum height=8mm},
+  term/.style={base,rounded rectangle,fill=dmNavy,text=white,minimum width=30mm},
+  io/.style={base,trapezium,trapezium left angle=72,trapezium right angle=108,fill=dmSky,draw=dmNavy,minimum width=40mm},
+  proc/.style={base,rectangle,rounded corners=2pt,fill=white,draw=dmTeal},
+  kbox/.style={base,rectangle,fill=dmTeal!8,draw=dmTeal,minimum width=58mm,align=center},
+  dec/.style={base,diamond,aspect=2.4,fill=orange!10,draw=dmOrange,minimum width=30mm,inner sep=1pt},
+  arr/.style={-{Latex[length=2.5mm]},thick,dmNavy}]
+  \node[term] (start) {Start};
+  \node[io,below=of start] (in) {Input $m$, $k$, $x_0$, $v_0$, $t_{\text{end}}$, $h$};
+  \node[proc,below=of in] (w) {$\wz=\sqrt{k/m}$, \ $T = 2\pi/\wz$};
+  \node[proc,below=of w,fill=dmSky!60] (an) {Analytical: $A$, $\phi=\operatorname{atan2}(-v_0/\wz,x_0)$\\
+        $x=A\cos(\wz t+\phi)$ \ (SymPy check)};
+  \node[proc,below=of an] (init) {$n\leftarrow0$, \ $\mathbf y_0=(x_0,v_0)$};
+  \node[dec,below=of init] (dec) {$t_n<t_{\text{end}}$\,?};
+  \node[kbox,below=8mm of dec] (rk) {RK4 step on $\mathbf y'=(v,\,-\wz^2x)$:\\
+     $\mathbf k_1,\dots,\mathbf k_4$; \ $\mathbf y_{n+1}=\mathbf y_n+\tfrac h6(\mathbf k_1+2\mathbf k_2+2\mathbf k_3+\mathbf k_4)$};
+  \node[proc,below=of rk] (st) {store $t_{n+1}$, $x_{n+1}$, $v_{n+1}$; \ $n\leftarrow n+1$};
+  \node[proc,right=14mm of dec,minimum width=44mm] (post) {$a_n=-\wz^2x_n$\\ $K_n$, $U_n$, $E_n=K_n+U_n$};
+  \node[proc,above=of post,minimum width=44mm] (err) {errors: $|x_n-x(t_n)|$,\\ drift $|E_n-E_0|/E_0$};
+  \node[io,above=of err,minimum width=40mm] (plot) {Plot $x,v,a$ vs $t$;\\ $K,U,E$ vs $t$; \ $v$ vs $x$};
+  \node[term,above=of plot] (stop) {Stop};
+  \draw[arr] (start) -- (in);
+  \draw[arr] (in) -- (w);
+  \draw[arr] (w) -- (an);
+  \draw[arr] (an) -- (init);
+  \draw[arr] (init) -- (dec);
+  \draw[arr] (dec) -- node[right,font=\sffamily\small]{Yes} (rk);
+  \draw[arr] (rk) -- (st);
+  \draw[arr] (st.west) -- ($(st.west -| rk.west)+(-6mm,0)$) |- (dec.west);
+  \draw[arr] (dec) -- node[above,font=\sffamily\small]{No} (post);
+  \draw[arr] (post) -- (err);
+  \draw[arr] (err) -- (plot);
+  \draw[arr] (plot) -- (stop);
+\end{tikzpicture}
+\caption{Ti\textit{k}Z flowchart for solving a second-order SHM initial value problem analytically
+and with RK4, and for computing the energy and phase-space plots.}
+\label{fig:flowchart}
+\end{figure}
+
+\section{Energy Drift: Why Euler's Method Fails for Oscillators}\label{sec:energydrift}
+
+Apply Euler's method, $x_{n+1} = x_n + hv_n$, $v_{n+1} = v_n - h\wz^2x_n$, and compute the
+scaled energy $\mathcal E_n = \wz^2x_n^2 + v_n^2$:
+\[
+  \mathcal E_{n+1} = \wz^2(x_n+hv_n)^2 + (v_n-h\wz^2x_n)^2 = (1 + h^2\wz^2)\,\mathcal E_n .
+\]
+\textbf{Euler multiplies the energy by $1+h^2\wz^2$ at every step}, whatever the step size: the
+numerical oscillator gains energy and spirals outwards. With $\wz = 1$, $h = 0.1$ the energy grows
+by \SI{1}{\percent} per step and by a factor $1.01^{100} = 2.705$ in 100 steps.
+
+RK4 is far better. Its amplification factor for $\dot{\mathbf y} = \lambda \mathbf y$ is
+$R(z) = 1 + z + z^2/2 + z^3/6 + z^4/24$ with $z = \lambda h$; for SHM, $\lambda = \pm\iu\wz$, and
+\[
+  |R(\iu h\wz)|^2 = 1 - \frac{(h\wz)^6}{72} + \frac{(h\wz)^8}{576} .
+\]
+For $h\wz = 0.1$ this is $0.999\,999\,986$: RK4 loses only \num{1.4e-8} of the energy per
+step (Example~\ref{ex:w13}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_euler_vs_rk4.pdf}
+\caption{Euler versus RK4 on $\ddot x + x = 0$ with $h = 0.1$ for 30 time units. Left: Euler's
+phase trajectory spirals outward; RK4 stays on the unit circle. Right: energy ratio (log scale).
+Euler follows $(1+h^2\wz^2)^n$ exactly; RK4 is flat at this scale.}
+\label{fig:euler-rk4}
+\end{figure}
+
+\begin{note}[Symplectic methods]
+For very long simulations (hours of flight, orbital mechanics) engineers use
+\emph{symplectic} integrators such as the velocity-Verlet (leapfrog) method, which keep the
+energy error bounded for ever. RK4 is accurate enough for every task in this practical.
+\end{note}
+
+\section{Convergence}
+
+Because the exact solution is known, we can measure the global error directly.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\textwidth]{plot_convergence.pdf}
+\caption{Maximum error on $[0,10]$ for $\ddot x + x = 0$, $x(0) = 1$, $\dot x(0) = 0$. The RK4 error
+falls by a factor of about 16 each time $h$ is halved (slope 4); Euler only halves (slope 1).}
+\label{fig:convergence}
+\end{figure}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}c c c c@{}}
+\toprule
+$h$ & Euler max error & RK4 max error & RK4 ratio to previous\\
+\midrule
+0.4    & $5.53$                 & $1.75\times10^{-3}$ & ---\\
+0.2    & $1.60$                 & $1.08\times10^{-4}$ & 16.3\\
+0.1    & $6.11\times10^{-1}$    & $6.66\times10^{-6}$ & 16.1\\
+0.05   & $2.68\times10^{-1}$    & $4.14\times10^{-7}$ & 16.1\\
+0.025  & $1.26\times10^{-1}$    & $2.58\times10^{-8}$ & 16.0\\
+0.0125 & $6.11\times10^{-2}$    & $1.61\times10^{-9}$ & 16.0\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{keypoint}[Choosing the step size for an oscillator]
+Resolve each period with at least 20--50 steps: $h \le T/20$. For the gimbal
+($T = \SI{62.8}{\milli\second}$) $h = \SI{0.5}{\milli\second}$ keeps the error below \SI{4}{\nano\metre} (about one part in a million of the amplitude) over three periods; for the slung load ($T = \SI{2.84}{\second}$) $h = \SI{0.05}{\second}$ is plenty.
+\end{keypoint}
+
+\section{Professional Solver: \texttt{solve\_ivp}}
+
+SciPy's \texttt{solve\_ivp} uses an adaptive Runge--Kutta pair (Dormand--Prince, \texttt{RK45} by
+default; \texttt{DOP853} for high accuracy) that chooses $h$ automatically to meet a tolerance:
+\begin{lstlisting}
+from scipy.integrate import solve_ivp
+import numpy as np
+w0 = 100.0                                    # rad/s, gimbal isolator
+rhs = lambda t, y: [y[1], -w0**2 * y[0]]      # y = [x, v]
+sol = solve_ivp(rhs, (0, 0.2), [2e-3, 0.30], method='DOP853',
+                rtol=1e-10, atol=1e-13, dense_output=True)
+t = np.linspace(0, 0.2, 1000); x, v = sol.sol(t)
+\end{lstlisting}
+Always set \texttt{rtol} and \texttt{atol} explicitly; the defaults ($10^{-3}$ and $10^{-6}$) are
+far too loose for millimetre-scale vibrations.
+
+%% =====================================================================
+\chapter{Drone Applications}\label{ch:apps}
+
+\begin{objectives}[In this chapter]
+Three engineering uses of SHM on a multirotor: (1) undamped vibration model of a camera gimbal
+on elastomeric isolators and the choice of isolator stiffness; (2) small-angle oscillation of a
+slung payload under a cargo drone; (3) natural-frequency estimation of a propeller arm and
+avoidance of resonance with rotor excitation.
+\end{objectives}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{@{}l X X X@{}}
+\toprule
+ & \textbf{Gimbal isolator} & \textbf{Slung load} & \textbf{Propeller arm}\\
+\midrule
+Coordinate & plate displacement $x$ & cable angle $\theta$ & tip deflection $y$\\
+Inertia & $m$ (gimbal + camera) & $mL^2$ (payload) & $M$ (motor + propeller)\\
+Restoring & rubber, $k = nk_1$ & gravity, $mgL\sin\theta$ & bending, $3EI/L^3$\\
+$\wz$ & $\sqrt{k/m}$ & $\sqrt{g/L}$ & $\sqrt{3EI/(ML^3)}$\\
+Standard case & \SI{15.92}{\hertz} & \SI{0.352}{\hertz} & \SI{61.5}{\hertz}\\
+Design goal & $f_0 \ll$ rotor frequencies & small swing, known period & $f_n$ outside rotor bands\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Application 1: Camera Gimbal on Elastomeric Isolators}\label{sec:gimbalapp}
+
+\begin{droneapp}{Standard gimbal isolator}{gimbal}
+Gimbal and camera mass $m = \SI{0.50}{\kilo\gram}$, four elastomeric balls of
+$k_1 = \SI{1250}{\newton\per\metre}$ in parallel, so $k = \SI{5000}{\newton\per\metre}$.
+Initial state after a disturbance: $x_0 = \SI{2.0}{\milli\metre}$ (downward positive),
+$v_0 = \SI{0.30}{\metre\per\second}$.
+\end{droneapp}
+
+\paragraph{Natural frequency.} $\wz = \sqrt{k/m} = \SI{100}{\radian\per\second}$,
+$f_0 = \SI{15.92}{\hertz}$, $T = \SI{62.83}{\milli\second}$. Static sag
+$\delta_{st} = mg/k = \SI{0.981}{\milli\metre}$, and indeed
+$\sqrt{g/\delta_{st}} = \sqrt{9.81/0.000981} = 100$.
+
+\paragraph{Free response.} $A = \SI{3.606}{\milli\metre}$,
+$\phi = \operatorname{atan2}(-0.003, 0.002) = \SI{-0.9828}{\radian}$ ($-56.31^\circ$):
+\begin{align*}
+  x(t) &= 3.606\cos(100t - 0.9828)\ \si{\milli\metre},\\
+  v(t) &= -0.3606\sin(100t - 0.9828)\ \si{\metre\per\second},\\
+  a(t) &= -36.06\cos(100t-0.9828)\ \si{\metre\per\second\squared}.
+\end{align*}
+The first peak is at $t = 0.9828/100 = \SI{9.83}{\milli\second}$, and the plate first passes
+equilibrium at $t = (\pi/2 + 0.9828)/100 = \SI{25.54}{\milli\second}$. The energy is
+$E = \tfrac12 kA^2 = \SI{32.5}{\milli\joule}$ (Figure~\ref{fig:energy-gimbal}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\textwidth]{plot_sag_frequency.pdf}
+\caption{Natural frequency of a gravity-loaded isolator as a function of its static sag. Softer
+mounts (larger sag) give lower $f_0$ and better isolation, but larger camera movement during
+manoeuvres.}
+\label{fig:sag}
+\end{figure}
+
+\subsection{Why a low natural frequency isolates}\label{sec:isolation}
+
+When the airframe (the base) vibrates harmonically at frequency $f_{\text{exc}}$, the steady
+vibration transmitted to an undamped spring-mounted mass is reduced by the
+\textbf{transmissibility}
+\[
+  \mathrm{TR} = \frac{1}{|1 - r^2|}, \qquad r = \frac{f_{\text{exc}}}{f_0}.
+\]
+(This result comes from the forced oscillator, which you will meet in the next practical; we
+use it here only to motivate the choice of $f_0$.) Isolation ($\mathrm{TR}<1$) requires
+$r > \sqrt2$; near $r = 1$ the mount \emph{amplifies} vibration (resonance).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{plot_transmissibility.pdf}
+\caption{Undamped transmissibility. A gimbal mount isolates only when the excitation is more than
+$\sqrt2$ times its natural frequency. Real rubber adds damping, which limits the resonant peak.}
+\label{fig:transmissibility}
+\end{figure}
+
+\begin{keypoint}[Isolator design rule]
+Choose the mount stiffness so that the lowest significant excitation frequency is at least
+3--5 times the mount's natural frequency:
+\[
+  k \le m\left(\frac{2\pi f_{\text{exc}}}{r_{\min}}\right)^2 .
+\]
+But do not make $k$ too small: the static sag and the swing during manoeuvres grow as
+$1/k$ (Problem~A1 gives an upper limit on the amplitude).
+\end{keypoint}
+
+For the standard gimbal at hover, a 2-blade propeller at \SI{6000}{rpm} excites
+\SI{100}{\hertz} (shaft) and \SI{200}{\hertz} (blade pass). With $f_0 = \SI{15.92}{\hertz}$,
+$r = 6.28$ and $12.6$, and $\mathrm{TR} = 0.026$ and $0.0064$: less than 3\% of the shaft-rate
+vibration reaches the camera. Example~\ref{ex:w10} designs a stiffer mount.
+
+\section{Application 2: Slung-Load Pendulum under a Cargo Drone}\label{sec:slungapp}
+
+\begin{droneapp}{Standard slung load}{slung}
+A \SI{1.5}{\kilo\gram} parcel hangs on a $L = \SI{2.0}{\metre}$ cable beneath a hovering delivery
+drone. A gust displaces it to $\theta_0 = 8^\circ$ and it is released from rest.
+\end{droneapp}
+
+\paragraph{Linear model.} $\wz = \sqrt{9.81/2.0} = \SI{2.2147}{\radian\per\second}$,
+$T_0 = \SI{2.8370}{\second}$, $f_0 = \SI{0.3525}{\hertz}$, and
+\[
+  \theta(t) = 0.13963\cos(2.2147\,t)\ \text{rad}.
+\]
+\textbf{Swing size:} arc amplitude $L\theta_0 = \SI{0.2793}{\metre}$, horizontal amplitude
+$L\sin\theta_0 = \SI{0.2783}{\metre}$. \textbf{Peak rates:} angular speed
+$\wz\theta_0 = \SI{0.3092}{\radian\per\second}$, payload speed
+$L\wz\theta_0 = \SI{0.618}{\metre\per\second}$. \textbf{Energy:}
+$E = mgL(1-\cos\theta_0) = \SI{0.2864}{\joule}$, which corresponds to the payload rising
+\SI{19.5}{\milli\metre} at each end of the swing.
+
+\paragraph{Accuracy of the linear model.} The exact period is \SI{2.8405}{\second}, only
+\SI{0.12}{\percent} longer than $T_0$; Figure~\ref{fig:slung-xva} shows the linear and nonlinear
+solutions are practically indistinguishable at this amplitude.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\textwidth]{plot_slung_xva.pdf}
+\caption{Slung-load angle, angular velocity and angular acceleration over three periods: linear
+SHM model (solid) and nonlinear pendulum solved with \texttt{solve\_ivp} (dotted).}
+\label{fig:slung-xva}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_slung_energy.pdf}
+\caption{Energy exchange and closed phase-space orbit of the slung load (nonlinear model).}
+\label{fig:slung-energy}
+\end{figure}
+
+\begin{droneapp}{What the pilot (and the autopilot) should know}{slungpilot}
+\begin{itemize}
+  \item The swing period depends on cable length only: $T_0 = 2\pi\sqrt{L/g}$. Doubling the
+        cable multiplies the period by $\sqrt2$; a \SI{2}{\metre} cable swings once every
+        \SI{2.84}{\second}, a \SI{0.5}{\metre} cable once every \SI{1.42}{\second}.
+  \item A sudden stop from speed $V$ gives the payload an initial swing speed $V$ relative to
+        the hook, so the arc amplitude is $V/\wz = V\sqrt{L/g}$ (Problem~A2).
+  \item The payload's swing feeds back as a periodic horizontal force on the drone at
+        frequency $f_0$; a flight controller tuned to ``fight'' this can make things worse.
+        Input-shaping and swing-damping controllers are designed from exactly this $f_0$.
+\end{itemize}
+\end{droneapp}
+
+\section{Application 3: Propeller-Arm Natural Frequency and Resonance}\label{sec:arm}
+
+Each motor sits at the tip of an arm that behaves like a cantilever beam clamped at the
+centre plate. Rotor imbalance excites the arm at the \textbf{shaft rate} (1P) and blade
+aerodynamics at the \textbf{blade-pass rate} ($N_b$P, with $N_b$ blades). If the arm's natural
+frequency $f_n$ coincides with one of these, the arm resonates: vibration grows, the flight
+controller's gyroscopes are flooded with noise, and fatigue cracks can start.
+
+\paragraph{Lumped SHM model.} The tip stiffness of a cantilever of length $L$ is $k = 3EI/L^3$,
+and with the motor-plus-propeller mass $M$ at the tip,
+\[
+  M\ddot y + \frac{3EI}{L^3}\,y = 0, \qquad f_n = \frac{1}{2\pi}\sqrt{\frac{3EI}{ML^3}} .
+\]
+For a hollow circular tube of outer diameter $D$ and inner diameter $d$,
+$I = \pi(D^4 - d^4)/64$.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[>=Latex,scale=1.0]
+  \fill[pattern=north east lines,pattern color=dmGrey] (-0.5,-1.0) rectangle (0,1.0);
+  \draw[thick] (0,-1.0) -- (0,1.0);
+  \node[font=\small,rotate=90] at (-0.8,0) {centre plate (clamp)};
+  \draw[line width=5pt,dmGrey] (0,0) -- (7,0);
+  \draw[line width=3pt,dmNavy!60,dashed] (0,0) .. controls (3.5,0) and (5.5,-0.3) .. (7,-0.75);
+  \fill[dmNavy] (6.7,0.05) rectangle (7.3,0.55);
+  \draw[thick,fill=dmSky] (7,0.75) ellipse (1.6 and 0.12);
+  \node[font=\small,dmNavy] at (6.4,1.15) {motor + propeller, mass $M$};
+  \draw[<->,thick,dmRed] (7.6,0) -- (7.6,-0.75) node[midway,right] {$y$};
+  \draw[<->,thick] (0,-1.35) -- (7,-1.35) node[midway,below] {$L$};
+  \node[font=\small,align=center] at (3.2,0.55) {tube $D\times d$, modulus $E$};
+  \begin{scope}[shift={(11.2,0)}]
+    \fill[pattern=north east lines,pattern color=dmGrey] (-0.9,1.2) rectangle (0.9,1.45);
+    \draw[thick] (-0.9,1.2) -- (0.9,1.2);
+    \draw[decorate,decoration={zigzag,segment length=6pt,amplitude=5pt},thick,dmNavy] (0,1.2) -- (0,0);
+    \node[right,dmNavy,font=\small] at (0.25,0.6) {$k=\dfrac{3EI}{L^3}$};
+    \draw[thick,fill=dmTeal!80] (-0.6,-0.8) rectangle (0.6,0);
+    \node[white] at (0,-0.4) {$M$};
+  \end{scope}
+  \draw[->,thick,dmOrange] (9.2,-0.2) -- (10.3,-0.2);
+\end{tikzpicture}
+\caption{A drone arm as a cantilever with a tip mass, and its equivalent spring--mass model.}
+\label{fig:arm}
+\end{figure}
+
+\begin{droneapp}{Standard arm}{arm}
+Carbon-fibre tube $D = \SI{16}{\milli\metre}$, $d = \SI{14}{\milli\metre}$,
+$E = \SI{70}{\giga\pascal}$, $L = \SI{0.25}{\metre}$; motor + propeller $M = \SI{0.12}{\kilo\gram}$;
+2-blade propellers; normal operating range \SIrange{4800}{7200}{rpm}.
+\end{droneapp}
+
+\paragraph{Calculation.}
+$I = \pi(0.016^4 - 0.014^4)/64 = \SI{1.331e-9}{\metre\tothe{4}}$, $EI = \SI{93.19}{\newton\metre\squared}$,
+$k = 3EI/L^3 = \SI{17892}{\newton\per\metre}$, $\wz = \sqrt{17892/0.12} = \SI{386.1}{\radian\per\second}$,
+\[
+  f_n = \SI{61.5}{\hertz}.
+\]
+\textbf{Refinement:} the arm's own mass ($\SI{18.8}{\gram}$ for $\rho = \SI{1600}{\kilo\gram\per\metre\cubed}$)
+can be included by adding $33/140$ of it to $M$ (Rayleigh's method), giving $f_n = \SI{60.3}{\hertz}$,
+a 2\% correction.
+
+\paragraph{Resonance check.} Over the operating range the 1P excitation spans
+\SIrange{80}{120}{\hertz} and the 2P excitation \SIrange{160}{240}{\hertz}. The arm frequency
+\SI{61.5}{\hertz} lies below both bands: $f_n$ sits $1 - 61.5/80 = 23\%$ below the lower edge of the 1P band, comfortably more than the usual 15--20\% separation rule. The rotor passes through resonance only briefly during spin-up, at
+\SI{3687}{rpm} (1P) and \SI{1844}{rpm} (2P).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{plot_campbell.pdf}
+\caption{Resonance (Campbell-type) chart. Excitation lines 1P and 2P grow with rotor speed; the
+shaded boxes are the excitation frequencies inside the operating band. The \SI{0.25}{\metre} arm
+(\SI{61.5}{\hertz}) is clear of both boxes; the \SI{0.20}{\metre} arm (\SI{85.9}{\hertz}) sits inside
+the 1P box and would resonate in normal flight; the \SI{0.16}{\metre} arm (\SI{120.0}{\hertz}) sits on
+the edge of the 1P box.}
+\label{fig:campbell}
+\end{figure}
+
+\begin{warning}[Stiffer is not automatically safer]
+Shortening the arm to \SI{0.20}{\metre} raises $f_n$ by the factor $(0.25/0.20)^{1.5} = 1.398$ to
+\SI{85.9}{\hertz}, which falls right inside the 1P band. A ``stiffer, better'' change created a
+resonance. Natural-frequency placement must always be checked against the actual excitation
+spectrum. A common rule keeps $f_n$ at least 15--20\% away from every excitation band.
+\end{warning}
+
+\section{Measuring a Natural Frequency on a Real Drone}\label{sec:measure}
+
+Every number in this chapter came from a model, and every model must be checked against the
+aircraft. Fortunately SHM gives two simple experimental routes.
+
+\paragraph{1. Static sag.} Mount the camera and measure how far the plate sinks. By the keypoint of
+Section~\ref{sec:vertical}, $f_0 = \frac{1}{2\pi}\sqrt{g/\delta_{st}}$. A sag of \SI{1}{\milli\metre} means
+roughly \SI{16}{\hertz}. This works for any gravity-loaded linear mount.
+
+\paragraph{2. Tap test with the IMU.} With the motors off, tap the gimbal plate (or a motor at the
+tip of an arm) and record the onboard accelerometer or gyroscope at a high rate. Most flight-control
+firmware can log the inertial sensors at \SIrange{1}{8}{\kilo\hertz}. The free response rings at the
+natural frequency; a Fast Fourier Transform (FFT) of the log shows a sharp peak there.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_tap_test.pdf}
+\caption{Simulated tap test on the standard gimbal: accelerometer signal sampled at \SI{1}{\kilo\hertz}
+with sensor noise, a little rubber damping ($\zeta = 0.03$) and a residual \SI{100}{\hertz} rotor
+line. The FFT peak at \SI{16.0}{\hertz} (resolution \SI{0.5}{\hertz} for a \SI{2}{\second} record) matches
+the predicted $f_0 = \SI{15.92}{\hertz}$. The data are synthetic, generated by
+\texttt{make\_plots.py}.}
+\label{fig:tap}
+\end{figure}
+
+\begin{lstlisting}
+import numpy as np
+fs = 1000.0                                  # sample rate of the IMU log (Hz)
+a = np.loadtxt('imu_z.csv')                  # one column of accelerations (m/s^2)
+spec = np.abs(np.fft.rfft(a * np.hanning(a.size)))   # windowed magnitude spectrum
+freq = np.fft.rfftfreq(a.size, d=1/fs)       # frequency of each bin (Hz)
+print('natural frequency ~', freq[np.argmax(spec[1:]) + 1], 'Hz')   # skip the DC bin
+\end{lstlisting}
+
+\begin{note}[Frequency resolution]
+An FFT of a record of length $T_{\text{rec}}$ resolves frequencies to $1/T_{\text{rec}}$. To measure a
+\SI{16}{\hertz} mode to \SI{0.5}{\hertz} you need at least \SI{2}{\second} of data; the sample rate must
+also exceed twice the highest frequency of interest (the Nyquist criterion).
+\end{note}
+
+\begin{droneapp}{From measurement back to the model}{identify}
+If the measured frequency differs from the prediction, the SHM formula tells you what to change:
+the effective stiffness is $k = m(2\pi f_{\text{meas}})^2$. A measured \SI{14}{\hertz} on the
+\SI{0.5}{\kilo\gram} gimbal means $k = \SI{3869}{\newton\per\metre}$, so the rubber is about 23\% softer
+than the catalogue value, a common result because elastomer stiffness depends on temperature and
+on how much the balls are pre-compressed.
+\end{droneapp}
+
+
+%% =====================================================================
+\chapter{Worked Examples}\label{ch:worked}
+
+\begin{objectives}[How to read this chapter]
+The examples climb from routine initial value problems to complete drone design calculations.
+Each one is solved step by step. Every numerical answer has been reproduced by
+\texttt{scripts/verify\_answers.py}, and every symbolic answer has been checked with SymPy by
+substitution into the ODE and the initial conditions.
+\end{objectives}
+
+\section{Beginner Level}
+
+\begin{example}{Released from rest}{w1}
+Solve $\ddot x + 16x = 0$, $x(0) = 3$, $\dot x(0) = 0$. Find the period and frequency.
+
+\step{Step 1: characteristic equation.} $r^2 + 16 = 0 \Rightarrow r = \pm4\iu$, so $\wz = 4$.
+\step{Step 2: general solution.} $x = C_1\cos4t + C_2\sin4t$.
+\step{Step 3: initial conditions.} $x(0) = C_1 = 3$; $\dot x(0) = 4C_2 = 0\Rightarrow C_2 = 0$.
+\step{Step 4: period.} $T = 2\pi/4 = \pi/2 = \SI{1.5708}{\second}$, $f = 2/\pi = \SI{0.6366}{\hertz}$.
+\answer{$x(t) = 3\cos4t$, \ $T = \SI{1.5708}{\second}$, \ $f = \SI{0.6366}{\hertz}$.}
+\end{example}
+
+\begin{example}{Kicked from equilibrium}{w2}
+Solve $\ddot x + 9x = 0$, $x(0) = 0$, $\dot x(0) = 6$, and write the answer in amplitude--phase
+form.
+
+\step{Solution.} $\wz = 3$; $C_1 = x_0 = 0$, $C_2 = v_0/\wz = 2$, so $x = 2\sin3t$.
+In amplitude--phase form $A = 2$ and $\phi = \operatorname{atan2}(-2, 0) = -\pi/2$:
+$x = 2\cos(3t - \pi/2)$, which equals $2\sin3t$ by the identity $\cos(\theta-\pi/2) = \sin\theta$.
+\answer{$x(t) = 2\sin3t = 2\cos(3t-\pi/2)$.}
+\end{example}
+
+\begin{example}{A laboratory spring}{w3}
+A \SI{0.5}{\kilo\gram} mass on a spring of $k = \SI{200}{\newton\per\metre}$ is pulled
+\SI{5}{\centi\metre} from equilibrium and released. Find $\wz$, $f$, $T$, $v_{\max}$, $a_{\max}$,
+the energy, and the time and speed when it first reaches $x = A/2$.
+
+\step{Frequency.} $\wz = \sqrt{200/0.5} = \SI{20}{\radian\per\second}$,
+$f = 20/2\pi = \SI{3.183}{\hertz}$, $T = \SI{0.3142}{\second}$.
+\step{Peaks.} $v_{\max} = A\wz = 0.05\times20 = \SI{1.0}{\metre\per\second}$;
+$a_{\max} = A\wz^2 = 0.05\times400 = \SI{20}{\metre\per\second\squared}$.
+\step{Energy.} $E = \tfrac12kA^2 = \tfrac12(200)(0.05)^2 = \SI{0.25}{\joule}$.
+\step{Half amplitude.} $0.05\cos20t = 0.025 \Rightarrow 20t = \pi/3 \Rightarrow
+t = \pi/60 = \SI{0.05236}{\second}$ $(=T/6)$; speed $\wz\sqrt{A^2 - A^2/4} = 20\times0.0433 =
+\SI{0.866}{\metre\per\second}$.
+\answer{$\wz = 20$~rad/s, $f = 3.183$~Hz, $T = 0.3142$~s, $v_{\max} = 1.0$~m/s,
+$a_{\max} = 20$~m/s$^2$, $E = 0.25$~J; $x = A/2$ at $t = 0.05236$~s with speed $0.866$~m/s.}
+\end{example}
+
+\begin{example}{Converting to amplitude--phase form}{w4}
+Write $x(t) = 3\cos2t + 4\sin2t$ as $A\cos(2t + \phi)$.
+
+\step{Amplitude.} $A = \sqrt{3^2 + 4^2} = 5$.
+\step{Phase.} $\cos\phi = C_1/A = 3/5 > 0$, $\sin\phi = -C_2/A = -4/5 < 0$: fourth quadrant.
+$\phi = \operatorname{atan2}(-4, 3) = \SI{-0.9273}{\radian} = -53.13^\circ$.
+\step{Check.} $5\cos(2t - 0.9273) = 5(0.6\cos2t + 0.8\sin2t) = 3\cos2t + 4\sin2t$. \checkmark
+\answer{$x(t) = 5\cos(2t - 0.9273)$ (Figure~\ref{fig:superposition}).}
+\end{example}
+
+\section{Intermediate Level}
+
+\begin{example}{An IVP with an exact phase}{w5}
+Solve $\ddot x + 4x = 0$, $x(0) = 1$, $\dot x(0) = -2\sqrt3$, in amplitude--phase form.
+
+\step{Amplitude.} $\wz = 2$, $v_0/\wz = -\sqrt3$, $A = \sqrt{1 + 3} = 2$.
+\step{Phase.} $\cos\phi = x_0/A = \tfrac12$, $\sin\phi = -v_0/(A\wz) = 2\sqrt3/4 = \tfrac{\sqrt3}{2}$:
+first quadrant, $\phi = \pi/3$.
+\step{Check.} $x(0) = 2\cos(\pi/3) = 1$ \checkmark; $\dot x(0) = -4\sin(\pi/3) = -2\sqrt3$ \checkmark.
+\answer{$x(t) = 2\cos(2t + \pi/3)$.}
+\end{example}
+
+\begin{example}{The quadrant trap}{w6}
+Solve $\ddot x + 9x = 0$, $x(0) = -2$, $\dot x(0) = -6$, in amplitude--phase form.
+
+\step{Amplitude.} $\wz = 3$, $v_0/\wz = -2$, $A = \sqrt{4 + 4} = 2\sqrt2 = 2.8284$.
+\step{Naive phase (wrong).} $\tan\phi = -v_0/(\wz x_0) = 6/(-6) = -1$, and a calculator gives
+$\tan^{-1}(-1) = -\pi/4$. But then $x(0) = 2\sqrt2\cos(-\pi/4) = +2$, which is wrong.
+\step{Correct phase.} $\cos\phi = x_0/A = -1/\sqrt2 < 0$ and $\sin\phi = -v_0/(A\wz) = 6/(6\sqrt2) =
++1/\sqrt2 > 0$: \emph{second} quadrant, so $\phi = 3\pi/4 = \operatorname{atan2}(1/\sqrt2, -1/\sqrt2)$.
+\step{Check.} $x(0) = 2\sqrt2\cos(3\pi/4) = -2$ \checkmark;
+$\dot x(0) = -6\sqrt2\sin(3\pi/4) = -6$ \checkmark.
+\answer{$x(t) = 2\sqrt2\cos(3t + 3\pi/4)$. The naive arctangent is off by exactly $\pi$.}
+\end{example}
+
+\begin{example}{Energy bookkeeping}{w7}
+A \SI{0.2}{\kilo\gram} mass on a spring of $k = \SI{80}{\newton\per\metre}$ oscillates with
+amplitude \SI{5}{\centi\metre}. Find the total energy, and the speed, kinetic and potential
+energy at $x = \SI{3}{\centi\metre}$. Where is $K = U$?
+
+\step{Energy.} $\wz = \sqrt{80/0.2} = 20$~rad/s; $E = \tfrac12(80)(0.05)^2 = \SI{0.100}{\joule}$.
+\step{At $x = 0.03$.} $U = \tfrac12(80)(0.03)^2 = \SI{0.036}{\joule}$, $K = E - U = \SI{0.064}{\joule}$,
+$v = \wz\sqrt{A^2 - x^2} = 20\sqrt{0.0025 - 0.0009} = 20(0.04) = \SI{0.80}{\metre\per\second}$.
+Check: $\tfrac12(0.2)(0.8)^2 = 0.064$ \checkmark.
+\step{Equal shares.} $K = U$ when $x = A/\sqrt2 = \SI{3.536}{\centi\metre}$.
+\answer{$E = 0.100$~J; at $x = 3$~cm: $v = 0.80$~m/s, $K = 0.064$~J, $U = 0.036$~J; $K=U$ at
+$x = \pm3.536$~cm.}
+\end{example}
+
+\begin{example}{Reading phase relationships}{w8}
+For $x = A\cos4t$, find the first times at which (a) $x = 0$, (b) $v$ is most negative,
+(c) $a$ is most positive, and (d) the period.
+
+\step{Solution.} $T = 2\pi/4 = \SI{1.5708}{\second}$. (a) $4t = \pi/2$: $t = \SI{0.3927}{\second}$
+$(T/4)$. (b) $v = -4A\sin4t$ is most negative when $\sin4t = 1$: the same instant,
+$t = \SI{0.3927}{\second}$; top speed occurs at the centre. (c) $a = -16A\cos4t$ is most positive
+when $\cos4t = -1$: $t = \pi/4 = \SI{0.7854}{\second}$ $(T/2)$, at $x = -A$.
+\answer{(a) and (b) $0.3927$~s; (c) $0.7854$~s; (d) $T = 1.5708$~s.}
+\end{example}
+
+\section{Advanced Level: Drone Design}
+
+\begin{example}{Complete solution for the gimbal isolator}{w9}
+For the standard gimbal ($m = \SI{0.5}{\kilo\gram}$, $4\times\SI{1250}{\newton\per\metre}$,
+$x_0 = \SI{2}{\milli\metre}$, $v_0 = \SI{0.30}{\metre\per\second}$) find $\wz$, $f_0$, $T$, static sag,
+$x(t)$, $v(t)$, $a(t)$, the peak values, the energy, and the times of the first peak and the first
+zero crossing.
+
+\step{System.} $k = \SI{5000}{\newton\per\metre}$, $\wz = \SI{100}{\radian\per\second}$,
+$f_0 = \SI{15.915}{\hertz}$, $T = \SI{62.83}{\milli\second}$,
+$\delta_{st} = 0.5(9.81)/5000 = \SI{0.981}{\milli\metre}$.
+\step{Constants.} $C_1 = x_0 = \SI{2}{\milli\metre}$, $C_2 = v_0/\wz = \SI{3}{\milli\metre}$;
+$A = \sqrt{2^2+3^2} = \sqrt{13} = \SI{3.6056}{\milli\metre}$;
+$\phi = \operatorname{atan2}(-3, 2) = \SI{-0.98279}{\radian}$ $(-56.31^\circ)$.
+\step{Solution.}
+$x = 3.6056\cos(100t - 0.98279)$~mm,
+$v = -0.36056\sin(100t - 0.98279)$~m/s,
+$a = -36.056\cos(100t - 0.98279)$~m/s$^2$.
+\step{Peaks.} $v_{\max} = \SI{0.3606}{\metre\per\second}$, $a_{\max} = \SI{36.06}{\metre\per\second\squared} = 3.68g$.
+\step{Energy.} $E = \tfrac12(5000)(3.6056\times10^{-3})^2 = \SI{32.5}{\milli\joule}$.
+\step{Times.} First peak when $100t - 0.98279 = 0$: $t = \SI{9.83}{\milli\second}$. First zero when
+$100t - 0.98279 = \pi/2$: $t = \SI{25.54}{\milli\second}$.
+\step{Numerical check.} RK4 with $h = \SI{0.1}{\milli\second}$ agrees with the formula to
+\SI{5.5e-12}{\metre} over \SI{0.2}{\second}.
+\answer{$x(t) = 3.606\cos(100t - 0.983)$~mm; $f_0 = 15.92$~Hz; $v_{\max} = 0.361$~m/s;
+$a_{\max} = 36.1$~m/s$^2$; $E = 32.5$~mJ; first peak $9.83$~ms; first zero $25.54$~ms.}
+\end{example}
+
+\begin{example}{Selecting isolator stiffness}{w10}
+A \SI{0.5}{\kilo\gram} gimbal must have $f_0 = \SI{20}{\hertz}$. (a) Find the total and per-ball
+stiffness for four balls. (b) At hover the 2-blade propellers spin at \SI{6000}{rpm}. Find the
+transmissibility at the shaft and blade-pass frequencies.
+
+\step{(a)} $k = m(2\pi f_0)^2 = 0.5(40\pi)^2 = \SI{7896}{\newton\per\metre}$; per ball
+$\SI{1974}{\newton\per\metre}$.
+\step{(b) Shaft rate.} $f_{\text{exc}} = 6000/60 = \SI{100}{\hertz}$, $r = 5$,
+$\mathrm{TR} = 1/(25-1) = 0.0417$: \SI{95.8}{\percent} isolation.
+\step{Blade pass.} $f_{\text{exc}} = \SI{200}{\hertz}$, $r = 10$, $\mathrm{TR} = 1/99 = 0.0101$.
+\answer{$k = 7896$~N/m ($1974$~N/m per ball); TR $= 0.042$ at 100~Hz and $0.010$ at 200~Hz.}
+\end{example}
+
+\begin{example}{Slung-load swing}{w11}
+For the standard slung load ($L = \SI{2}{\metre}$, $\theta_0 = 8^\circ$, released from rest,
+$m = \SI{1.5}{\kilo\gram}$) find $T_0$, the arc and horizontal amplitudes, peak angular speed,
+peak payload speed, energy, and the error of the small-angle period.
+
+\step{Linear model.} $\theta_0 = 8\pi/180 = 0.139626$~rad; $\wz = \sqrt{9.81/2} = 2.21472$~rad/s;
+$T_0 = 2\pi/\wz = \SI{2.8370}{\second}$; $\theta(t) = 0.139626\cos(2.21472t)$.
+\step{Amplitudes.} Arc $L\theta_0 = \SI{0.2793}{\metre}$; horizontal $L\sin\theta_0 = \SI{0.2783}{\metre}$.
+\step{Peak rates.} $\dot\theta_{\max} = \wz\theta_0 = \SI{0.3092}{\radian\per\second}$;
+$v_{\max} = L\dot\theta_{\max} = \SI{0.6185}{\metre\per\second}$.
+\step{Energy.} $E = mgL(1-\cos\theta_0) = 1.5(9.81)(2)(0.009732) = \SI{0.2864}{\joule}$.
+\step{Large-angle check.} $T = T_0(1 + \theta_0^2/16 + \cdots) = \SI{2.8405}{\second}$, which matches the
+elliptic-integral value; the small-angle period is \SI{0.122}{\percent} short.
+\answer{$T_0 = 2.837$~s; arc amplitude $0.279$~m; $\dot\theta_{\max} = 0.309$~rad/s;
+$v_{\max} = 0.618$~m/s; $E = 0.286$~J; period error $0.12\%$.}
+\end{example}
+
+\begin{example}{Propeller-arm resonance check}{w12}
+For the standard arm (Section~\ref{sec:arm}) find $f_n$ and check it against the
+\SIrange{4800}{7200}{rpm} operating band of a 2-blade rotor. Repeat for $L = \SI{0.20}{\metre}$.
+
+\step{Section property.} $I = \tfrac{\pi}{64}(0.016^4 - 0.014^4) = \SI{1.3312e-9}{\metre\tothe{4}}$;
+$EI = 70\times10^9 \times 1.3312\times10^{-9} = \SI{93.19}{\newton\metre\squared}$.
+\step{Stiffness and frequency.} $k = 3(93.19)/0.25^3 = \SI{17892}{\newton\per\metre}$;
+$\wz = \sqrt{17892/0.12} = \SI{386.1}{\radian\per\second}$; $f_n = \SI{61.46}{\hertz}$.
+\step{Excitation bands.} 1P: \SIrange{80}{120}{\hertz}; 2P: \SIrange{160}{240}{\hertz}. $f_n$ is
+below both; the lowest 1P frequency is 1.30 times $f_n$: \textbf{safe}.
+\step{Shorter arm.} $k \propto L^{-3}$, so $f_n \propto L^{-3/2}$:
+$f_n = 61.46\times(0.25/0.20)^{1.5} = \SI{85.89}{\hertz}$, \textbf{inside} the 1P band. Resonance at
+$60\times85.89 = \SI{5153}{rpm}$, a normal cruise speed: \textbf{unsafe}.
+\answer{$f_n = 61.5$~Hz (safe); with $L = 0.20$~m, $f_n = 85.9$~Hz (resonates at $\approx5150$~rpm).}
+\end{example}
+
+\begin{example}{Releasing the camera onto its mounts}{w15}
+The standard gimbal ($m = \SI{0.5}{\kilo\gram}$, $k = \SI{5000}{\newton\per\metre}$) is held so that the
+isolators are unstretched and then released from rest. Describe the motion.
+
+\step{Equilibrium.} The plate will oscillate about the static equilibrium, which is
+$\delta_{st} = mg/k = \SI{0.981}{\milli\metre}$ below the release point.
+\step{Initial conditions} (relative to equilibrium, downward positive):
+$x_0 = -\SI{0.981}{\milli\metre}$, $v_0 = 0$.
+\step{Solution.} $x(t) = -0.981\cos(100t)$~mm: the plate drops to $x = +\SI{0.981}{\milli\metre}$,
+i.e.\ the isolators stretch to $2\delta_{st} = \SI{1.962}{\milli\metre}$, twice the static sag.
+\step{Interesting values.} $a(0) = \delta_{st}\wz^2 = \SI{9.81}{\metre\per\second\squared}$: at the instant
+of release the plate is in free fall, as it must be because the springs exert no force yet.
+Peak speed $\delta_{st}\wz = \SI{0.0981}{\metre\per\second}$; peak isolator force $k\cdot2\delta_{st} =
+\SI{9.81}{\newton} = 2mg$.
+\answer{$x = -0.981\cos100t$~mm about equilibrium; maximum stretch $1.962$~mm; a sudden release
+doubles the static load on the mounts.}
+\end{example}
+
+\begin{example}{Identifying a mount from a measured signal}{w16}
+An accelerometer on a \SI{0.45}{\kilo\gram} gimbal plate records an undamped-looking vibration that
+completes 40 cycles in \SI{2.0}{\second} with peak acceleration \SI{12.0}{\metre\per\second\squared}.
+Find $f_0$, $\wz$, the displacement amplitude, the peak speed and the mount stiffness.
+
+\step{Frequency.} $f_0 = 40/2.0 = \SI{20}{\hertz}$; $\wz = 2\pi f_0 = \SI{125.66}{\radian\per\second}$.
+\step{Amplitude.} $a_{\max} = A\wz^2\Rightarrow A = 12.0/125.66^2 = \SI{0.760}{\milli\metre}$.
+\step{Peak speed.} $v_{\max} = a_{\max}/\wz = \SI{0.0955}{\metre\per\second}$.
+\step{Stiffness.} $k = m\wz^2 = 0.45\times15791 = \SI{7106}{\newton\per\metre}$.
+\answer{$f_0 = 20$~Hz, $A = 0.760$~mm, $v_{\max} = 0.0955$~m/s, $k = 7106$~N/m.}
+\end{example}
+
+\begin{example}{How long can we trust the small-angle model?}{w17}
+A payload on a \SI{1.2}{\metre} cable is released from $20^\circ$. Compare the linear and nonlinear
+periods, and estimate how far the linear prediction is out of step after ten swings.
+
+\step{Linear.} $T_0 = 2\pi\sqrt{1.2/9.81} = \SI{2.1975}{\second}$.
+\step{Nonlinear.} $\theta_0 = 0.34907$~rad; $T = T_0(1 + \theta_0^2/16 + 11\theta_0^4/3072) =
+\SI{2.2144}{\second}$, which equals the elliptic-integral value to four decimals: \SI{0.77}{\percent} longer.
+\step{Drift.} After $t = 10T_0$ the real payload has completed only $10\,T_0/T = 9.924$ cycles; it lags
+by $0.076$ of a cycle ($27.4^\circ$ of phase). The numerical solution gives $\theta(10T_0) = 17.8^\circ$,
+not the $20^\circ$ the linear model predicts.
+\answer{$T_0 = 2.1975$~s, $T = 2.2144$~s ($+0.77\%$); after ten periods the linear model is
+$27^\circ$ of phase ahead.}
+\end{example}
+
+\begin{example}{Euler versus RK4 energy after 100 steps}{w13}
+For $\ddot x + x = 0$, $x(0) = 1$, $\dot x(0) = 0$, $h = 0.1$, predict the energy ratio
+$\mathcal E_{100}/\mathcal E_0$ for Euler's method and for RK4.
+
+\step{Euler.} Factor per step $1 + h^2\wz^2 = 1.01$; after 100 steps $1.01^{100} = 2.7048$.
+The simulated value is the same, 2.7048: Euler has almost tripled the energy in 1.6 periods.
+\step{RK4.} $|R(0.1\iu)|^2 = 1 - 10^{-6}/72 + 10^{-8}/576 = 0.999\,999\,986\,13$; after 100 steps
+$0.999\,998\,61$. The energy has changed by \num{1.4e-6} (0.00014\%).
+\answer{Euler: $\times2.705$. RK4: $\times0.9999986$.}
+\end{example}
+
+\begin{example}{One RK4 step by hand}{w14}
+Perform one RK4 step with $h = 0.1$ for $\dot x = v$, $\dot v = -x$, $x(0) = 1$, $v(0) = 0$.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}l l l l@{}}
+\toprule
+Stage & state used $(x, v)$ & $\mathbf k = (v,\,-x)$ & \\
+\midrule
+$\mathbf k_1$ & $(1,\ 0)$ & $(0,\ -1)$ &\\
+$\mathbf k_2$ & $(1,\ 0) + 0.05\,\mathbf k_1 = (1,\ -0.05)$ & $(-0.05,\ -1)$ &\\
+$\mathbf k_3$ & $(1,\ 0) + 0.05\,\mathbf k_2 = (0.9975,\ -0.05)$ & $(-0.05,\ -0.9975)$ &\\
+$\mathbf k_4$ & $(1,\ 0) + 0.1\,\mathbf k_3 = (0.995,\ -0.09975)$ & $(-0.09975,\ -0.995)$ &\\
+\bottomrule
+\end{tabular}
+\end{center}
+\step{Update.}
+$x_1 = 1 + \tfrac{0.1}{6}\big(0 - 0.1 - 0.1 - 0.09975\big) = 0.99500417$,\quad
+$v_1 = 0 + \tfrac{0.1}{6}\big(-1 - 2 - 1.995 - 0.995\big) = -0.09983333$.
+\step{Compare.} Exact: $\cos0.1 = 0.99500417$, $-\sin0.1 = -0.09983342$. Error in $x$:
+\num{1.4e-9}.
+\answer{$(x_1, v_1) = (0.99500417,\ -0.09983333)$.}
+\end{example}
+
+%% =====================================================================
+\chapter{Laboratory Procedure and Python Implementation}\label{ch:lab}
+
+\begin{objectives}[Aim]
+To solve the SHM equation analytically with SymPy and numerically with RK4 and
+\texttt{scipy.\allowbreak integrate.\allowbreak solve\_ivp}; to plot displacement, velocity and acceleration versus
+time on synchronised axes, together with energy and phase-space plots; and to apply the model to
+a drone gimbal vibration isolator and a suspended payload.
+\end{objectives}
+
+\paragraph{Apparatus.} A computer with a web browser and a Google account (Google Colab), or a
+local Python~3 installation with NumPy, SciPy, SymPy and Matplotlib. The notebook
+\texttt{Practical3\_\allowbreak SHM\_\allowbreak Drone\_\allowbreak Vibrations.ipynb}. A scientific calculator.
+
+\section{Procedure}
+\begin{enumerate}[label=\textbf{\arabic*.}]
+  \item Open \url{https://colab.research.google.com}, choose \emph{File $\to$ Upload notebook} and
+        upload \texttt{Practical3\_\allowbreak SHM\_\allowbreak Drone\_\allowbreak Vibrations.ipynb}.
+  \item Run the set-up cell (imports, plotting style, constant $g$). No installation is needed:
+        every library is pre-installed on Colab.
+  \item Read the theory, algorithm and flowchart cells.
+  \item \textbf{Analytical solution.} Run the SymPy cell. Confirm that \texttt{dsolve} returns
+        $x_0\cos\wz t + (v_0/\wz)\sin\wz t$ and that the residual of the amplitude--phase form is zero.
+  \item \textbf{Numerical solution.} Run the RK4 cell and the \texttt{solve\_ivp} cell for the
+        standard gimbal. Record the values in Observation Table~1.
+  \item \textbf{Plots.} Produce the stacked $x$--$v$--$a$ plot, the energy plot and the phase
+        portrait. Read $A$, $T$, $v_{\max}$ and $a_{\max}$ from the plots and compare with the formulas.
+  \item \textbf{Energy drift.} Run the Euler-versus-RK4 cell and fill Observation Table~2.
+  \item \textbf{Slung load.} Run the pendulum cells for $\theta_0 = 8^\circ$ and then for larger angles.
+        Fill Observation Table~3.
+  \item \textbf{Your design.} Change the gimbal mass or the ball stiffness (your group's values)
+        and record the new $f_0$, $A$ and transmissibility at \SI{100}{\hertz}.
+  \item Write the result and answer the viva questions.
+\end{enumerate}
+
+\section{Python Code Walk-Through}
+
+\subsection{Parameters and exact solution}
+\begin{lstlisting}
+import numpy as np
+
+m, k_ball, n_balls = 0.50, 1250.0, 4     # gimbal mass (kg), stiffness per ball (N/m)
+k  = n_balls * k_ball                    # parallel springs: k = 5000 N/m
+w0 = np.sqrt(k / m)                      # natural angular frequency (rad/s)
+f0, T = w0 / (2*np.pi), 2*np.pi / w0     # natural frequency (Hz), period (s)
+x0, v0 = 2.0e-3, 0.30                    # initial displacement (m) and velocity (m/s)
+
+A   = np.hypot(x0, v0 / w0)              # amplitude
+phi = np.arctan2(-v0 / w0, x0)           # phase with the correct quadrant
+
+def exact(t):
+    """Exact displacement, velocity and acceleration of SHM."""
+    x = A * np.cos(w0 * t + phi)
+    v = -A * w0 * np.sin(w0 * t + phi)
+    a = -w0**2 * x
+    return x, v, a
+\end{lstlisting}
+
+\subsection{SymPy verification}
+\begin{lstlisting}
+import sympy as sp
+t = sp.symbols('t', real=True)
+X = sp.Function('x')
+sol = sp.dsolve(sp.Eq(X(t).diff(t, 2) + 100**2 * X(t), 0), X(t),
+                ics={X(0): sp.Rational(2, 1000), X(t).diff(t).subs(t, 0): sp.Rational(3, 10)})
+x_sym = sol.rhs                                         # 0.002 cos 100t + 0.003 sin 100t
+residual = sp.simplify(x_sym.diff(t, 2) + 100**2 * x_sym)
+print(x_sym, '   residual =', residual)                 # residual = 0
+\end{lstlisting}
+
+\subsection{RK4 for the state vector}
+\begin{lstlisting}
+def shm_rhs(t, y):
+    """Right-hand side of the first-order system y = [x, v]."""
+    x, v = y
+    return np.array([v, -w0**2 * x])
+
+def rk4(f, t0, y0, h, n):
+    """Classical fixed-step RK4; returns times and an (n+1) x 2 state array."""
+    t = t0 + h * np.arange(n + 1)
+    Y = np.zeros((n + 1, len(y0))); Y[0] = y0
+    for i in range(n):
+        k1 = f(t[i],         Y[i])
+        k2 = f(t[i] + h / 2, Y[i] + h / 2 * k1)
+        k3 = f(t[i] + h / 2, Y[i] + h / 2 * k2)
+        k4 = f(t[i] + h,     Y[i] + h * k3)
+        Y[i + 1] = Y[i] + h / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
+    return t, Y
+
+h = 0.5e-3                                    # 0.5 ms, about T/125
+t, Y = rk4(shm_rhs, 0.0, np.array([x0, v0]), h, int(round(3 * T / h)))
+x_num, v_num = Y[:, 0], Y[:, 1]
+a_num = -w0**2 * x_num
+print('max |x error| =', np.max(np.abs(x_num - exact(t)[0])))
+\end{lstlisting}
+
+\subsection{Synchronised plots}
+\begin{lstlisting}
+import matplotlib.pyplot as plt
+fig, ax = plt.subplots(3, 1, sharex=True, figsize=(9, 8))   # shared time axis
+ax[0].plot(t * 1e3, x_num * 1e3);  ax[0].set_ylabel('x (mm)')
+ax[1].plot(t * 1e3, v_num);        ax[1].set_ylabel('v (m/s)')
+ax[2].plot(t * 1e3, a_num);        ax[2].set_ylabel('a (m/s^2)')
+ax[2].set_xlabel('t (ms)')
+for a_ in ax: a_.axhline(0, color='k', lw=0.6); a_.grid(alpha=0.3)
+plt.show()
+
+K, U = 0.5 * m * v_num**2, 0.5 * k * x_num**2           # energies
+print('energy drift =', np.max(np.abs(K + U - (K + U)[0])) / (K + U)[0])
+\end{lstlisting}
+
+\section{Observation Tables}
+
+Values for the standard gimbal are filled in as a model; record your own group's run in the last
+column.
+
+\begin{table}[H]
+\centering
+\caption*{\textbf{Observation Table 1:} gimbal isolator, $m = \SI{0.5}{\kilo\gram}$,
+$k = \SI{5000}{\newton\per\metre}$, $x_0 = \SI{2}{\milli\metre}$, $v_0 = \SI{0.3}{\metre\per\second}$,
+RK4 with $h = \SI{0.5}{\milli\second}$.}
+\small
+\renewcommand{\arraystretch}{1.15}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}r r r r r r r c c@{}}
+\toprule
+$t$ (ms) & $x$ (mm) & $v$ (m/s) & $a$ (m/s$^2$) & $K$ (mJ) & $U$ (mJ) & $E$ (mJ) & $|x_{\text{RK4}}-x|$ (m) & Your $x$\\
+\midrule
+0  & 2.0000  & 0.3000  & $-20.000$ & 22.500 & 10.000 & 32.500 & 0 & \rule{1.4cm}{0.4pt}\\
+5  & 3.1934  & 0.1674  & $-31.934$ & 7.005  & 25.495 & 32.500 & \num{4.7e-11} & \rule{1.4cm}{0.4pt}\\
+10 & 3.6050  & $-0.0062$ & $-36.050$ & 0.010 & 32.490 & 32.500 & \num{4.6e-12} & \rule{1.4cm}{0.4pt}\\
+15 & 3.1340  & $-0.1783$ & $-31.340$ & 7.946 & 24.554 & 32.500 & \num{1.3e-10} & \rule{1.4cm}{0.4pt}\\
+20 & 1.8956  & $-0.3067$ & $-18.956$ & 23.517 & 8.983 & 32.500 & \num{3.1e-10} & \rule{1.4cm}{0.4pt}\\
+25 & 0.1931  & $-0.3600$ & $-1.931$  & 32.407 & 0.093 & 32.500 & \num{4.7e-10} & \rule{1.4cm}{0.4pt}\\
+30 & $-1.5566$ & $-0.3252$ & 15.566 & 26.442 & 6.058 & 32.500 & \num{5.2e-10} & \rule{1.4cm}{0.4pt}\\
+40 & $-3.5777$ & $-0.0447$ & 35.777 & 0.500  & 32.000 & 32.500 & \num{1.2e-10} & \rule{1.4cm}{0.4pt}\\
+50 & $-2.3094$ & 0.2769  & 23.094 & 19.166 & 13.334 & 32.500 & \num{7.0e-10} & \rule{1.4cm}{0.4pt}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption*{\textbf{Observation Table 2:} energy ratio $\mathcal E_n/\mathcal E_0$ for $\ddot x + x = 0$,
+$h = 0.1$.}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}r r r r r c@{}}
+\toprule
+$t$ & Euler & RK4 & $x$ RK4 & $x$ exact & Your RK4 ratio\\
+\midrule
+1   & 1.104622 & 0.99999986 & 0.540303 & 0.540302 & \rule{2cm}{0.4pt}\\
+5   & 1.644632 & 0.99999931 & 0.283658 & 0.283662 & \rule{2cm}{0.4pt}\\
+10  & 2.704814 & 0.99999861 & $-0.839075$ & $-0.839072$ & \rule{2cm}{0.4pt}\\
+20  & 7.316018 & 0.99999723 & 0.408097 & 0.408082 & \rule{2cm}{0.4pt}\\
+50  & 144.77   & 0.99999306 & 0.964952 & 0.964966 & \rule{2cm}{0.4pt}\\
+100 & 20959    & 0.99998613 & 0.862271 & 0.862319 & \rule{2cm}{0.4pt}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption*{\textbf{Observation Table 3:} slung-load period, $L = \SI{2}{\metre}$, linear $T_0$ versus
+nonlinear $T$.}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}c c c c c@{}}
+\toprule
+$\theta_0$ & $T_0$ (s) & $T$ nonlinear (s) & difference & Your $T$ (s)\\
+\midrule
+$5^\circ$  & 2.8370 & 2.8384 & 0.048\% & \rule{2cm}{0.4pt}\\
+$8^\circ$  & 2.8370 & 2.8405 & 0.122\% & \rule{2cm}{0.4pt}\\
+$15^\circ$ & 2.8370 & 2.8492 & 0.430\% & \rule{2cm}{0.4pt}\\
+$30^\circ$ & 2.8370 & 2.8864 & 1.741\% & \rule{2cm}{0.4pt}\\
+$45^\circ$ & 2.8370 & 2.9504 & 3.997\% & \rule{2cm}{0.4pt}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Mini-Project: Design Your Own Gimbal Mount}
+\begin{labsheet}{Mini-project}
+A new \SI{0.65}{\kilo\gram} camera must be isolated from a \SI{120}{\hertz} shaft-rate vibration with
+$\mathrm{TR}\le 0.05$, and its free swing after a \SI{0.2}{\metre\per\second} disturbance from
+equilibrium must stay below \SI{3}{\milli\metre}.
+\begin{enumerate}[label=(\alph*)]
+  \item From $\mathrm{TR} = 1/(r^2-1)\le0.05$ find the minimum $r$ and the maximum $f_0$.
+  \item From $A = v_0/\wz\le\SI{3}{\milli\metre}$ find the minimum $\wz$.
+  \item Find the admissible range of total stiffness $k$ and choose four commercial balls.
+  \item Simulate your design in the notebook and include the three standard plots.
+\end{enumerate}
+\emph{(Check: $r\ge\sqrt{21} = 4.583$, $f_0\le\SI{26.2}{\hertz}$; $\wz\ge\SI{66.7}{\radian\per\second}$,
+i.e.\ $f_0\ge\SI{10.6}{\hertz}$; so $\SI{2889}{\newton\per\metre}\le k\le\SI{17596}{\newton\per\metre}$.)}
+\end{labsheet}
+
+\section{Result}
+\begin{keypoint}[Result]
+\begin{enumerate}[label=\arabic*.]
+  \item The SHM equation $\ddot x + \wz^2 x = 0$ was solved analytically (characteristic roots
+        $\pm\iu\wz$, $x = A\cos(\wz t+\phi)$, confirmed by SymPy) and numerically (RK4 and
+        \texttt{solve\_ivp}); with $h = \SI{0.5}{\milli\second}$ the two agree to within \SI{4}{\nano\metre} over three periods of the gimbal motion.
+  \item For the standard gimbal isolator: $f_0 = \SI{15.92}{\hertz}$, $A = \SI{3.606}{\milli\metre}$,
+        $v_{\max} = \SI{0.361}{\metre\per\second}$, $a_{\max} = \SI{36.1}{\metre\per\second\squared}$,
+        $E = \SI{32.5}{\milli\joule}$ constant.
+  \item The graphs show $v$ leading $x$ by $\pi/2$ and $a$ in antiphase with $x$; the phase
+        portrait is a closed ellipse.
+  \item For the slung load ($L = \SI{2}{\metre}$, $8^\circ$): $T_0 = \SI{2.837}{\second}$; the
+        small-angle model is accurate to \SI{0.12}{\percent}.
+\end{enumerate}
+\end{keypoint}
+
+\section{Precautions and Sources of Error}
+\begin{itemize}
+  \item Use radians in all trigonometric functions; convert degrees with \texttt{np.radians}.
+  \item Use \texttt{np.arctan2}, never \texttt{np.arctan}, for the phase.
+  \item Resolve each period with at least 20 time steps; check the energy drift.
+  \item Set tight tolerances in \texttt{solve\_ivp} (\texttt{rtol=1e-10}, \texttt{atol} below the
+        smallest displacement of interest).
+  \item Remember the model's limits: real isolators have damping and nonlinearity; a real
+        cable stretches and a real drone moves.
+  \item Keep units consistent: millimetres in plots, metres in calculations.
+\end{itemize}
+
+\section{Viva-Voce Questions}
+\begin{enumerate}[label=\textbf{Q\arabic*.}]
+  \item What is the defining property of simple harmonic motion?
+  \item Why does the SHM equation need two initial conditions?
+  \item What are the roots of the characteristic equation of $\ddot x + 25x = 0$, and why do
+        complex roots give real oscillating solutions?
+  \item Why is the period of SHM independent of the amplitude?
+  \item By how much does velocity lead displacement? Acceleration?
+  \item Where in the cycle is the speed greatest? Where is the acceleration greatest?
+  \item Show that the total energy is constant. At what displacement are $K$ and $U$ equal?
+  \item What shape is the phase trajectory of SHM, and in which direction is it traversed?
+  \item Why does gravity not change the frequency of a vertical spring?
+  \item State the small-angle approximation. How large is the period error at $10^\circ$?
+  \item Why does Euler's method fail for oscillators, and why is RK4 acceptable?
+  \item Why must a gimbal mount have a natural frequency well \emph{below} the propeller frequency?
+  \item A designer shortens a drone arm to make it stiffer. Could this cause resonance? Explain.
+  \item What does a spiral in a numerically computed phase portrait tell you?
+\end{enumerate}
+
+%% =====================================================================
+\chapter{Practice Problem Bank}\label{ch:problems}
+
+\begin{objectives}[How to use the problem bank]
+Problems are graded \textbf{Beginner} (direct use of the formulas), \textbf{Intermediate}
+(initial value problems, phase, energy, simple drone models) and \textbf{Advanced} (design,
+large-angle effects, numerical analysis). Answers are in Chapter~\ref{ch:answers}. Take
+$g = \SI{9.81}{\metre\per\second\squared}$.
+\end{objectives}
+
+\section{Beginner}
+\begin{enumerate}[label=\textbf{B\arabic*.},leftmargin=2.6em]
+  \item Find the general solution of $\ddot x + 25x = 0$, its angular frequency and its period.
+  \item Solve $\ddot x + 49x = 0$, $x(0) = 2$, $\dot x(0) = 0$.
+  \item Solve $\ddot x + \pi^2x = 0$, $x(0) = 0$, $\dot x(0) = \pi$. What is the period?
+  \item A \SI{2}{\kilo\gram} mass hangs on a spring of \SI{50}{\newton\per\metre}. Find $\wz$, $f$ and $T$.
+  \item A \SI{0.3}{\kilo\gram} mass stretches a spring by \SI{2.45}{\centi\metre}. Find $k$, $\wz$ and $f$.
+  \item A body performs SHM with amplitude \SI{4}{\centi\metre} at \SI{5}{\hertz}. Find
+        $v_{\max}$ and $a_{\max}$.
+  \item Find the period of a simple pendulum of length \SI{0.994}{\metre}.
+  \item Write $5\cos(3t - \pi/6)$ in the form $C_1\cos3t + C_2\sin3t$.
+  \item Solve the characteristic equation $r^2 + 36 = 0$.
+  \item A spring of $k = \SI{100}{\newton\per\metre}$ oscillates with amplitude \SI{10}{\centi\metre}.
+        Find $E$, and $U$ and $K$ at $x = \SI{5}{\centi\metre}$.
+  \item Use Euler's formula to write $\e^{\iu\pi/3}$ in the form $a + \iu b$.
+  \item For $x = 4\cos5t$, find $\ddot x(0)$.
+\end{enumerate}
+
+\section{Intermediate}
+\begin{enumerate}[label=\textbf{I\arabic*.},leftmargin=2.6em]
+  \item Solve $\ddot x + 4x = 0$, $x(0) = \sqrt3$, $\dot x(0) = 2$, in amplitude--phase form.
+  \item Solve $\ddot x + x = 0$, $x(0) = -1$, $\dot x(0) = -\sqrt3$, in amplitude--phase form.
+        (Watch the quadrant.)
+  \item For $x = 0.1\cos10t$, find the first time at which the speed is half its maximum, and
+        the position at that time.
+  \item Show that over one period the time-averaged kinetic energy equals $E/2$.
+  \item A \SI{0.4}{\kilo\gram} mass hangs on a spring with static deflection \SI{4}{\centi\metre}.
+        It is pulled down a further \SI{3}{\centi\metre} and released. Find $k$, $\wz$, $T$ and $a_{\max}$.
+  \item An oscillator with $\wz = \SI{25}{\radian\per\second}$ starts at $x_0 = \SI{0.02}{\metre}$,
+        $v_0 = \SI{0.5}{\metre\per\second}$. Find the semi-axes of its phase-space ellipse.
+  \item A \SI{0.8}{\kilo\gram} gimbal rests on four balls of \SI{1600}{\newton\per\metre}. Find
+        $\wz$ and $f_0$.
+  \item Find the swing period and frequency of a payload on a \SI{1.5}{\metre} cable. What is the
+        period if the cable is doubled to \SI{3}{\metre}?
+  \item Two springs of 300 and \SI{600}{\newton\per\metre} support a \SI{1}{\kilo\gram} mass, first in
+        parallel, then in series. Find both angular frequencies.
+  \item For $x = 0.05\cos(20t + \pi/4)$, find $x(0)$, $v(0)$ and $a(0)$.
+  \item How long does the standard gimbal plate ($\wz = \SI{100}{\radian\per\second}$) take to move
+        from one extreme position to the other?
+  \item If the gimbal mass is doubled with the same isolators, by what factor does $f_0$ change?
+\end{enumerate}
+
+\section{Advanced}
+\begin{enumerate}[label=\textbf{A\arabic*.},leftmargin=2.6em]
+  \item A \SI{0.5}{\kilo\gram} gimbal, kicked from equilibrium with \SI{0.12}{\metre\per\second}, must not
+        move more than \SI{1}{\milli\metre}. Find the minimum $\wz$, the minimum total and per-ball
+        stiffness (four balls) and the corresponding $f_0$.
+  \item A drone carrying a payload on a \SI{2}{\metre} cable stops abruptly, giving the payload a
+        swing speed of \SI{0.5}{\metre\per\second} at the bottom. Find the arc amplitude, the maximum
+        angle (rad and degrees), the period, and decide whether the small-angle model is valid.
+  \item A pendulum of length \SI{1}{\metre} is released from $30^\circ$. Compute the small-angle
+        period $T_0$, the two-term series estimate, and the exact period, and give the percentage
+        error of $T_0$.
+  \item Compute the natural frequency of the standard arm (Section~\ref{sec:arm}) for $L = 0.25$
+        and $L = \SI{0.20}{\metre}$ and decide which is acceptable for the \SIrange{4800}{7200}{rpm}
+        band of a 2-blade rotor.
+  \item For $\ddot x + 100x = 0$ with $h = 0.01$, find the energy factor per step and after
+        \SI{1}{\second} for Euler's method and for RK4. Verify that $1 - |R|^2\approx(h\wz)^6/72$.
+  \item For the gimbal ($m = \SI{0.5}{\kilo\gram}$, $k = \SI{5000}{\newton\per\metre}$) oscillating with
+        $A = \SI{3}{\milli\metre}$, find $E$ and verify that the phase-ellipse area equals
+        $2\pi E/(m\wz)$.
+  \item A small body of mass \SI{0.05}{\kilo\gram} moves in the potential
+        $U(x) = U_0\big(1 - \cos(x/a)\big)$ with $U_0 = \SI{0.02}{\joule}$, $a = \SI{0.01}{\metre}$.
+        Find the angular frequency and frequency of small oscillations.
+  \item An oscillator has speed \SI{0.4}{\metre\per\second} at $x = \SI{3}{\milli\metre}$ and
+        \SI{0.6}{\metre\per\second} at $x = \SI{1}{\milli\metre}$. Find $\wz$, $A$ and $f$.
+  \item A gimbal sags \SI{1}{\milli\metre} when mounted. Estimate its natural frequency without
+        knowing $m$ or $k$.
+  \item At what rotor speeds (rpm) does a 2-blade rotor excite the \SI{61.5}{\hertz} arm through
+        1P and through 2P?
+\end{enumerate}
+
+\section{Coding Challenges}
+\begin{enumerate}[label=\textbf{C\arabic*.},leftmargin=2.6em]
+  \item Write a function \texttt{shm\_ivp(x0, v0, w0)} that returns $A$ and $\phi$, and test it on
+        all four quadrants of $(x_0, v_0)$.
+  \item Implement the velocity-Verlet method and compare its 1000-period energy drift with RK4
+        for $h = T/20$.
+  \item Animate the slung load (Matplotlib \texttt{FuncAnimation}) with the linear and nonlinear
+        solutions side by side for $\theta_0 = 45^\circ$.
+  \item Sweep the arm length from \SI{0.15}{\metre} to \SI{0.30}{\metre} and plot $f_n$ against $L$ with
+        the 1P and 2P bands shaded. Find all safe lengths.
+\end{enumerate}
+
+%% =====================================================================
+\chapter{Answer Key}\label{ch:answers}
+
+All values below were produced by \texttt{scripts/verify\_answers.py}; symbolic answers were
+checked with SymPy.
+
+\section{Beginner}
+\begin{enumerate}[label=\textbf{B\arabic*.},leftmargin=2.6em]
+  \item $x = C_1\cos5t + C_2\sin5t$; $\wz = \SI{5}{\radian\per\second}$; $T = 2\pi/5 = \SI{1.2566}{\second}$.
+  \item $x = 2\cos7t$.
+  \item $x = \sin\pi t$; $T = \SI{2}{\second}$.
+  \item $\wz = \SI{5}{\radian\per\second}$, $f = \SI{0.7958}{\hertz}$, $T = \SI{1.2566}{\second}$.
+  \item $k = mg/\delta = \SI{120.12}{\newton\per\metre}$; $\wz = \sqrt{g/\delta} = \SI{20.01}{\radian\per\second}$;
+        $f = \SI{3.185}{\hertz}$.
+  \item $\wz = 10\pi$; $v_{\max} = \SI{1.257}{\metre\per\second}$; $a_{\max} = \SI{39.48}{\metre\per\second\squared}$.
+  \item $T = 2\pi\sqrt{0.994/9.81} = \SI{2.000}{\second}$ (a ``seconds pendulum'').
+  \item $C_1 = 5\cos(\pi/6) = 4.330$, $C_2 = 5\sin(\pi/6) = 2.5$: $4.330\cos3t + 2.5\sin3t$.
+  \item $r = \pm6\iu$.
+  \item $E = \SI{0.5}{\joule}$; $U = \SI{0.125}{\joule}$; $K = \SI{0.375}{\joule}$.
+  \item $0.5 + 0.8660\,\iu$.
+  \item $\ddot x = -100\cos5t$, so $\ddot x(0) = -100$.
+\end{enumerate}
+
+\section{Intermediate}
+\begin{enumerate}[label=\textbf{I\arabic*.},leftmargin=2.6em]
+  \item $A = 2$, $\cos\phi = \sqrt3/2$, $\sin\phi = -1/2$: $\phi = -\pi/6$; $x = 2\cos(2t - \pi/6)$.
+  \item $A = 2$, $\cos\phi = -1/2$, $\sin\phi = +\sqrt3/2$: $\phi = 2\pi/3$; $x = 2\cos(t + 2\pi/3)$.
+        (The naive $\tan^{-1}(-\sqrt3) = -\pi/3$ is off by $\pi$.)
+  \item $|\sin10t| = 1/2$: $t = \pi/60 = \SI{0.05236}{\second}$; $x = 0.1\cos(\pi/6) = \SI{0.0866}{\metre}$.
+  \item $\langle K\rangle = \frac{1}{T}\int_0^T\tfrac12 mA^2\wz^2\sin^2(\wz t)\,\dd t = \tfrac14 mA^2\wz^2 = E/2$.
+  \item $k = \SI{98.1}{\newton\per\metre}$; $\wz = \sqrt{9.81/0.04} = \SI{15.66}{\radian\per\second}$;
+        $T = \SI{0.4012}{\second}$; $a_{\max} = 0.03\wz^2 = \SI{7.36}{\metre\per\second\squared}$.
+  \item $A = \sqrt{0.02^2 + 0.02^2} = \SI{0.02828}{\metre}$; $A\wz = \SI{0.7071}{\metre\per\second}$.
+  \item $k = \SI{6400}{\newton\per\metre}$; $\wz = \SI{89.44}{\radian\per\second}$; $f_0 = \SI{14.24}{\hertz}$.
+  \item $T = \SI{2.457}{\second}$, $f = \SI{0.4070}{\hertz}$; with \SI{3}{\metre}, $T = \SI{3.475}{\second}$
+        ($\times\sqrt2$).
+  \item Parallel $k = 900$, $\wz = \SI{30}{\radian\per\second}$; series $k = 200$,
+        $\wz = \SI{14.14}{\radian\per\second}$.
+  \item $x(0) = \SI{0.03536}{\metre}$; $v(0) = \SI{-0.7071}{\metre\per\second}$;
+        $a(0) = \SI{-14.14}{\metre\per\second\squared}$.
+  \item Half a period: $T/2 = \pi/100 = \SI{31.42}{\milli\second}$.
+  \item $f_0\propto1/\sqrt m$: the frequency is multiplied by $1/\sqrt2 = 0.7071$.
+\end{enumerate}
+
+\section{Advanced}
+\begin{enumerate}[label=\textbf{A\arabic*.},leftmargin=2.6em]
+  \item $A = v_0/\wz\le\SI{1}{\milli\metre}\Rightarrow\wz\ge\SI{120}{\radian\per\second}$;
+        $k\ge m\wz^2 = \SI{7200}{\newton\per\metre}$ (\SI{1800}{\newton\per\metre} per ball);
+        $f_0\ge\SI{19.10}{\hertz}$.
+  \item $\wz = \SI{2.2147}{\radian\per\second}$; arc amplitude $v_0/\wz = \SI{0.2258}{\metre}$;
+        $\theta_{\max} = \SI{0.1129}{\radian} = 6.47^\circ$; $T_0 = \SI{2.837}{\second}$. Small-angle
+        model valid (below $10^\circ$).
+  \item $T_0 = \SI{2.0061}{\second}$; series $T\approx\SI{2.0410}{\second}$; exact
+        $T = \SI{2.0410}{\second}$; $T_0$ is \SI{1.71}{\percent} too short.
+  \item $L = \SI{0.25}{\metre}$: $f_n = \SI{61.5}{\hertz}$, safe. $L = \SI{0.20}{\metre}$:
+        $f_n = \SI{85.9}{\hertz}$, inside the \SIrange{80}{120}{\hertz} 1P band: unacceptable.
+  \item $h\wz = 0.1$. Euler: $1.01$ per step, $1.01^{100} = 2.705$ after \SI{1}{\second}. RK4:
+        $|R|^2 = 0.99999998613$ per step, $0.9999986$ after \SI{1}{\second};
+        $1 - |R|^2 = \num{1.3872e-8}\approx(0.1)^6/72 = \num{1.3889e-8}$.
+  \item $E = \tfrac12(5000)(0.003)^2 = \SI{22.5}{\milli\joule}$; area $= \pi A\cdot A\wz =
+        \num{2.827e-3}$ and $2\pi E/(m\wz) = \num{2.827e-3}$ (\si{\metre\squared\per\second}).
+  \item $k_{\text{eff}} = U''(0) = U_0/a^2 = \SI{200}{\newton\per\metre}$;
+        $\wz = \sqrt{200/0.05} = \SI{63.25}{\radian\per\second}$; $f = \SI{10.07}{\hertz}$.
+  \item From $v^2 = \wz^2(A^2 - x^2)$: $0.36 - 0.16 = \wz^2(9 - 1)\times10^{-6}$, so
+        $\wz^2 = 25000$, $\wz = \SI{158.1}{\radian\per\second}$; $A = \SI{3.924}{\milli\metre}$;
+        $f = \SI{25.16}{\hertz}$.
+  \item $f_0 = \frac{1}{2\pi}\sqrt{9.81/0.001} = \SI{15.76}{\hertz}$.
+  \item 1P: $60\times61.46 = \SI{3687}{rpm}$; 2P: \SI{1844}{rpm}. Both are below the operating band
+        and are passed only during spin-up.
+\end{enumerate}
+
+\section{Coding Challenges: Hints}
+\begin{enumerate}[label=\textbf{C\arabic*.},leftmargin=2.6em]
+  \item Use \texttt{np.hypot} and \texttt{np.arctan2}; test $(1,1)$, $(-1,1)$, $(-1,-1)$, $(1,-1)$ and
+        reconstruct $x_0$, $v_0$ from $A$, $\phi$.
+  \item Verlet: $v_{n+1/2} = v_n + \tfrac h2a_n$, $x_{n+1} = x_n + hv_{n+1/2}$,
+        $v_{n+1} = v_{n+1/2} + \tfrac h2a_{n+1}$. Its energy error oscillates but does not grow.
+  \item Use \texttt{solve\_ivp} with \texttt{dense\_output=True} and evaluate at the frame times.
+  \item With the standard tube, $f_n = 61.46\,(0.25/L)^{1.5}$~Hz. Exclude $f_n$ within 15\% of
+        \SIrange{80}{120}{\hertz} and \SIrange{160}{240}{\hertz}.
+\end{enumerate}
+
+%% =====================================================================
+\appendix
+\chapter{Quick Reference}\label{app:ref}
+
+\section{Formula sheet}
+\begin{center}
+\renewcommand{\arraystretch}{1.45}
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+ODE & $\ddot x + \wz^2x = 0$, \quad $\wz = \sqrt{k/m}$ (spring), $\sqrt{g/L}$ (pendulum),
+      $\sqrt{g/\delta_{st}}$ (sag), $\sqrt{3EI/(ML^3)}$ (cantilever)\\
+Roots & $r = \pm\iu\wz$\\
+General solution & $x = C_1\cos\wz t + C_2\sin\wz t = A\cos(\wz t+\phi)$\\
+IVP & $C_1 = x_0$, $C_2 = v_0/\wz$; \ $A = \sqrt{x_0^2 + (v_0/\wz)^2}$, \
+      $\phi = \operatorname{atan2}(-v_0/\wz,\,x_0)$\\
+Kinematics & $v = -A\wz\sin(\wz t+\phi)$, \ $a = -\wz^2x$, \ $v = \pm\wz\sqrt{A^2-x^2}$\\
+Timing & $T = 2\pi/\wz$, \ $f_0 = \wz/2\pi$\\
+Energy & $E = \tfrac12mv^2 + \tfrac12kx^2 = \tfrac12kA^2$; \ $\langle K\rangle = \langle U\rangle = E/2$\\
+Phase space & ellipse, semi-axes $A$ and $A\wz$, clockwise, area $2\pi E/(m\wz)$\\
+Pendulum & $T \approx T_0(1 + \theta_0^2/16 + 11\theta_0^4/3072)$\\
+Isolation & $\mathrm{TR} = 1/|1-r^2|$, \ $r = f_{\text{exc}}/f_0$, isolation for $r>\sqrt2$\\
+Numerics & Euler energy $\times(1+h^2\wz^2)$ per step; \ RK4 $|R|^2 = 1 - (h\wz)^6/72 + (h\wz)^8/576$\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Symbols and units}
+\begin{center}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}l l l@{}}
+\toprule
+Symbol & Meaning & Unit\\
+\midrule
+$x$, $v$, $a$ & displacement, velocity, acceleration & m, \si{\metre\per\second}, \si{\metre\per\second\squared}\\
+$m$, $M$ & mass, tip mass & kg\\
+$k$, $k_1$ & total stiffness, stiffness per isolator & \si{\newton\per\metre}\\
+$\wz$, $f_0$, $T$ & natural angular frequency, frequency, period & \si{\radian\per\second}, Hz, s\\
+$A$, $\phi$ & amplitude, phase & m (or rad), rad\\
+$K$, $U$, $E$ & kinetic, potential, total energy & J\\
+$\theta$, $L$ & cable angle, cable length & rad, m\\
+$\delta_{st}$ & static deflection (sag) & m\\
+$E$, $I$ & Young's modulus, second moment of area & Pa, \si{\metre\tothe{4}}\\
+$r$, TR & frequency ratio, transmissibility & ---\\
+$h$ & time step & s\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+%% =====================================================================
+\backmatter
+\begin{thebibliography}{99}
+\addcontentsline{toc}{chapter}{Bibliography}
+\markboth{Bibliography}{Bibliography}
+
+\bibitem{french1971}
+A.~P. French,
+\emph{Vibrations and Waves} (M.I.T. Introductory Physics Series).
+New York: W.~W. Norton, 1971.
+
+\bibitem{pain2005}
+H.~J. Pain,
+\emph{The Physics of Vibrations and Waves}, 6th ed.
+Chichester: Wiley, 2005.
+
+\bibitem{rao2017}
+S.~S. Rao,
+\emph{Mechanical Vibrations}, 6th ed.
+Hoboken, NJ: Pearson, 2017.
+
+\bibitem{kreyszig2011}
+E.~Kreyszig,
+\emph{Advanced Engineering Mathematics}, 10th ed.
+Hoboken, NJ: Wiley, 2011.
+
+\bibitem{boyce2017}
+W.~E. Boyce, R.~C. DiPrima and D.~B. Meade,
+\emph{Elementary Differential Equations and Boundary Value Problems}, 11th ed.
+Hoboken, NJ: Wiley, 2017.
+
+\bibitem{taylor2005}
+J.~R. Taylor,
+\emph{Classical Mechanics}.
+Sausalito, CA: University Science Books, 2005.
+
+\bibitem{halliday2014}
+D.~Halliday, R.~Resnick and J.~Walker,
+\emph{Fundamentals of Physics}, 10th ed.
+Hoboken, NJ: Wiley, 2014.
+
+\bibitem{thomson1998}
+W.~T. Thomson and M.~D. Dahleh,
+\emph{Theory of Vibration with Applications}, 5th ed.
+Upper Saddle River, NJ: Prentice Hall, 1998.
+
+\bibitem{inman2014}
+D.~J. Inman,
+\emph{Engineering Vibration}, 4th ed.
+Upper Saddle River, NJ: Pearson, 2014.
+
+\bibitem{harris2010}
+A.~G. Piersol and T.~L. Paez (eds.),
+\emph{Harris' Shock and Vibration Handbook}, 6th ed.
+New York: McGraw-Hill, 2010.
+
+\bibitem{strogatz2015}
+S.~H. Strogatz,
+\emph{Nonlinear Dynamics and Chaos}, 2nd ed.
+Boulder, CO: Westview Press, 2015.
+
+\bibitem{hairer2006}
+E.~Hairer, C.~Lubich and G.~Wanner,
+\emph{Geometric Numerical Integration}, 2nd ed.
+Berlin: Springer, 2006.
+
+\bibitem{grewal}
+B.~S. Grewal,
+\emph{Higher Engineering Mathematics}, 44th ed.
+New Delhi: Khanna Publishers, 2017.
+
+\bibitem{quan2017}
+Q.~Quan,
+\emph{Introduction to Multicopter Design and Control}.
+Singapore: Springer, 2017.
+
+\bibitem{beard2012}
+R.~W. Beard and T.~W. McLain,
+\emph{Small Unmanned Aircraft: Theory and Practice}.
+Princeton, NJ: Princeton University Press, 2012.
+
+\bibitem{kiusalaas2013}
+J.~Kiusalaas,
+\emph{Numerical Methods in Engineering with Python~3}.
+Cambridge: Cambridge University Press, 2013.
+
+\bibitem{meurer2017}
+A.~Meurer \emph{et al.},
+``SymPy: symbolic computing in Python,''
+\emph{PeerJ Computer Science}, vol.~3, e103, 2017.
+
+\bibitem{virtanen2020}
+P.~Virtanen \emph{et al.},
+``SciPy 1.0: fundamental algorithms for scientific computing in Python,''
+\emph{Nature Methods}, vol.~17, pp.~261--272, 2020.
+\end{thebibliography}
+
+\paragraph{Suggested reading by chapter.}
+Chapter~\ref{ch:prereq}: \cite{kreyszig2011,grewal,halliday2014}.
+Chapters~\ref{ch:model}--\ref{ch:kinematics}: \cite[Ch.~3]{french1971}, \cite[Ch.~1]{pain2005},
+\cite[Ch.~2]{kreyszig2011}, \cite[Ch.~3]{boyce2017}, \cite[Ch.~5]{taylor2005}.
+Chapter~\ref{ch:energy}: \cite{french1971,pain2005,taylor2005}; nonlinear pendulum and phase
+portraits \cite{strogatz2015}.
+Chapter~\ref{ch:numerics}: \cite{kiusalaas2013,hairer2006,virtanen2020,meurer2017}.
+Chapter~\ref{ch:apps}: vibration isolation and natural frequencies of beams
+\cite{rao2017,thomson1998,inman2014,harris2010}; multirotor structures and payloads
+\cite{quan2017,beard2012}.
+
+\end{document}

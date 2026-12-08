@@ -1,0 +1,2362 @@
+%% ======================================================================
+%%  Practical 1 -- Solution of Linear First-Order Differential Equations
+%%  B.Sc. Drone Science, Semester IV, Minor-6 (Practical)
+%%  BDSFP4P02 : Differential Equations
+%%  Compile with:  latexmk -pdf Practical1_Linear_First_Order_ODEs.tex
+%%  (needs dronemanual.sty and the figures/ folder next to this file)
+%% ======================================================================
+\documentclass[11pt,a4paper,openany]{book}
+\usepackage{dronemanual}
+
+\manualsetup{
+  course     = {B.Sc. Drone Science},
+  semester   = {Semester IV \,\textbullet\, Minor-6 : Practical},
+  subject    = {Differential Equations},
+  code       = {BDSFP4P02},
+  practical  = {Practical 1},
+  title      = {Solution of Linear First-Order\\[2pt] Differential Equations},
+  subtitle   = {Integrating Factor Method \& Plotting the Variation\\ of Physical Quantities with Time},
+  instructor = {Amogh Lanjewar},
+  year       = {Academic Year 2026--27},
+}
+
+\graphicspath{{figures/}}
+\allowdisplaybreaks
+\raggedbottom
+
+\begin{document}
+\frontmatter
+\makemanualtitle
+
+%% ---------------------------------------------------------------------
+\chapter*{Preface}
+\addcontentsline{toc}{chapter}{Preface}
+\markboth{Preface}{Preface}
+
+A multirotor drone is, at every instant, solving differential equations. When the flight
+controller raises the throttle, the motor speed does not jump to its new value: it
+\emph{relaxes} towards it. When the aircraft climbs, its vertical velocity does not grow
+forever: air resistance pulls it towards a terminal value. When the battery is plugged
+into the Electronic Speed Controller (ESC), the large bulk capacitors inside the ESC do not
+charge instantly: their voltage rises along a smooth exponential curve. All three of these
+behaviours are described by the same mathematical object, the \textbf{linear first-order
+ordinary differential equation}
+\[
+  \diff{y}{t} + P(t)\,y = Q(t),
+\]
+and all three are solved by the same tool, the \textbf{integrating factor}.
+
+This manual has been written for the first practical of the course
+\emph{BDSFP4P02: Differential Equations} in Semester IV of the B.Sc.\ Drone Science
+programme. It is deliberately longer than a typical laboratory handout. Students arrive in
+this course with very different backgrounds: some are comfortable with calculus, others
+have not integrated a function since school. The manual therefore starts with a
+\emph{Prerequisites} chapter, builds the theory slowly with full derivations, and only then
+moves to drone applications, computer work in Python, and a graded bank of practice
+problems with an answer key.
+
+\paragraph{How to use this manual.}
+\begin{itemize}
+  \item \textbf{Before the lab session:} read Chapters~\ref{ch:prereq}--\ref{ch:ifmethod}
+        and attempt the basic problems in Chapter~\ref{ch:problems}.
+  \item \textbf{During the lab session:} follow the procedure in Chapter~\ref{ch:lab},
+        run the accompanying Google Colab notebook, and fill in the observation tables.
+  \item \textbf{After the lab session:} work through the drone applications
+        (Chapter~\ref{ch:apps}) and the advanced problems, and prepare for the viva
+        questions at the end of Chapter~\ref{ch:lab}.
+\end{itemize}
+
+\paragraph{Conventions.}
+Boxes are colour coded throughout. \textcolor{dmNavy}{\textbf{Blue}} boxes hold
+definitions, \textcolor{dmRed}{\textbf{red}} boxes hold theorems,
+\textcolor{dmTeal}{\textbf{teal}} boxes hold worked examples,
+\textcolor{dmOrange}{\textbf{orange}} boxes link the mathematics to drones, and
+\textcolor{dmGreen}{\textbf{green}} boxes contain tips. SI units are used everywhere.
+Primes denote derivatives with respect to the independent variable
+($y' = \dd y/\dd x$ or $\dd y/\dd t$, as the context makes clear), and
+$\exp(u)$ and $\e^{u}$ mean the same thing.
+
+\paragraph{About the illustrations.}
+Figures~\ref{fig:ai-if}, \ref{fig:ai-drone} and~\ref{fig:ai-esc} are explanatory
+illustrations rendered programmatically in Python (Matplotlib and schemdraw); all other
+diagrams are drawn in Ti\textit{k}Z/PGFPlots or plotted in Python from the exact solutions
+derived in the text. Every numerical value quoted in the manual has been checked against a
+symbolic computation in SymPy.
+
+\bigskip
+\hfill\begin{tabular}{r}
+\textbf{Amogh Lanjewar}\\
+\emph{Course Instructor, BDSFP4P02}
+\end{tabular}
+
+%% ---------------------------------------------------------------------
+\chapter*{Learning Objectives}
+\addcontentsline{toc}{chapter}{Learning Objectives}
+\markboth{Learning Objectives}{Learning Objectives}
+
+\begin{objectives}[Aim of Practical 1]
+To solve linear first-order ordinary differential equations by the
+\textbf{integrating factor method}, both by hand and with Python (SymPy), and to
+\textbf{plot the variation of physical quantities with time} for drone systems: climb
+velocity under linear drag, ESC capacitor voltage, and motor speed.
+\end{objectives}
+
+\noindent After completing this practical you should be able to:
+\begin{enumerate}[label=\textbf{LO\arabic*.},leftmargin=3.2em]
+  \item \textbf{Recognise} a linear first-order ODE and rewrite it in the standard form
+        $y' + P(x)\,y = Q(x)$.
+  \item \textbf{Derive} the integrating factor $\mu(x) = \exp\!\big(\int P(x)\,\dd x\big)$
+        and explain, using the product rule, why it works.
+  \item \textbf{Solve} linear first-order ODEs and initial value problems by hand, and
+        distinguish between general and particular solutions.
+  \item \textbf{Classify} equations as homogeneous or non-homogeneous, with constant or
+        variable coefficients, and reduce Bernoulli equations to linear form.
+  \item \textbf{Model} the vertical motion of a multirotor with linear aerodynamic drag,
+        the charging and discharging of an ESC bulk capacitor, and the first-order
+        spin-up of a brushless motor.
+  \item \textbf{Interpret} the time constant $\tau$, the steady-state (terminal) value and
+        the transient part of a solution, and read them off a graph.
+  \item \textbf{Implement} the integrating factor algorithm in Python with SymPy, evaluate
+        the solution numerically with NumPy, and produce publication-quality plots with
+        Matplotlib.
+  \item \textbf{Verify} analytic solutions by substitution, by comparison with SymPy's
+        \texttt{dsolve}, and against a simple numerical method (Euler).
+\end{enumerate}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{@{}l X c@{}}
+\toprule
+\textbf{Chapter} & \textbf{Content} & \textbf{Level}\\
+\midrule
+\ref{ch:prereq}  & Prerequisites: calculus, exponentials, drone physics & Beginner \\
+\ref{ch:intro}   & What a differential equation is; IVPs; direction fields & Beginner \\
+\ref{ch:ifmethod}& The integrating factor method: derivation and algorithm & Core \\
+\ref{ch:special} & Special cases, Bernoulli equations, discontinuous inputs & Advanced \\
+\ref{ch:apps}    & Drone applications: climb, ESC capacitor, motor RPM & Applied \\
+\ref{ch:worked}  & Worked examples from basic to drone-specific & All levels \\
+\ref{ch:lab}     & Laboratory procedure, Python code, observations, viva & Practical \\
+\ref{ch:problems}& Practice problem bank & All levels \\
+\ref{ch:answers} & Hints and answer key & --- \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\tableofcontents
+\listoffigures
+
+\mainmatter
+%% =====================================================================
+\chapter{Prerequisites: The Toolkit You Need}\label{ch:prereq}
+%% =====================================================================
+
+The integrating factor method uses only four ideas from calculus: the derivative of a
+product, the derivative of an exponential, the chain rule, and a handful of integration
+techniques. This chapter reviews each of them, and then reviews the two pieces of physics
+that will appear in the drone models: linear aerodynamic drag and the RC circuit. If you
+are confident with this material, skim the boxes and try the self-check at the end.
+
+\section{Derivatives}
+
+\begin{definition}{Derivative}{derivative}
+The derivative of a function $f$ at $x$ is
+\[
+  f'(x) = \lim_{h\to 0}\frac{f(x+h)-f(x)}{h},
+\]
+when this limit exists. Physically, it is an \emph{instantaneous rate of change}: if
+$h(t)$ is the altitude of a drone, then $h'(t)$ is its vertical velocity and $h''(t)$ is
+its vertical acceleration.
+\end{definition}
+
+\subsection{Table of standard derivatives}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}ll@{\qquad\qquad}ll@{}}
+\toprule
+$f(x)$ & $f'(x)$ & $f(x)$ & $f'(x)$\\
+\midrule
+$x^n$ & $n x^{n-1}$ & $\sin x$ & $\cos x$\\
+$\e^{x}$ & $\e^{x}$ & $\cos x$ & $-\sin x$\\
+$\e^{ax}$ & $a\,\e^{ax}$ & $\tan x$ & $\sec^2 x$\\
+$a^{x}$ & $a^{x}\ln a$ & $\sec x$ & $\sec x\tan x$\\
+$\ln|x|$ & $1/x$ & $\arctan x$ & $1/(1+x^2)$\\
+$\ln|g(x)|$ & $g'(x)/g(x)$ & $\sinh x$ & $\cosh x$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{The three rules that matter most}
+
+\begin{theorem}{Product, quotient and chain rules}{rules}
+For differentiable functions $u$ and $v$,
+\begin{align*}
+  \text{Product rule:}\quad & (u\,v)' = u'\,v + u\,v',\\
+  \text{Quotient rule:}\quad & \left(\frac{u}{v}\right)' = \frac{u'\,v - u\,v'}{v^2},\\
+  \text{Chain rule:}\quad & \frac{\dd}{\dd x} f\big(g(x)\big) = f'\big(g(x)\big)\,g'(x).
+\end{align*}
+\end{theorem}
+
+The product rule is the single most important formula in this practical. Read it
+\emph{backwards}: whenever you see an expression of the form $u\,v' + u'\,v$, you should
+immediately recognise it as the derivative of the single product $u\,v$. The integrating
+factor method is nothing more than a trick for manufacturing an expression of exactly this
+shape.
+
+\begin{example}{Reading the product rule backwards}{prodback}
+Which single derivative is $x^2\,y' + 2x\,y$?
+\begin{solutionbox}
+Take $u = x^2$ and $v = y$. Then $u' = 2x$ and
+$(x^2 y)' = 2x\,y + x^2\,y'$, which is the given expression. Hence
+$x^2 y' + 2xy = \dfrac{\dd}{\dd x}\big(x^2 y\big)$.
+\end{solutionbox}
+\end{example}
+
+\begin{example}{Chain rule with an exponential}{chainexp}
+Differentiate $\mu(x) = \e^{x^2/2}$ and $\mu(t) = \e^{ct/m}$, where $c$ and $m$ are constants.
+\begin{solutionbox}
+With $g(x) = x^2/2$ we have $g'(x) = x$, so $\mu'(x) = x\,\e^{x^2/2} = x\,\mu(x)$.
+Similarly $\mu'(t) = (c/m)\,\e^{ct/m} = (c/m)\,\mu(t)$. In both cases the derivative of
+the exponential equals \emph{(derivative of the exponent)} $\times$ \emph{(the exponential
+itself)}. This property is the heart of the integrating factor.
+\end{solutionbox}
+\end{example}
+
+\section{Integration Techniques}
+
+To use the integrating factor method you must be able to evaluate two integrals:
+$\int P(x)\,\dd x$ (to build the factor) and $\int \mu(x)\,Q(x)\,\dd x$ (to finish the
+solution). The second is usually harder.
+
+\subsection{Standard integrals}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{@{}ll@{\qquad\qquad}ll@{}}
+\toprule
+$f(x)$ & $\int f(x)\,\dd x$ & $f(x)$ & $\int f(x)\,\dd x$\\
+\midrule
+$x^n\ (n\neq -1)$ & $\dfrac{x^{n+1}}{n+1}$ & $\sin ax$ & $-\dfrac{\cos ax}{a}$\\
+$1/x$ & $\ln|x|$ & $\cos ax$ & $\dfrac{\sin ax}{a}$\\
+$\e^{ax}$ & $\dfrac{\e^{ax}}{a}$ & $\tan x$ & $-\ln|\cos x| = \ln|\sec x|$\\
+$\dfrac{1}{ax+b}$ & $\dfrac{1}{a}\ln|ax+b|$ & $\sec^2 x$ & $\tan x$\\
+$\dfrac{g'(x)}{g(x)}$ & $\ln|g(x)|$ & $\cot x$ & $\ln|\sin x|$\\
+\bottomrule
+\end{tabular}
+\end{center}
+(An arbitrary constant $+C$ is understood in every indefinite integral.)
+
+\subsection{Substitution ($u$-substitution)}
+
+\begin{theorem}{Substitution rule}{usub}
+If $u = g(x)$ is differentiable, then
+\[
+  \int f\big(g(x)\big)\,g'(x)\,\dd x = \int f(u)\,\dd u .
+\]
+\end{theorem}
+
+\begin{example}{$u$-substitution}{usubex}
+Evaluate (a) $\displaystyle\int 2x\,\e^{x^2}\,\dd x$ and
+(b) $\displaystyle\int \frac{2x}{1+x^2}\,\dd x$.
+\begin{solutionbox}
+(a) Put $u = x^2$, $\dd u = 2x\,\dd x$:
+$\int \e^{u}\,\dd u = \e^{u} + C = \e^{x^2} + C$.
+
+(b) Put $u = 1+x^2$, $\dd u = 2x\,\dd x$:
+$\int \dd u/u = \ln|u| + C = \ln(1+x^2) + C$.
+Integral (b) is exactly the one you meet when building the integrating factor for
+$(1+x^2)y' + 2xy = \dots$ in Problem~I6.
+\end{solutionbox}
+\end{example}
+
+\subsection{Integration by parts}
+
+\begin{theorem}{Integration by parts}{ibp}
+\[
+  \int u\,\dd v = u\,v - \int v\,\dd u .
+\]
+Choose $u$ to be the factor that becomes simpler when differentiated (use the order
+\textbf{L}ogarithmic, \textbf{I}nverse trigonometric, \textbf{A}lgebraic,
+\textbf{T}rigonometric, \textbf{E}xponential, \emph{LIATE}).
+\end{theorem}
+
+\begin{example}{Integration by parts: $\int x\,\e^{x}\,\dd x$}{ibp1}
+\begin{solutionbox}
+Let $u = x$ (algebraic) and $\dd v = \e^{x}\dd x$. Then $\dd u = \dd x$ and $v = \e^{x}$:
+\[
+  \int x\,\e^{x}\,\dd x = x\,\e^{x} - \int \e^{x}\,\dd x = (x-1)\,\e^{x} + C.
+\]
+\end{solutionbox}
+\end{example}
+
+\begin{example}{A ``cyclic'' integral: $\int \e^{x}\sin x\,\dd x$}{ibp2}
+This integral appears whenever a drone system is driven by a sinusoidal input.
+\begin{solutionbox}
+Let $I = \int \e^{x}\sin x\,\dd x$. Integrating by parts twice (each time with the
+trigonometric factor as $u$):
+\begin{align*}
+  I &= \e^{x}\sin x - \int \e^{x}\cos x\,\dd x
+     = \e^{x}\sin x - \Big(\e^{x}\cos x + \int \e^{x}\sin x\,\dd x\Big)\\
+    &= \e^{x}(\sin x - \cos x) - I .
+\end{align*}
+Solving for $I$ gives $I = \tfrac12\,\e^{x}(\sin x - \cos x) + C$.
+\end{solutionbox}
+\end{example}
+
+\begin{note}[Useful general formulas]
+For constants $a$ and $b$ (not both zero),
+\begin{align*}
+  \int \e^{ax}\sin bx\,\dd x &= \frac{\e^{ax}}{a^2+b^2}\,(a\sin bx - b\cos bx) + C,\\
+  \int \e^{ax}\cos bx\,\dd x &= \frac{\e^{ax}}{a^2+b^2}\,(a\cos bx + b\sin bx) + C,\\
+  \int x\,\e^{ax}\,\dd x &= \frac{\e^{ax}}{a^2}\,(ax - 1) + C \qquad (a\neq 0).
+\end{align*}
+\end{note}
+
+\subsection{Tabular integration}
+
+When one factor is a polynomial that vanishes after repeated differentiation, the
+\emph{tabular method} speeds up repeated integration by parts. For
+$\int x^2\e^{2x}\,\dd x$:
+
+\begin{center}
+\begin{tabular}{c c c}
+\toprule
+sign & differentiate $x^2$ & integrate $\e^{2x}$\\
+\midrule
+$+$ & $x^2$ & $\e^{2x}$\\
+$-$ & $2x$  & $\tfrac12\e^{2x}$\\
+$+$ & $2$   & $\tfrac14\e^{2x}$\\
+    & $0$   & $\tfrac18\e^{2x}$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Multiplying diagonally with alternating signs:
+$\int x^2\e^{2x}\,\dd x = \e^{2x}\left(\tfrac12 x^2 - \tfrac12 x + \tfrac14\right) + C$.
+
+\section{Exponential and Logarithmic Laws}
+
+Integrating factors are exponentials, and simplifying them always requires the laws below.
+
+\begin{keypoint}[Laws you will use in every problem]
+\begin{minipage}{0.47\textwidth}
+\begin{itemize}
+  \item $\e^{a}\,\e^{b} = \e^{a+b}$
+  \item $\e^{a}/\e^{b} = \e^{a-b}$, \quad $\e^{-a} = 1/\e^{a}$
+  \item $(\e^{a})^{k} = \e^{ka}$
+  \item $\e^{0} = 1$, \quad $\e^{a} > 0$ for all real $a$
+\end{itemize}
+\end{minipage}\hfill
+\begin{minipage}{0.47\textwidth}
+\begin{itemize}
+  \item $\ln(ab) = \ln a + \ln b$
+  \item $\ln(a/b) = \ln a - \ln b$
+  \item $\ln a^{k} = k\ln a$
+  \item $\e^{\ln a} = a\ (a>0)$, \quad $\ln \e^{a} = a$
+\end{itemize}
+\end{minipage}
+\medskip
+
+\centering The most important consequence: \quad
+$\boxed{\e^{k\ln x} = x^{k}}$ \quad for $x>0$.
+\end{keypoint}
+
+\begin{example}{Simplifying integrating factors}{simplifyif}
+Simplify (a) $\e^{\int (2/x)\,\dd x}$, (b) $\e^{\int \tan x\,\dd x}$,
+(c) $\e^{-\int 1/(t+1)\,\dd t}$.
+\begin{solutionbox}
+(a) $\int (2/x)\,\dd x = 2\ln|x|$, so the factor is $\e^{2\ln|x|} = |x|^2 = x^2$.
+
+(b) $\int \tan x\,\dd x = \ln|\sec x|$, so the factor is $|\sec x|$; on an interval
+where $\cos x > 0$ this is simply $\sec x$.
+
+(c) $-\int \dd t/(t+1) = -\ln|t+1|$, so the factor is $1/|t+1|$.
+\end{solutionbox}
+\end{example}
+
+\subsection{The shape of exponential growth and decay}
+
+The functions $\e^{-t/\tau}$ and $1 - \e^{-t/\tau}$ will appear in almost every
+application. The constant $\tau > 0$, called the \textbf{time constant}, sets the time
+scale. Table~\ref{tab:expvalues} gives the values you should memorise.
+
+\begin{table}[H]
+\centering
+\caption{Values of the exponential decay and rise at multiples of the time constant.}
+\label{tab:expvalues}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}c S[table-format=1.4] S[table-format=1.4] c@{}}
+\toprule
+$t$ & {$\e^{-t/\tau}$} & {$1-\e^{-t/\tau}$} & Interpretation\\
+\midrule
+$0$       & 1.0000 & 0.0000 & start\\
+$\tau$    & 0.3679 & 0.6321 & ``63\% of the way''\\
+$2\tau$   & 0.1353 & 0.8647 & \\
+$3\tau$   & 0.0498 & 0.9502 & ``95\% settled''\\
+$4\tau$   & 0.0183 & 0.9817 & ``98\% settled''\\
+$5\tau$   & 0.0067 & 0.9933 & engineering ``steady state''\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.8\textwidth,height=5.6cm,xmin=0,xmax=5,ymin=0,ymax=1.08,
+  xlabel={$t/\tau$},ylabel={value},grid=major,grid style={gray!20},
+  legend style={at={(0.97,0.5)},anchor=east,draw=none,fill=white,fill opacity=0.85,text opacity=1,font=\small},
+  xtick={0,1,2,3,4,5},ytick={0,0.368,0.632,1}]
+\addplot[dmRed,very thick,domain=0:5,samples=100]{exp(-x)};
+\addlegendentry{$\e^{-t/\tau}$ (decay)}
+\addplot[dmTeal,very thick,domain=0:5,samples=100]{1-exp(-x)};
+\addlegendentry{$1-\e^{-t/\tau}$ (rise)}
+\addplot[dmNavy,dashed,domain=0:1]{1-x};
+\addlegendentry{initial tangent of decay}
+\draw[dmGrey,dotted,thick] (axis cs:1,0) -- (axis cs:1,0.632) -- (axis cs:0,0.632);
+\draw[dmGrey,dotted,thick] (axis cs:1,0.368) -- (axis cs:0,0.368);
+\end{axis}
+\end{tikzpicture}
+\caption{Exponential decay and rise. The tangent to the decay curve at $t=0$ hits zero
+exactly at $t=\tau$, which gives a quick graphical way to read a time constant off
+experimental data.}
+\label{fig:expshape}
+\end{figure}
+
+\section{Physics Review I: Newton's Law and Linear Drag}
+
+\subsection{Newton's second law along a line}
+
+For a body of constant mass $m$ moving along a straight line with velocity $v(t)$,
+\[
+  m\,\diff{v}{t} = \sum F ,
+\]
+where $\sum F$ is the net force along the line. For a multirotor in purely vertical flight
+the forces are the total rotor \textbf{thrust} $T$ (upward), the \textbf{weight} $mg$
+(downward, $g = \SI{9.81}{\metre\per\second\squared}$) and the \textbf{aerodynamic drag}
+$F_D$, which always opposes the motion.
+
+\subsection{When is drag linear?}
+
+At high Reynolds numbers aerodynamic drag on a bluff body is closer to \emph{quadratic},
+$F_D = \tfrac12\rho C_D A v^2$. For small multirotors at low speeds, however, a large part
+of the resistance comes from \emph{rotor drag}: as the aircraft moves through the air, the
+blades experience an extra force that is, to a good approximation, \emph{proportional} to
+the velocity. This effect (often called induced drag or blade flapping drag) is well
+documented in the multicopter literature, and it is the reason that a linear model
+\[
+  F_D = -\,c\,v, \qquad c > 0\ \ [\si{\newton\second\per\metre}],
+\]
+is the standard first model used in flight-controller design \cite{quan2017,beard2012}.
+The minus sign says that drag points opposite to the velocity.
+
+\begin{note}[Why we like linear drag]
+Linear drag turns Newton's law into a \emph{linear} first-order ODE, which we can solve
+exactly with an integrating factor. Quadratic drag gives a nonlinear (Riccati-type)
+equation. In Section~\ref{sec:bernoulli} we show how a model with \emph{both} linear and
+quadratic drag can still be solved, using a Bernoulli substitution.
+\end{note}
+
+\section{Physics Review II: RC Circuits in the ESC}
+
+An Electronic Speed Controller (ESC) converts the DC battery voltage into the three-phase
+waveform that drives a brushless motor. Its input stage contains large \emph{bulk
+capacitors} (typically a few hundred to a few thousand microfarads) that smooth out the
+current pulses drawn by the switching transistors.
+
+\begin{definition}{Capacitor and resistor laws}{rclaws}
+For a capacitor of capacitance $C$ (farads) carrying charge $q$ and voltage $v_C$,
+\[
+  q = C\,v_C, \qquad i = \diff{q}{t} = C\,\diff{v_C}{t}.
+\]
+For a resistor of resistance $R$ (ohms), Ohm's law gives $v_R = R\,i$.
+Kirchhoff's voltage law (KVL) states that the voltages around any closed loop sum to zero.
+\end{definition}
+
+When the battery (voltage $V_s$) is connected through a resistance $R$ to an initially
+empty capacitor, KVL gives $V_s = R\,i + v_C = RC\,v_C' + v_C$, that is
+\[
+  \diff{v_C}{t} + \frac{1}{RC}\,v_C = \frac{V_s}{RC}.
+\]
+This is again a linear first-order ODE, with time constant $\tau = RC$. The resistance may
+be a deliberate pre-charge (``anti-spark'') resistor or simply the internal resistance of
+the battery and wiring. We solve this model completely in Section~\ref{sec:esc}.
+
+\begin{droneapp}{Why ESC charging matters}{escmatters}
+Plugging a 6S battery directly into an ESC with large capacitors produces an inrush
+current so high that the connector sparks and its contacts pit over time. Anti-spark
+connectors insert a small resistor for the first few milliseconds of contact. Knowing
+the time constant $\tau = RC$ tells the designer how long the resistor must remain in the
+circuit: about $5\tau$.
+\end{droneapp}
+
+\section{Physics Review III: The First-Order Motor Model}
+
+A brushless DC motor with propeller has rotor inertia and aerodynamic load. To a good
+approximation, the motor speed $\omega$ responds to a throttle command $u$ (between 0 and 1)
+like a first-order lag:
+\[
+  T_m\,\diff{\omega}{t} + \omega = K\,u(t),
+\]
+where $T_m$ is the \textbf{motor time constant} (typically tens of milliseconds) and $K$ is
+the steady-state speed per unit throttle. This model is used in standard multicopter
+design references \cite{quan2017}. It is derived from a torque balance
+$J\dot\omega = k_t\,i - b\,\omega$, with the motor current proportional to throttle, and it
+has the same mathematical form as the RC circuit.
+
+\section{Self-Check}
+
+Before continuing, make sure you can do the following without notes.
+\begin{enumerate}
+  \item Write $\e^{x}y' + \e^{x}y$ as a single derivative. \hfill
+        \emph{(Answer: $(\e^{x}y)'$.)}
+  \item Simplify $\exp\!\big(\!\int 3/x\,\dd x\big)$ for $x>0$. \hfill \emph{($x^3$.)}
+  \item Evaluate $\int x\,\e^{2x}\,\dd x$. \hfill \emph{($\tfrac14\e^{2x}(2x-1) + C$.)}
+  \item What fraction of its final value does $1 - \e^{-t/\tau}$ reach at $t = 3\tau$?
+        \hfill \emph{(95.0\%.)}
+  \item A drone climbs at $\SI{4}{\metre\per\second}$ with linear drag coefficient
+        $c = \SI{0.5}{\newton\second\per\metre}$. What is the drag force?
+        \hfill \emph{(\SI{2}{\newton}, downward.)}
+  \item $R = \SI{10}{\ohm}$ and $C = \SI{470}{\micro\farad}$. Find $\tau$.
+        \hfill \emph{(\SI{4.7}{\milli\second}.)}
+\end{enumerate}
+%% =====================================================================
+\chapter{Differential Equations: First Ideas}\label{ch:intro}
+%% =====================================================================
+
+\section{What Is a Differential Equation?}
+
+\begin{definition}{Ordinary differential equation}{ode}
+An \textbf{ordinary differential equation} (ODE) is an equation relating an unknown
+function $y(x)$ of \emph{one} independent variable to one or more of its derivatives.
+The \textbf{order} of the ODE is the order of the highest derivative that appears.
+\end{definition}
+
+Examples:
+\begin{align*}
+  & \diff{v}{t} = -\frac{c}{m}\,v && \text{(first order: a drone coasting against drag)},\\
+  & m\,\frac{\dd^2 h}{\dd t^2} = T - mg && \text{(second order: altitude with no drag)},\\
+  & \diff{y}{x} = y^2 + x && \text{(first order, nonlinear)}.
+\end{align*}
+
+\begin{definition}{Linear first-order ODE}{linear}
+A first-order ODE is \textbf{linear} if it can be written as
+\[
+  a_1(x)\,\diff{y}{x} + a_0(x)\,y = g(x),
+\]
+where $a_1$, $a_0$ and $g$ depend on $x$ only. In words: $y$ and $y'$ appear only to the
+first power, are not multiplied together, and are not inside other functions such as
+$\sin y$ or $\e^{y}$.
+\end{definition}
+
+\begin{example}{Linear or nonlinear?}{linornot}
+Classify each equation.
+\begin{enumerate*}[label=(\alph*),itemjoin={\quad}]
+  \item $y' + x^2 y = \sin x$
+  \item $y' + y^2 = 0$
+  \item $x\,y' - 3y = x^4\e^{x}$
+  \item $y' = \cos y$
+  \item $y\,y' = x$
+\end{enumerate*}
+\begin{solutionbox}
+(a) linear; (b) nonlinear ($y^2$); (c) linear (the coefficients may depend on $x$ in any
+way); (d) nonlinear ($\cos y$); (e) nonlinear (product $y\,y'$).
+\end{solutionbox}
+\end{example}
+
+\section{Solutions, General and Particular}
+
+\begin{definition}{Solution}{solution}
+A function $\phi(x)$ is a \textbf{solution} of an ODE on an interval $I$ if $\phi$ is
+differentiable on $I$ and substituting $y = \phi(x)$ turns the ODE into an identity for
+every $x$ in $I$.
+\end{definition}
+
+A first-order ODE typically has a whole \textbf{one-parameter family} of solutions, the
+\textbf{general solution}, containing one arbitrary constant $C$. Fixing $C$ gives a
+\textbf{particular solution}.
+
+\begin{example}{Checking a solution by substitution}{check}
+Show that $y = 2 + C\e^{-3x}$ solves $y' + 3y = 6$ for every constant $C$.
+\begin{solutionbox}
+$y' = -3C\e^{-3x}$, so $y' + 3y = -3C\e^{-3x} + 6 + 3C\e^{-3x} = 6$. \checkmark\
+Substitution is the quickest way to check any answer you obtain in this practical.
+\end{solutionbox}
+\end{example}
+
+\section{Initial Value Problems}
+
+\begin{definition}{Initial value problem (IVP)}{ivp}
+An \textbf{initial value problem} is an ODE together with an \textbf{initial condition}
+$y(x_0) = y_0$ that fixes the value of the unknown at one point. For a physical system,
+$x_0$ is usually the starting time $t_0 = 0$ and $y_0$ is the measured initial state
+(initial velocity, initial voltage, initial motor speed).
+\end{definition}
+
+\begin{theorem}{Existence and uniqueness for linear equations}{eu}
+If $P(x)$ and $Q(x)$ are continuous on an open interval $I$ containing $x_0$, then the IVP
+\[
+  y' + P(x)\,y = Q(x), \qquad y(x_0) = y_0,
+\]
+has \textbf{exactly one} solution on the whole of $I$, for any choice of $y_0$.
+\end{theorem}
+
+This theorem (see \cite[Ch.~2]{boyce2017}) is stronger than the general existence theorem for
+nonlinear equations: the solution of a linear equation cannot ``blow up'' inside an interval
+where the coefficients are continuous. For a drone engineer this guarantees that the
+model predicts one, and only one, future for each initial state.
+
+\begin{warning}[Mind the interval]
+For $y' + \tfrac{1}{x}\,y = 3x$ the coefficient $P(x) = 1/x$ is discontinuous at $x=0$.
+An initial condition at $x_0 = 1$ gives a solution valid on $(0,\infty)$ only. Always state
+the interval when $P$ or $Q$ has singularities.
+\end{warning}
+
+\section{Direction Fields: Seeing Solutions Without Solving}
+
+A first-order ODE $y' = f(x,y)$ assigns a slope to every point of the $(x,y)$ plane.
+Drawing short line segments with these slopes produces a \textbf{direction field}; every
+solution curve is tangent to the segments it passes through.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.88\textwidth]{plot_direction_field.pdf}
+\caption{Direction field of the climb model $\dd v/\dd t = (T-mg)/m - (c/m)v$ for a
+\SI{1.5}{\kilo\gram} quadcopter with $T = \SI{18}{\newton}$ and
+$c = \SI{0.5}{\newton\second\per\metre}$. Whatever the initial velocity, every solution is
+drawn towards the terminal velocity $v_T = (T-mg)/c \approx \SI{6.57}{\metre\per\second}$
+(dashed line), an \emph{equilibrium solution}.}
+\label{fig:dirfield}
+\end{figure}
+
+Figure~\ref{fig:dirfield} already tells us the qualitative answer to the climb problem
+before we solve anything: the velocity approaches a constant value, from below if the
+drone starts slower and from above if it starts faster. The integrating factor method will
+give us the exact formula for these curves.
+
+\section{Classification Summary}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{@{}l X X@{}}
+\toprule
+\textbf{Type} & \textbf{Form} & \textbf{Method}\\
+\midrule
+Separable & $y' = g(x)\,h(y)$ & separate and integrate\\
+Linear & $y' + P(x)\,y = Q(x)$ & \textbf{integrating factor} (this practical)\\
+Bernoulli & $y' + P(x)\,y = Q(x)\,y^n$ & substitute $w = y^{1-n}$, then linear\\
+Exact & $M\,\dd x + N\,\dd y = 0$, $M_y = N_x$ & potential function\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+A linear equation with constant $P$ and $Q$ is also separable, so it can be solved two ways;
+the integrating factor works for all linear equations, including those with variable
+coefficients, which is why we study it.
+
+%% =====================================================================
+\chapter{The Integrating Factor Method}\label{ch:ifmethod}
+%% =====================================================================
+
+\section{The Standard Form}
+
+\begin{definition}{Standard form}{stdform}
+A linear first-order ODE is in \textbf{standard form} when the coefficient of $y'$ is 1:
+\begin{equation}\label{eq:std}
+  \boxed{\;\diff{y}{x} + P(x)\,y = Q(x).\;}
+\end{equation}
+$P(x)$ is the \emph{coefficient function} and $Q(x)$ is the \emph{forcing} or \emph{input}.
+\end{definition}
+
+To reach standard form from $a_1(x)y' + a_0(x)y = g(x)$, divide by $a_1(x)$ on an interval
+where $a_1(x)\neq 0$:
+\[
+  P(x) = \frac{a_0(x)}{a_1(x)}, \qquad Q(x) = \frac{g(x)}{a_1(x)}.
+\]
+
+\begin{warning}[The most common mistake]
+Read $P(x)$ off the equation \emph{only after} it is in standard form. In
+$x\,y' + 2y = 4x^2$, the coefficient is $P(x) = 2/x$, \emph{not} $2$. Also include the
+sign: in $y' - 3y = \e^{x}$, $P(x) = -3$.
+\end{warning}
+
+\section{Deriving the Integrating Factor}\label{sec:derivation}
+
+The left-hand side of \eqref{eq:std}, $y' + P y$, is not the derivative of anything
+obvious. The idea is to multiply the whole equation by a positive function $\mu(x)$,
+still to be found, chosen so that the left side \emph{becomes} the derivative of a
+product.
+
+\step{Step 1: Multiply.}
+\begin{equation}\label{eq:mult}
+  \mu(x)\,y' + \mu(x)\,P(x)\,y = \mu(x)\,Q(x).
+\end{equation}
+
+\step{Step 2: Ask for a product rule.} By the product rule,
+$\big(\mu\,y\big)' = \mu\,y' + \mu'\,y$. Compare this with the left side of
+\eqref{eq:mult}. They match exactly if
+\begin{equation}\label{eq:mucond}
+  \mu'(x) = P(x)\,\mu(x).
+\end{equation}
+
+\step{Step 3: Solve for $\mu$.} Equation \eqref{eq:mucond} is separable. For $\mu>0$,
+\[
+  \frac{\mu'}{\mu} = P(x) \;\Longrightarrow\; \frac{\dd}{\dd x}\ln\mu = P(x)
+  \;\Longrightarrow\; \ln\mu = \int P(x)\,\dd x .
+\]
+We need only \emph{one} such function, so we drop the constant of integration:
+\begin{equation}\label{eq:if}
+  \boxed{\;\mu(x) = \exp\!\left(\int P(x)\,\dd x\right).\;}
+\end{equation}
+
+\step{Step 4: Integrate.} With this choice \eqref{eq:mult} becomes
+\[
+  \frac{\dd}{\dd x}\big[\mu(x)\,y\big] = \mu(x)\,Q(x),
+\]
+and both sides can be integrated directly:
+\[
+  \mu(x)\,y = \int \mu(x)\,Q(x)\,\dd x + C .
+\]
+
+\step{Step 5: Divide.} Since $\mu(x) > 0$,
+\begin{equation}\label{eq:gensol}
+  \boxed{\;y(x) = \frac{1}{\mu(x)}\left[\int \mu(x)\,Q(x)\,\dd x + C\right].\;}
+\end{equation}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{ai_if_infographic.png}
+\caption{Explanatory illustration: why the integrating factor works. Multiplying the
+``messy'' left side $y' + Py$ by $\mu = \e^{\int P\,\dd x}$ produces $\mu y' + \mu' y$,
+because $\mu' = P\mu$. The product rule recognises this as the single derivative
+$(\mu y)'$, which can be integrated at once.}
+\label{fig:ai-if}
+\end{figure}
+
+Figure~\ref{fig:ai-if} summarises the derivation visually. Card~2 is the whole secret: the
+factor $\mu$ is designed so that its own derivative reproduces the coefficient of $y$.
+Cards~3 and~4 are then routine calculus.
+
+\begin{note}[Why we may ignore the constant in $\int P\,\dd x$]
+Had we kept it, we would get $\mu = \e^{\int P\,\dd x + k} = \e^{k}\,\e^{\int P\,\dd x}$.
+The constant factor $\e^{k}$ multiplies both sides of the equation and cancels in
+\eqref{eq:gensol}. Any nonzero multiple of an integrating factor is also an integrating
+factor.
+\end{note}
+
+\section{The Algorithm and Its Flowchart}
+
+\begin{keypoint}[Integrating Factor Algorithm]
+\begin{enumerate}[label=\textbf{\arabic*.}]
+  \item Write the ODE in standard form $y' + P(x)y = Q(x)$; identify $P$ and $Q$.
+  \item Compute $\int P(x)\,\dd x$ (no constant).
+  \item Form $\mu(x) = \e^{\int P\,\dd x}$ and simplify with the log laws.
+  \item Multiply through: the left side is $(\mu y)'$. \emph{Check this.}
+  \item Integrate: $\mu y = \int \mu Q\,\dd x + C$.
+  \item Divide by $\mu$ to get the general solution.
+  \item If an initial condition $y(x_0) = y_0$ is given, substitute to find $C$.
+  \item Verify by substitution (or with SymPy).
+\end{enumerate}
+\end{keypoint}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  node distance=5.5mm and 8mm,
+  base/.style={draw,thick,font=\sffamily\small,align=center,minimum height=9mm,text width=48mm},
+  term/.style={base,rounded rectangle,fill=dmNavy,text=white,text width=36mm},
+  proc/.style={base,rectangle,rounded corners=2pt,fill=dmSky,draw=dmNavy},
+  io/.style={base,trapezium,trapezium left angle=72,trapezium right angle=108,fill=orange!10,draw=dmOrange,text width=40mm},
+  dec/.style={base,diamond,aspect=2.4,fill=green!8,draw=dmGreen,text width=30mm,inner sep=1pt},
+  arr/.style={-{Stealth[length=3mm]},thick,dmNavy}]
+\node[term] (start) {START};
+\node[io,below=of start] (in) {Input: ODE, and IC $y(x_0)=y_0$ if any};
+\node[dec,below=of in] (std) {Coefficient of $y'$ equal to 1?};
+\node[proc,right=of std,text width=34mm] (div) {Divide by $a_1(x)$};
+\node[proc,below=of std] (pq) {Identify $P(x)$ and $Q(x)$};
+\node[proc,below=of pq] (mu) {$\mu(x)=\exp\!\big(\int P\,\dd x\big)$\\ simplify};
+\node[proc,below=of mu] (mult) {Multiply: $(\mu y)' = \mu Q$};
+\node[proc,below=of mult] (int) {Integrate: $\mu y=\int\mu Q\,\dd x + C$};
+\node[proc,below=of int] (gen) {General solution\\ $y = \mu^{-1}\big[\int \mu Q\,\dd x + C\big]$};
+\node[dec,below=of gen] (ic) {Initial condition given?};
+\node[proc,right=of ic,text width=34mm] (c) {Substitute $x_0,y_0$;\\ solve for $C$};
+\node[proc,below=of ic] (ver) {Verify by substitution / SymPy; plot $y(x)$};
+\node[term,below=of ver] (stop) {STOP};
+\draw[arr] (start) -- (in);
+\draw[arr] (in) -- (std);
+\draw[arr] (std) -- node[above,font=\sffamily\scriptsize]{No} (div);
+\draw[arr] (div) |- (pq);
+\draw[arr] (std) -- node[right,font=\sffamily\scriptsize]{Yes} (pq);
+\draw[arr] (pq) -- (mu);
+\draw[arr] (mu) -- (mult);
+\draw[arr] (mult) -- (int);
+\draw[arr] (int) -- (gen);
+\draw[arr] (gen) -- (ic);
+\draw[arr] (ic) -- node[above,font=\sffamily\scriptsize]{Yes} (c);
+\draw[arr] (c) |- (ver);
+\draw[arr] (ic) -- node[right,font=\sffamily\scriptsize]{No} (ver);
+\draw[arr] (ver) -- (stop);
+\end{tikzpicture}
+\caption{Flowchart of the integrating factor solution algorithm.}
+\label{fig:flowchart}
+\end{figure}
+
+\section{First Examples}
+
+\begin{example}{Constant coefficients}{first1}
+Solve $y' + 3y = 6$.
+\begin{solutionbox}
+\step{Standard form.} Already: $P = 3$, $Q = 6$.
+\step{Factor.} $\int 3\,\dd x = 3x$, so $\mu = \e^{3x}$.
+\step{Multiply.} $\e^{3x}y' + 3\e^{3x}y = 6\e^{3x}$, i.e.\ $(\e^{3x}y)' = 6\e^{3x}$.
+\step{Integrate.} $\e^{3x}y = 2\e^{3x} + C$.
+\step{Divide.} $y = 2 + C\e^{-3x}$.
+
+As $x\to\infty$, $y\to 2$ for every $C$: the constant $2 = Q/P$ is the equilibrium.
+\end{solutionbox}
+\end{example}
+
+\begin{example}{Variable coefficient}{first2}
+Solve $x\,y' + y = x^3$ for $x>0$, with $y(1) = 1$.
+\begin{solutionbox}
+\step{Standard form.} Divide by $x$: $y' + \tfrac1x\,y = x^2$, so $P = 1/x$, $Q = x^2$.
+\step{Factor.} $\int \dd x/x = \ln x$, so $\mu = \e^{\ln x} = x$.
+\step{Multiply.} $x y' + y = x^3$, i.e.\ $(xy)' = x^3$.
+(The original equation was already a perfect derivative!)
+\step{Integrate.} $xy = \tfrac14 x^4 + C$.
+\step{Divide.} $y = \tfrac14 x^3 + C/x$.
+\step{IC.} $1 = \tfrac14 + C$ gives $C = \tfrac34$, so
+$\boxed{y = \dfrac{x^4+3}{4x}}$ for $x>0$.
+\end{solutionbox}
+\end{example}
+
+\begin{example}{Exponential forcing equal to the natural response}{first3}
+Solve $y' + y = \e^{-x}$.
+\begin{solutionbox}
+$P = 1$, $\mu = \e^{x}$, and $(\e^{x}y)' = \e^{x}\e^{-x} = 1$. Integrating,
+$\e^{x}y = x + C$, so $y = (x + C)\,\e^{-x}$. The factor $x$ appears because the forcing
+$\e^{-x}$ has the same rate as the natural decay of the equation (``resonance'' for
+first-order systems).
+\end{solutionbox}
+\end{example}
+
+\section{The Definite-Integral Form for IVPs}
+
+Instead of finding $C$ afterwards, we can build the initial condition into the formula by
+integrating from $x_0$ to $x$. Choose the integrating factor with
+$\mu(x_0) = 1$, namely $\mu(x) = \exp\!\big(\int_{x_0}^{x}P(s)\,\dd s\big)$. Integrating
+$(\mu y)' = \mu Q$ from $x_0$ to $x$ gives
+\begin{equation}\label{eq:ivpform}
+  \boxed{\;y(x) = \frac{1}{\mu(x)}\left[\,y_0 + \int_{x_0}^{x}\mu(s)\,Q(s)\,\dd s\right].\;}
+\end{equation}
+This form is the one a computer uses, and it works even when $\int\mu Q$ has no elementary
+antiderivative (Problem~A6 involves the error function).
+
+\begin{theorem}{Solution of the linear IVP}{ivpsol}
+Under the hypotheses of Theorem~\ref{thm:eu}, the unique solution of
+$y' + P(x)y = Q(x)$, $y(x_0) = y_0$, is given by \eqref{eq:ivpform}.
+\end{theorem}
+
+\section{Structure of the Solution: Homogeneous plus Particular}
+
+Expanding \eqref{eq:gensol},
+\[
+  y(x) = \underbrace{\frac{C}{\mu(x)}}_{y_h:\ \text{homogeneous}}
+       + \underbrace{\frac{1}{\mu(x)}\int \mu(x)Q(x)\,\dd x}_{y_p:\ \text{particular}} .
+\]
+\begin{itemize}
+  \item $y_h = C/\mu = C\,\e^{-\int P\,\dd x}$ is the general solution of the
+        \emph{homogeneous} equation $y' + Py = 0$. It describes the system's
+        \emph{natural response}: how it behaves with no input.
+  \item $y_p$ is \emph{one} particular solution of the full equation: the
+        \emph{forced response}.
+\end{itemize}
+
+\begin{theorem}{Superposition for linear equations}{superpos}
+If $y_1$ solves $y' + Py = Q_1$ and $y_2$ solves $y' + Py = Q_2$, then for any constants
+$a,b$, the function $a y_1 + b y_2$ solves $y' + Py = aQ_1 + bQ_2$. In particular, the
+general solution is always $y = y_h + y_p$.
+\end{theorem}
+
+In engineering language: when $P>0$ is constant, $y_h$ decays and is called the
+\textbf{transient}, while what remains is the \textbf{steady-state response}.
+Figure~\ref{fig:transient} shows this for a sinusoidal input.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{plot_transient_steady.pdf}
+\caption{Solution of $y' + y = \sin t$, $y(0) = 2$, split into a decaying transient and a
+persistent sinusoidal steady state. After about $5$ time units ($5\tau$ with $\tau = 1$)
+the transient is invisible.}
+\label{fig:transient}
+\end{figure}
+
+The solution plotted in Figure~\ref{fig:transient} is obtained with $\mu = \e^{t}$ and the
+formula for $\int\e^{t}\sin t\,\dd t$ from Example~\ref{ex:ibp2}:
+\[
+  y(t) = \tfrac12(\sin t - \cos t) + \tfrac52\,\e^{-t}.
+\]
+%% =====================================================================
+\chapter{Special Cases and Extensions}\label{ch:special}
+%% =====================================================================
+
+\section{Homogeneous versus Non-Homogeneous Equations}
+
+\begin{definition}{Homogeneous linear equation}{homog}
+The linear equation $y' + P(x)y = Q(x)$ is \textbf{homogeneous} if $Q(x)\equiv 0$, and
+\textbf{non-homogeneous} otherwise.\footnote{Do not confuse this with ``homogeneous'' in the
+sense of $y' = f(y/x)$, a different class of equations.}
+\end{definition}
+
+For $Q\equiv 0$, formula \eqref{eq:gensol} reduces to
+\begin{equation}\label{eq:homog}
+  y_h(x) = C\,\exp\!\left(-\int P(x)\,\dd x\right).
+\end{equation}
+Two facts follow immediately:
+\begin{enumerate}
+  \item $y\equiv 0$ is always a solution (take $C=0$).
+  \item A nonzero solution never changes sign, because the exponential is always positive.
+        A drone coasting against linear drag never reverses direction; it only slows down.
+\end{enumerate}
+
+\begin{droneapp}{Coasting to a stop}{coast}
+A quadcopter in level flight is moving forward at $v_0$ when the pilot centres the stick
+and the controller removes the forward tilt. With only linear drag acting horizontally,
+\[
+  m\,v' = -c\,v \quad\Longrightarrow\quad v' + \frac{c}{m}\,v = 0
+  \quad\Longrightarrow\quad v(t) = v_0\,\e^{-ct/m}.
+\]
+The speed halves every $t_{1/2} = (m/c)\ln 2$ seconds. For $m = \SI{1.5}{\kilo\gram}$ and
+$c = \SI{0.5}{\newton\second\per\metre}$, $t_{1/2} \approx \SI{2.08}{\second}$.
+\end{droneapp}
+
+\section{Constant Coefficients: Time Constant and Steady State}\label{sec:constcoef}
+
+The case met most often in engineering has constant $P = a > 0$ and constant $Q = b$:
+\[
+  y' + a\,y = b, \qquad y(0) = y_0.
+\]
+Here $\mu = \e^{at}$ and
+\begin{equation}\label{eq:firstorder}
+  \boxed{\;y(t) = \underbrace{\frac{b}{a}}_{y_\infty}
+  + \Big(y_0 - \frac{b}{a}\Big)\e^{-t/\tau}, \qquad \tau = \frac1a .\;}
+\end{equation}
+
+\begin{keypoint}[The universal first-order response]
+Every stable first-order linear system with constant input behaves as
+\[
+  y(t) = y_\infty + \big(y_0 - y_\infty\big)\,\e^{-t/\tau}:
+\]
+\emph{final value} $+$ \emph{(initial gap)} $\times$ \emph{decaying exponential}.
+Three numbers describe it completely: $y_0$, $y_\infty$ and $\tau$.
+\end{keypoint}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}l c c c@{}}
+\toprule
+\textbf{System} & \textbf{ODE} & $\boldsymbol{\tau}$ & $\boldsymbol{y_\infty}$\\
+\midrule
+Drone climb with linear drag & $m v' + c v = T - mg$ & $m/c$ & $(T-mg)/c$\\
+ESC capacitor charging & $RC\,v_C' + v_C = V_s$ & $RC$ & $V_s$\\
+Motor spin-up & $T_m\,\omega' + \omega = K u$ & $T_m$ & $K u$\\
+Battery temperature & $\theta' + k\theta = k\theta_a + q$ & $1/k$ & $\theta_a + q/k$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The table shows the real power of the method: four different pieces of drone hardware,
+one equation, one solution.
+
+\begin{note}[Rules of thumb]
+\begin{itemize}
+  \item After $\tau$: 63.2\% of the change has happened. After $3\tau$: 95\%.
+        After $5\tau$: more than 99\%.
+  \item The \emph{rise time} from 10\% to 90\% is $\tau\ln 9 \approx 2.2\,\tau$.
+  \item The time to reach a fraction $p$ of the change is $t_p = -\tau\ln(1-p)$.
+\end{itemize}
+\end{note}
+
+\section{Variable Coefficients}
+
+When $P$ depends on the independent variable, the factor $\mu$ is no longer a simple
+exponential, but the method is unchanged.
+
+\begin{example}{A trigonometric coefficient}{trigcoef}
+Solve $y' + y\tan x = \sec x$ on $(-\pi/2,\pi/2)$.
+\begin{solutionbox}
+$\int\tan x\,\dd x = \ln\sec x$ (since $\cos x>0$ here), so $\mu = \sec x$. Then
+\[
+  (y\sec x)' = \sec^2 x \;\Longrightarrow\; y\sec x = \tan x + C
+  \;\Longrightarrow\; y = \sin x + C\cos x .
+\]
+\end{solutionbox}
+\end{example}
+
+\begin{droneapp}{Spraying drone: mass decreasing with time}{spray}
+An agricultural drone of initial mass $m_0$ climbs vertically with constant thrust $T_s$
+while spraying liquid at a constant rate $\mu_s$ (kg/s), so $M(t) = m_0 - \mu_s t$.
+Assuming the spray leaves with the drone's own velocity (so it produces no reaction
+thrust), Newton's law gives $M(t)\,v' = T_s - M(t)\,g - c\,v$, that is,
+\[
+  v' + \frac{c}{m_0 - \mu_s t}\,v = \frac{T_s}{m_0 - \mu_s t} - g .
+\]
+This equation has a \emph{time-varying coefficient}. It is solved in full in
+Worked Example~\ref{ex:wspray}; Figure~\ref{fig:spray} compares the result with the
+constant-mass case.
+\end{droneapp}
+
+\section{Discontinuous (Piecewise) Inputs}
+
+Real drone inputs are often switched: the throttle jumps, the battery is plugged in, a
+payload is released. The integrating factor handles this by solving on each interval and
+requiring the solution to be \emph{continuous} at the switching instant (the state cannot
+jump if $y'$ stays finite).
+
+\begin{example}{Rectangular pulse}{pulse}
+Solve $y' + y = f(t)$, $y(0) = 0$, where $f(t) = 1$ for $0\le t<1$ and $f(t) = 0$ for $t\ge 1$.
+\begin{solutionbox}
+\step{On $[0,1)$.} $y' + y = 1$, $y(0) = 0$, so by \eqref{eq:firstorder}
+$y = 1 - \e^{-t}$. At $t=1$: $y(1) = 1 - \e^{-1}$.
+\step{On $[1,\infty)$.} $y' + y = 0$, so $y = K\e^{-t}$. Continuity at $t=1$:
+$K\e^{-1} = 1 - \e^{-1}$, so $K = \e - 1$.
+\answer{$y(t) = 1 - \e^{-t}$ for $0\le t<1$, and $y(t) = (\e - 1)\,\e^{-t}$ for $t\ge 1$.}
+\end{solutionbox}
+\end{example}
+
+The motor throttle sequence in Figure~\ref{fig:motor} is computed in exactly this way.
+
+\section{Bernoulli Equations (Advanced Extension)}\label{sec:bernoulli}
+
+\begin{definition}{Bernoulli equation}{bern}
+An equation of the form
+\[
+  y' + P(x)\,y = Q(x)\,y^{n}, \qquad n \neq 0, 1,
+\]
+is called a \textbf{Bernoulli equation}. (For $n=0$ or $n=1$ it is already linear.)
+\end{definition}
+
+\begin{theorem}{Reduction to linear form}{bernred}
+The substitution $w = y^{1-n}$ transforms the Bernoulli equation into the \emph{linear}
+equation
+\[
+  w' + (1-n)\,P(x)\,w = (1-n)\,Q(x).
+\]
+\end{theorem}
+
+\begin{proof}[Derivation]
+Divide the equation by $y^n$: $y^{-n}y' + P\,y^{1-n} = Q$. Since
+$w' = (1-n)\,y^{-n}y'$, we have $y^{-n}y' = w'/(1-n)$, so
+$\dfrac{w'}{1-n} + P\,w = Q$. Multiply by $(1-n)$.
+\end{proof}
+
+\begin{example}{A Bernoulli equation}{bern1}
+Solve $y' + y = y^2$.
+\begin{solutionbox}
+Here $n = 2$, so $w = y^{-1}$ and $w' - w = -1$. With $\mu = \e^{-x}$:
+$(\e^{-x}w)' = -\e^{-x}$, so $\e^{-x}w = \e^{-x} + C$ and $w = 1 + C\e^{x}$. Hence
+\[
+  y = \frac{1}{1 + C\e^{x}} .
+\]
+(The solution $y\equiv 0$, lost when dividing by $y^2$, must be added separately.)
+\end{solutionbox}
+\end{example}
+
+\begin{droneapp}{Linear \emph{and} quadratic drag while coasting}{bernoulli}
+A more realistic coasting model includes both drag types:
+\[
+  m\,v' = -c\,v - k\,v^2 \quad\Longleftrightarrow\quad
+  v' + \frac{c}{m}\,v = -\frac{k}{m}\,v^2 ,
+\]
+a Bernoulli equation with $n=2$. With $w = 1/v$:
+$w' - \frac{c}{m}w = \frac{k}{m}$, whose solution with $w(0) = 1/v_0$ is
+$w = \big(\frac{1}{v_0} + \frac{k}{c}\big)\e^{ct/m} - \frac{k}{c}$. Therefore
+\[
+  \boxed{\,v(t) = \dfrac{1}{\big(\frac{1}{v_0} + \frac{k}{c}\big)\e^{ct/m} - \frac{k}{c}}\,}.
+\]
+For small $k$ this reduces to $v_0\e^{-ct/m}$. Figure~\ref{fig:bernoulli} shows how much
+faster the drone slows when quadratic drag is included at high speed.
+\end{droneapp}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\textwidth]{plot_bernoulli.pdf}
+\caption{Coasting from $v_0 = \SI{15}{\metre\per\second}$ with $m = \SI{1.5}{\kilo\gram}$,
+$c = \SI{0.5}{\newton\second\per\metre}$ and $k = \SI{0.08}{\newton\second\squared\per\metre\squared}$.
+The Bernoulli model decelerates much more quickly at high speed, where $k v^2$ dominates.}
+\label{fig:bernoulli}
+\end{figure}
+
+\section{Equations Linear in \texorpdfstring{$x$}{x} Instead of \texorpdfstring{$y$}{y}}
+
+Sometimes an equation is not linear in $y$ but becomes linear if we treat $x$ as the unknown
+function of $y$. Since $\dd x/\dd y = 1/(\dd y/\dd x)$, the equation
+\[
+  (x + 2y^3)\,\diff{y}{x} = y
+\quad\text{becomes}\quad
+  \diff{x}{y} - \frac{1}{y}\,x = 2y^2,
+\]
+which is linear in $x$ with $\mu = 1/y$. Then $(x/y)' = 2y$, so $x = y^3 + Cy$.
+
+\section{Summary of Cases}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\textwidth}{@{}l X X@{}}
+\toprule
+\textbf{Case} & \textbf{Integrating factor / substitution} & \textbf{Typical solution}\\
+\midrule
+$y' + a y = 0$ & $\mu = \e^{at}$ & $y_0\e^{-at}$\\
+$y' + a y = b$ & $\mu = \e^{at}$ & $\frac{b}{a} + (y_0 - \frac{b}{a})\e^{-at}$\\
+$y' + a y = \e^{-at}$ & $\mu = \e^{at}$ & $(t + C)\e^{-at}$\\
+$y' + \frac{k}{x} y = Q$ & $\mu = x^{k}$ & $x^{-k}\big[\int x^{k}Q\,\dd x + C\big]$\\
+$y' + Py = Qy^n$ & $w = y^{1-n}$ & linear in $w$\\
+piecewise $Q$ & solve on each piece & match $y$ at the switches\\
+\bottomrule
+\end{tabularx}
+\end{center}
+%% =====================================================================
+\chapter{Drone Science Applications}\label{ch:apps}
+%% =====================================================================
+
+This chapter applies the integrating factor method to the three systems named in the
+practical: vertical flight under linear drag, the ESC capacitor, and the motor speed
+response. For each one we (1) build the model from physics, (2) solve it with the
+integrating factor, (3) interpret the solution, and (4) plot how the physical quantity
+varies with time for different parameters.
+
+Unless stated otherwise we use a reference quadcopter with mass
+$m = \SI{1.5}{\kilo\gram}$, total climb thrust $T = \SI{18}{\newton}$ and
+$g = \SI{9.81}{\metre\per\second\squared}$, so the hover thrust is
+$mg = \SI{14.715}{\newton}$ and the net upward force at zero speed is
+$T - mg = \SI{3.285}{\newton}$.
+
+%% ---------------------------------------------------------------------
+\section{Vertical Ascent under Linear Aerodynamic Drag}\label{sec:climb}
+
+\subsection{Physical picture}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.84\textwidth]{ai_drone_drag.png}
+\caption{Explanatory illustration: a quadcopter climbing vertically. In the drone's own
+frame the air streams downward past the airframe; the resulting drag $F_D = c\,v$ points
+down, adding to the weight and opposing the rotor thrust.}
+\label{fig:ai-drone}
+\end{figure}
+
+Figure~\ref{fig:ai-drone} shows the situation. The rotors produce a thrust $T$ that we
+assume constant (the pilot holds a fixed climb throttle). Gravity pulls down with $mg$. As
+the drone climbs with velocity $v>0$, the air flows past it relative to the airframe, and
+the resulting drag force $c\,v$ acts downward. The free-body diagram in
+Figure~\ref{fig:fbd} strips the picture down to the forces.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=1.0,
+  force/.style={-{Latex[length=4mm,width=2.6mm]},line width=2.2pt}]
+  % body
+  \draw[thick,fill=dmSky] (-2.6,-0.15) rectangle (2.6,0.15);
+  \foreach \s in {-1,1}{
+    \draw[thick,fill=gray!40] (\s*2.35,0.15) rectangle (\s*2.05,0.5);
+    \draw[very thick,dmNavy] (\s*2.2-0.9,0.62) -- (\s*2.2+0.9,0.62);
+    \draw[thick] (\s*2.2,0.5) -- (\s*2.2,0.62);}
+  \draw[thick,fill=dmOrange!80,rounded corners=4pt] (-0.8,-0.45) rectangle (0.8,0.45);
+  \node[font=\sffamily\bfseries\small,white] at (0,0) {$m$};
+  \fill (0,0) circle (1.2pt);
+  % forces
+  \draw[force,dmGreen] (0,0.45) -- (0,2.6) node[above]{$T$\ \small(thrust)};
+  \draw[force,dmRed] (0.35,-0.45) -- (0.35,-2.4) node[below]{$mg$\ \small(weight)};
+  \draw[force,dmOrange] (-0.35,-0.45) -- (-0.35,-1.6) node[below left]{$c\,v$\ \small(drag)};
+  % velocity and axis
+  \draw[-{Stealth[length=3mm]},thick,dmNavy] (3.6,-0.8) -- (3.6,1.2) node[above]{$v$, $h$};
+  \node[dmNavy,font=\small,align=left,right] at (3.75,0.2) {positive\\ direction};
+  % equation
+  \node[draw=dmNavy,thick,rounded corners,fill=white,font=\small] at (-4.6,1.4)
+       {$\sum F = T - mg - c\,v$};
+  \node[draw=dmNavy,thick,rounded corners,fill=white,font=\small] at (-4.6,0.5)
+       {$m\,\dfrac{\dd v}{\dd t} = T - mg - c\,v$};
+\end{tikzpicture}
+\caption{Free-body diagram of a UAV in vertical climb with linear drag. Upward is taken
+as positive.}
+\label{fig:fbd}
+\end{figure}
+
+\subsection{Model and solution}
+
+Newton's second law with upward positive gives
+\begin{equation}\label{eq:climb}
+  m\,\diff{v}{t} = T - mg - c\,v
+  \quad\Longleftrightarrow\quad
+  \diff{v}{t} + \frac{c}{m}\,v = \frac{T - mg}{m}.
+\end{equation}
+This is in standard form with constant $P = c/m$ and constant $Q = (T-mg)/m$.
+
+\step{Integrating factor.} $\mu(t) = \e^{\int (c/m)\,\dd t} = \e^{ct/m}$.
+\step{Multiply.} $\dfrac{\dd}{\dd t}\Big[\e^{ct/m}\,v\Big] = \dfrac{T-mg}{m}\,\e^{ct/m}$.
+\step{Integrate.} $\e^{ct/m}\,v = \dfrac{T-mg}{m}\cdot\dfrac{m}{c}\,\e^{ct/m} + C
+                  = \dfrac{T-mg}{c}\,\e^{ct/m} + C$.
+\step{Divide.} $v(t) = \dfrac{T-mg}{c} + C\,\e^{-ct/m}$.
+\step{Initial condition.} With $v(0) = v_0$, $C = v_0 - (T-mg)/c$.
+
+\begin{keypoint}[Climb velocity under linear drag]
+\[
+  v(t) = v_T + (v_0 - v_T)\,\e^{-t/\tau},
+  \qquad v_T = \frac{T - mg}{c},\qquad \tau = \frac{m}{c}.
+\]
+Starting from hover ($v_0 = 0$): \quad $v(t) = v_T\big(1 - \e^{-t/\tau}\big)$.
+\end{keypoint}
+
+\paragraph{Altitude.} Since $h' = v$ and $h(0) = 0$, integrating once more gives
+\begin{equation}\label{eq:altitude}
+  h(t) = \int_0^t v(s)\,\dd s = v_T\,t - v_T\,\tau\big(1 - \e^{-t/\tau}\big).
+\end{equation}
+For large $t$ the altitude grows linearly, $h \approx v_T(t - \tau)$: the drone climbs at
+its terminal rate but ``lags'' by one time constant compared with an instantaneous start.
+
+\subsection{Interpretation}
+\begin{itemize}
+  \item \textbf{Terminal velocity} $v_T$ is reached when drag balances the surplus
+        thrust: $c\,v_T = T - mg$. It does not depend on mass except through $mg$.
+  \item \textbf{Time constant} $\tau = m/c$: a heavier drone or a cleaner airframe (smaller
+        $c$) takes longer to reach terminal velocity.
+  \item If $T < mg$ then $v_T < 0$ and the drone sinks; if $T = mg$ the drone hovers at
+        constant velocity, which (from $v_0 = 0$) means it stays still.
+\end{itemize}
+
+\subsection{Effect of the drag coefficient}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.92\textwidth,height=7cm,xmin=0,xmax=15,ymin=0,ymax=14,
+  xlabel={time $t$ (s)},ylabel={climb velocity $v(t)$ (m/s)},
+  grid=major,grid style={gray!20},
+  legend style={at={(0.5,-0.2)},anchor=north,legend columns=2,draw=none,font=\small,
+    /tikz/column 2/.style={column sep=12pt}},
+  cycle list={{dmNavy,very thick},{dmTeal,very thick},{dmOrange,very thick},{dmRed,very thick}}]
+\foreach \c in {0.25,0.5,1.0,2.0}{
+  \addplot+[domain=0:15,samples=120,no marks]{3.285/\c*(1-exp(-\c*x/1.5))};
+}
+\legend{$c=0.25$ N\,s/m ($\tau=6$ s),$c=0.5$ N\,s/m ($\tau=3$ s),
+        $c=1.0$ N\,s/m ($\tau=1.5$ s),$c=2.0$ N\,s/m ($\tau=0.75$ s)}
+\addplot[dashed,dmTeal,domain=0:15]{6.57};
+\node[dmTeal,font=\small,anchor=south west] at (axis cs:10.5,6.6) {$v_T = 6.57$ m/s};
+\end{axis}
+\end{tikzpicture}
+\caption{Climb velocity from hover for four drag coefficients (PGFPlots, exact solution).
+Larger drag gives a smaller terminal velocity that is reached sooner.}
+\label{fig:climb-c}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_altitude_velocity.pdf}
+\caption{Velocity (left) and altitude (right) from Equations~\eqref{eq:climb} and
+\eqref{eq:altitude} for the same four drag coefficients.}
+\label{fig:altitude}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{plot_heatmap.pdf}
+\caption{The climb velocity $v(t;c)$ as a colour map over time and drag coefficient. White
+contours are lines of constant velocity. Reading horizontally shows the time evolution for
+one airframe; reading vertically compares airframes at one instant.}
+\label{fig:heatmap}
+\end{figure}
+
+\subsection{Vertical descent and the effect of initial conditions}
+
+During a controlled descent the pilot reduces thrust below the weight. Take
+\emph{downward} as positive for convenience. Then
+\[
+  m\,v' = mg - T_d - c\,v, \qquad v_T = \frac{mg - T_d}{c}, \qquad \tau = \frac{m}{c}.
+\]
+With $T_d = \SI{12}{\newton}$ and $c = \SI{0.5}{\newton\second\per\metre}$ the terminal
+descent rate is $v_T = (14.715 - 12)/0.5 = \SI{5.43}{\metre\per\second}$. If the drone
+enters the descent already moving (for instance, after a fast drop), its initial speed may
+be above or below $v_T$. The solution $v(t) = v_T + (v_0 - v_T)\e^{-t/\tau}$ says that the
+\emph{gap} to terminal speed decays exponentially in either case
+(Figure~\ref{fig:descent}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.9\textwidth,height=6.4cm,xmin=0,xmax=15,ymin=0,ymax=10.5,
+  xlabel={time $t$ (s)},ylabel={descent speed $v(t)$ (m/s)},
+  grid=major,grid style={gray!20},legend pos=north east,
+  legend style={draw=none,fill=white,fill opacity=0.9,text opacity=1,font=\small},
+  cycle list={{dmNavy,very thick},{dmTeal,very thick},{dmGreen,very thick,dashed},{dmOrange,very thick},{dmRed,very thick}}]
+\foreach \vz in {0,2,5.43,8,10}{
+  \addplot+[domain=0:15,samples=100,no marks]{5.43+(\vz-5.43)*exp(-x/3)};
+}
+\legend{$v_0=0$,$v_0=2$,$v_0=v_T=5.43$,$v_0=8$,$v_0=10$}
+\end{axis}
+\end{tikzpicture}
+\caption{Descent speed for different initial conditions ($m=\SI{1.5}{\kilo\gram}$,
+$T_d=\SI{12}{\newton}$, $c=\SI{0.5}{\newton\second\per\metre}$). All solutions converge to
+$v_T$ with the same time constant $\tau = \SI{3}{\second}$; the equilibrium solution
+$v\equiv v_T$ is the dashed line.}
+\label{fig:descent}
+\end{figure}
+
+\begin{warning}[Signs in descent problems]
+Decide the positive direction \emph{before} writing Newton's law and stick to it. With
+downward positive, weight is $+mg$, thrust is $-T$, and drag is $-cv$ (opposite to the
+velocity). Mixing conventions is the most common source of wrong terminal velocities.
+\end{warning}
+
+%% ---------------------------------------------------------------------
+\section{ESC Capacitor Charging and Discharging}\label{sec:esc}
+
+\subsection{The circuit}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{ai_esc_rc.png}
+\caption{Explanatory illustration: the ESC bulk capacitor charges through the anti-spark
+resistance when the battery is connected, and discharges when it is unplugged. The bottom
+strip shows the exponential intuition: each time constant closes 63\% of the gap that
+remains.}
+\label{fig:ai-esc}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{circuitikz}[american,scale=1.05,transform shape]
+  \draw (0,0) to[battery1,l_={$V_s$},invert] (0,3)
+        to[spst,l={$S_1$}] (2.5,3)
+        to[R,l={$R$},i>^={$i(t)$}] (5,3) -- (6.5,3)
+        to[C,l_={$C$},v^>={$v_C(t)$}] (6.5,0) -- (0,0);
+  \draw (6.5,3) -- (9,3) to[R,l={$R_b$ (bleeder)}] (9,0) -- (6.5,0);
+  \draw (9,3) -- (10.6,3);
+  \draw (9,0) -- (10.6,0);
+  \draw[thick,fill=dmSky] (10.6,-0.3) rectangle (12.4,3.3);
+  \node[align=center,font=\sffamily\small] at (11.5,1.5) {ESC\\power\\stage};
+  \node[ground] at (0,0) {};
+  \node[font=\footnotesize,dmGrey,align=center] at (3.75,-0.7)
+    {charging loop: $V_s = R\,i + v_C$,\quad $i = C\,\dd v_C/\dd t$};
+\end{circuitikz}
+\caption{Schematic of the ESC input stage. Closing $S_1$ charges $C$ through $R$; after
+$S_1$ is opened the capacitor discharges through the bleeder resistor $R_b$ (and the
+idle ESC electronics).}
+\label{fig:rc-schematic}
+\end{figure}
+
+\subsection{Charging}
+
+With $S_1$ closed and neglecting the very large bleeder resistance, KVL around the left loop
+gives
+\[
+  V_s = R\,C\,\diff{v_C}{t} + v_C
+  \quad\Longleftrightarrow\quad
+  \diff{v_C}{t} + \frac{1}{RC}\,v_C = \frac{V_s}{RC}.
+\]
+With $\mu = \e^{t/RC}$:
+\[
+  \frac{\dd}{\dd t}\Big[\e^{t/RC}\,v_C\Big] = \frac{V_s}{RC}\,\e^{t/RC}
+  \;\Longrightarrow\; \e^{t/RC}\,v_C = V_s\,\e^{t/RC} + C_1 .
+\]
+For an initially empty capacitor, $v_C(0) = 0$ gives $C_1 = -V_s$, hence
+\begin{keypoint}[RC charging]
+\[
+  v_C(t) = V_s\big(1 - \e^{-t/\tau}\big), \qquad
+  i(t) = C\,\diff{v_C}{t} = \frac{V_s}{R}\,\e^{-t/\tau}, \qquad \tau = RC .
+\]
+\end{keypoint}
+The current is largest at the instant of connection, $i(0) = V_s/R$. Without a pre-charge
+resistor, $R$ is only the few milliohms of battery and wiring, so $i(0)$ is huge. That is
+the spark you see when plugging in a large battery.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.9\textwidth,height=6.4cm,xmin=0,xmax=50,ymin=0,ymax=18.5,
+  xlabel={time $t$ (ms)},ylabel={capacitor voltage $v_C$ (V)},
+  grid=major,grid style={gray!20},legend pos=south east,
+  legend style={draw=none,fill=white,fill opacity=0.9,text opacity=1,font=\small},
+  cycle list={{dmTeal,very thick},{dmNavy,very thick},{dmOrange,very thick}}]
+\foreach \tau in {2.2,4.7,10}{
+  \addplot+[domain=0:50,samples=150,no marks]{16.8*(1-exp(-x/\tau))};
+}
+\addplot[dashed,black,domain=0:50]{16.8};
+\legend{$C=\SI{220}{\micro\farad}$ ($\tau=2.2$ ms),$C=\SI{470}{\micro\farad}$ ($\tau=4.7$ ms),
+        $C=\SI{1000}{\micro\farad}$ ($\tau=10$ ms)}
+\node[font=\small,anchor=south east] at (axis cs:49,16.9) {$V_s = 16.8$ V (4S, full)};
+\end{axis}
+\end{tikzpicture}
+\caption{Charging of the ESC bulk capacitor through a \SI{10}{\ohm} anti-spark resistor
+for three capacitances. A bigger capacitor gives a longer time constant.}
+\label{fig:rc-charge}
+\end{figure}
+
+\subsection{Discharging}
+
+After the battery is unplugged ($S_1$ open), the capacitor discharges through $R_b$:
+\[
+  R_b C\,\diff{v_C}{t} + v_C = 0
+  \quad\Longrightarrow\quad v_C(t) = V_0\,\e^{-t/(R_b C)} .
+\]
+This is the homogeneous case: $\mu = \e^{t/R_bC}$ and $(\mu v_C)' = 0$.
+Taking logarithms gives $\ln v_C = \ln V_0 - t/\tau$, a \emph{straight line} in $t$.
+Plotting $\ln v_C$ against $t$ is therefore the standard laboratory method of measuring a
+time constant: $\tau = -1/\text{slope}$ (Figure~\ref{fig:discharge}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_esc_discharge.pdf}
+\caption{Discharge of a \SI{470}{\micro\farad} capacitor from \SI{16.8}{\volt} through a
+\SI{10}{\kilo\ohm} bleeder ($\tau = \SI{4.7}{\second}$). Left: the voltage falls below a
+safe \SI{1}{\volt} after $\tau\ln 16.8 \approx \SI{13.3}{\second}$. Right: on a log scale
+the decay is a straight line.}
+\label{fig:discharge}
+\end{figure}
+
+\begin{droneapp}{How long must the anti-spark resistor stay in circuit?}{antispark}
+An anti-spark connector inserts $R = \SI{5}{\ohm}$ before the main contacts close. The ESC
+has $C = \SI{1000}{\micro\farad}$ and the battery is a 6S pack at
+$V_s = \SI{25.2}{\volt}$. Then $\tau = RC = \SI{5}{\milli\second}$, the peak pre-charge
+current is $V_s/R = \SI{5.04}{\ampere}$, and the capacitor reaches 99\% of $V_s$ after
+$\tau\ln 100 \approx \SI{23}{\milli\second}$. The main contacts should therefore close no
+sooner than about \SI{25}{\milli\second} after the first touch.
+\end{droneapp}
+
+%% ---------------------------------------------------------------------
+\section{Motor RPM Spin-Up to a Step Throttle Input}\label{sec:motor}
+
+\subsection{Model}
+
+The torque balance on a motor-propeller unit is
+$J\,\dot\omega = \tau_{\text{motor}} - \tau_{\text{load}}$. Linearising the load torque about
+the operating point and taking the motor torque proportional to the throttle gives
+$J\dot\omega + b\,\omega = k\,u$, which we write as
+\begin{equation}\label{eq:motor}
+  T_m\,\diff{\omega}{t} + \omega = K\,u(t), \qquad T_m = \frac{J}{b},\quad K = \frac{k}{b}.
+\end{equation}
+Here $\omega$ is in RPM, $u\in[0,1]$ is the normalised throttle, $K$ is the speed at full
+throttle and $T_m$ is the motor time constant. This first-order model is the one used for
+propulsion-system dynamics in \cite{quan2017}.
+
+\subsection{Step response}
+
+For a step $u(t) = u_0$ applied at $t=0$ to a motor at rest, the standard form is
+$\omega' + \omega/T_m = K u_0/T_m$, with $\mu = \e^{t/T_m}$. Exactly as before,
+\begin{keypoint}[Motor step response]
+\[
+  \omega(t) = K u_0\big(1 - \e^{-t/T_m}\big).
+\]
+The motor reaches 63\% of its commanded speed after $T_m$, and 90\% after
+$T_m\ln 10 \approx 2.3\,T_m$.
+\end{keypoint}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{plot_motor_rpm.pdf}
+\caption{Left: spin-up to 60\% throttle ($K = \SI{12000}{RPM}$) for three motor time
+constants; dots mark $t = T_m$. Right: a throttle sequence $30\%\to80\%\to50\%\to0\%$,
+solved piecewise with the integrating factor and matched for continuity at each switch.}
+\label{fig:motor}
+\end{figure}
+
+\begin{droneapp}{Why $T_m$ limits agility}{agility}
+A multirotor changes attitude by changing the relative speeds of its motors. If $T_m$ is
+\SI{100}{\milli\second}, a commanded speed change is only 90\% complete after
+\SI{230}{\milli\second}, which makes the aircraft feel sluggish and limits the bandwidth of
+the attitude controller. Racing drones use light propellers and high-$K_v$ motors to bring
+$T_m$ down to around \SI{20}{\milli\second}.
+\end{droneapp}
+
+\subsection{Spin-down}
+
+When the throttle is cut ($u = 0$) from a speed $\omega_0$, the equation is homogeneous and
+$\omega(t) = \omega_0\,\e^{-t/T_m}$. (In practice active braking in the ESC makes spin-down
+faster than this passive model predicts.)
+
+%% ---------------------------------------------------------------------
+\section{Further Drone Models of the Same Type}
+
+\subsection{Battery temperature in flight}
+
+Let $\theta(t)$ be the temperature of a LiPo pack. Heat is generated at a roughly constant
+rate by the internal resistance and lost to the air in proportion to the temperature
+difference (Newton's law of cooling):
+\[
+  \theta' = -k(\theta - \theta_a) + q
+  \quad\Longleftrightarrow\quad
+  \theta' + k\theta = k\theta_a + q .
+\]
+The steady temperature is $\theta_\infty = \theta_a + q/k$, approached with time constant
+$1/k$ (see Problem~D7).
+
+\subsection{Sensor low-pass filters}
+
+Flight controllers filter noisy gyro and accelerometer signals with first-order low-pass
+filters $\tau_f\,y' + y = u(t)$, the digital twin of an RC filter. For a sinusoidal input
+of angular frequency $\omega$, the steady-state output has amplitude ratio
+$1/\sqrt{1 + (\omega\tau_f)^2}$ and phase lag $\arctan(\omega\tau_f)$, results obtained from
+the steady-state formula of Problem~A7.
+
+\subsection{Thrust ramp}
+
+If the thrust is ramped linearly above hover, $T(t) = mg + \beta t$, then
+$m v' + c v = \beta t$. The forcing is no longer constant, but $\mu = \e^{ct/m}$ still
+works and integration by parts gives
+\[
+  v(t) = \frac{\beta}{c}\Big[t - \frac{m}{c}\big(1 - \e^{-ct/m}\big)\Big].
+\]
+
+\subsection{The spraying drone}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\textwidth]{plot_spray_drone.pdf}
+\caption{Climb velocity of a \SI{20}{\kilo\gram} agricultural drone with
+$T_s = \SI{210}{\newton}$ and $c = \SI{4}{\newton\second\per\metre}$, spraying at
+\SI{0.1}{\kilo\gram\per\second} (solid) compared with a closed tank (dashed). As the
+mass falls, the surplus thrust grows and the velocity no longer levels off. The exact
+solution is derived in Worked Example~\ref{ex:wspray}.}
+\label{fig:spray}
+\end{figure}
+%% =====================================================================
+\chapter{Worked Examples}\label{ch:worked}
+%% =====================================================================
+
+The examples in this chapter are grouped by level. Each solution follows the algorithm of
+Chapter~\ref{ch:ifmethod} with the steps labelled, so that you can see the same five moves
+every time: \emph{standard form, factor, multiply, integrate, divide}.
+
+\section{Basic Level}
+
+\begin{example}{IVP with constant coefficients}{w1}
+Solve $y' + 2y = 4$, $y(0) = 5$.
+\begin{solutionbox}
+\step{Standard form.} $P = 2$, $Q = 4$.
+\step{Factor.} $\mu = \e^{2x}$.
+\step{Multiply.} $(\e^{2x}y)' = 4\e^{2x}$.
+\step{Integrate.} $\e^{2x}y = 2\e^{2x} + C$.
+\step{Divide.} $y = 2 + C\e^{-2x}$.
+\step{IC.} $5 = 2 + C \Rightarrow C = 3$.
+\answer{$y = 2 + 3\e^{-2x}$. Equilibrium $2$, time constant $\tfrac12$.}
+\end{solutionbox}
+\end{example}
+
+\begin{example}{Negative coefficient (growth)}{w2}
+Solve $y' - y = \e^{2x}$.
+\begin{solutionbox}
+\step{Standard form.} $P = -1$ (do not forget the sign), $Q = \e^{2x}$.
+\step{Factor.} $\mu = \e^{-x}$.
+\step{Multiply.} $(\e^{-x}y)' = \e^{-x}\e^{2x} = \e^{x}$.
+\step{Integrate.} $\e^{-x}y = \e^{x} + C$.
+\answer{$y = \e^{2x} + C\e^{x}$.}
+Here the homogeneous part $C\e^{x}$ \emph{grows}: the system is unstable, unlike the
+drone examples where $P>0$.
+\end{solutionbox}
+\end{example}
+
+\begin{example}{Coefficient depending on $x$}{w3}
+Solve $y' + 2xy = x$.
+\begin{solutionbox}
+\step{Factor.} $\int 2x\,\dd x = x^2$, so $\mu = \e^{x^2}$.
+\step{Multiply.} $(\e^{x^2}y)' = x\,\e^{x^2}$.
+\step{Integrate.} By the substitution $u = x^2$: $\int x\e^{x^2}\,\dd x = \tfrac12\e^{x^2}$.
+So $\e^{x^2}y = \tfrac12\e^{x^2} + C$.
+\answer{$y = \tfrac12 + C\e^{-x^2}$.}
+\end{solutionbox}
+\end{example}
+
+\section{Intermediate Level}
+
+\begin{example}{Dividing to reach standard form}{w4}
+Solve $x\,y' - 2y = x^3\e^{x}$ for $x>0$.
+\begin{solutionbox}
+\step{Standard form.} Divide by $x$: $y' - \tfrac{2}{x}y = x^2\e^{x}$, so $P = -2/x$.
+\step{Factor.} $\int -2/x\,\dd x = -2\ln x$, so $\mu = \e^{-2\ln x} = x^{-2}$.
+\step{Multiply.} $\big(x^{-2}y\big)' = x^{-2}\cdot x^2\e^{x} = \e^{x}$.
+\step{Integrate.} $x^{-2}y = \e^{x} + C$.
+\answer{$y = x^2\big(\e^{x} + C\big)$.}
+\end{solutionbox}
+\end{example}
+
+\begin{example}{Integration by parts in the last step}{w5}
+Solve $y' + y = x\,\e^{x}$.
+\begin{solutionbox}
+\step{Factor.} $\mu = \e^{x}$.
+\step{Multiply.} $(\e^{x}y)' = x\,\e^{2x}$.
+\step{Integrate.} By parts with $u = x$, $\dd v = \e^{2x}\dd x$:
+$\int x\e^{2x}\,\dd x = \tfrac12 x\e^{2x} - \tfrac14\e^{2x} = \tfrac14\e^{2x}(2x-1)$.
+\step{Divide.}
+\answer{$y = \tfrac14\,\e^{x}(2x - 1) + C\e^{-x}$.}
+\end{solutionbox}
+\end{example}
+
+\begin{example}{IVP with a power-law factor}{w6}
+Solve $y' + \dfrac{2}{x}\,y = \dfrac{\cos x}{x^2}$, $y(\pi) = 0$, for $x>0$.
+\begin{solutionbox}
+\step{Factor.} $\mu = \e^{2\ln x} = x^2$.
+\step{Multiply.} $(x^2y)' = \cos x$.
+\step{Integrate.} $x^2 y = \sin x + C$.
+\step{IC.} $\pi^2\cdot 0 = \sin\pi + C \Rightarrow C = 0$.
+\answer{$y = \dfrac{\sin x}{x^2}$, for $x>0$.}
+\end{solutionbox}
+\end{example}
+
+\section{Advanced Level}
+
+\begin{example}{Bernoulli equation with $n=3$}{w7}
+Solve $y' + \dfrac{1}{x}\,y = x^2y^3$ for $x>0$.
+\begin{solutionbox}
+\step{Substitute.} $n = 3$, so $w = y^{1-3} = y^{-2}$, and by Theorem~\ref{thm:bernred}
+$w' + (1-3)\tfrac1x w = (1-3)x^2$, that is $w' - \tfrac{2}{x}w = -2x^2$.
+\step{Factor.} $\mu = x^{-2}$.
+\step{Multiply.} $(x^{-2}w)' = -2$.
+\step{Integrate.} $x^{-2}w = -2x + C$, so $w = Cx^2 - 2x^3$.
+\step{Back-substitute.} $y^{-2} = Cx^2 - 2x^3$.
+\answer{$y = \pm\big(Cx^2 - 2x^3\big)^{-1/2}$, together with the singular solution $y\equiv 0$.}
+\end{solutionbox}
+\end{example}
+
+\begin{example}{Hyperbolic coefficient}{w8}
+Solve $y' + (\tanh x)\,y = 1$.
+\begin{solutionbox}
+\step{Factor.} $\int\tanh x\,\dd x = \ln\cosh x$, so $\mu = \cosh x$.
+\step{Multiply.} $(y\cosh x)' = \cosh x$.
+\step{Integrate.} $y\cosh x = \sinh x + C$.
+\answer{$y = \tanh x + C\,\mathrm{sech}\,x$. As $x\to\infty$, $y\to 1$.}
+\end{solutionbox}
+\end{example}
+
+\begin{example}{Steady-state response to a sinusoid}{w9}
+Find the steady-state solution of $y' + k\,y = A\cos\omega t$, $k>0$.
+\begin{solutionbox}
+\step{Factor.} $\mu = \e^{kt}$, so $(\e^{kt}y)' = A\,\e^{kt}\cos\omega t$.
+\step{Integrate.} Using the formula from Chapter~\ref{ch:prereq},
+\[
+  \e^{kt}y = \frac{A\,\e^{kt}}{k^2 + \omega^2}\,(k\cos\omega t + \omega\sin\omega t) + C .
+\]
+\step{Divide.} $y = \dfrac{A}{k^2+\omega^2}(k\cos\omega t + \omega\sin\omega t) + C\e^{-kt}$.
+The last term is the transient. The steady state is
+\[
+  y_{ss}(t) = \frac{A}{\sqrt{k^2+\omega^2}}\cos(\omega t - \varphi),\qquad
+  \tan\varphi = \frac{\omega}{k}.
+\]
+\answer{amplitude ratio $\dfrac{1}{\sqrt{1 + (\omega/k)^2}}$ relative to the static
+response $A/k$, phase lag $\varphi = \arctan(\omega/k)$. With $k = 1/\tau_f$ this is the
+low-pass filter result quoted in Chapter~\ref{ch:apps}.}
+\end{solutionbox}
+\end{example}
+
+\section{Drone-Specific Examples}
+
+\begin{example}{Full climb analysis}{w10}
+The reference quadcopter ($m = \SI{1.5}{\kilo\gram}$, $T = \SI{18}{\newton}$,
+$c = \SI{0.5}{\newton\second\per\metre}$) starts a vertical climb from hover. Find
+(a) $v(t)$, (b) the time to reach 90\% of terminal velocity, (c) the altitude after
+\SI{10}{\second}.
+\begin{solutionbox}
+(a) $v_T = (18 - 14.715)/0.5 = \SI{6.57}{\metre\per\second}$ and
+$\tau = 1.5/0.5 = \SI{3}{\second}$, so $v(t) = 6.57\,(1 - \e^{-t/3})$ m/s.
+
+(b) $1 - \e^{-t/3} = 0.9 \Rightarrow t = 3\ln 10 \approx \SI{6.91}{\second}$.
+
+(c) From \eqref{eq:altitude},
+$h(10) = 6.57\times 10 - 6.57\times 3\,(1 - \e^{-10/3}) \approx 65.70 - 19.01
+= \SI{46.69}{\metre}$.
+\end{solutionbox}
+\end{example}
+
+\begin{example}{ESC charging time and energy}{w11}
+An ESC with $C = \SI{470}{\micro\farad}$ is connected through $R = \SI{10}{\ohm}$ to a
+\SI{16.8}{\volt} battery. (a) How long until $v_C = \SI{16}{\volt}$? (b) How much energy is
+dissipated in the resistor during the complete charge?
+\begin{solutionbox}
+(a) $\tau = RC = \SI{4.7}{\milli\second}$. Solve $16.8(1 - \e^{-t/\tau}) = 16$:
+$\e^{-t/\tau} = 0.8/16.8 = 1/21$, so $t = \tau\ln 21 \approx \SI{14.3}{\milli\second}$.
+
+(b) Using $i(t) = (V_s/R)\e^{-t/\tau}$,
+\[
+  E_R = \int_0^\infty R\,i^2\,\dd t = \frac{V_s^2}{R}\int_0^\infty \e^{-2t/\tau}\,\dd t
+      = \frac{V_s^2}{R}\cdot\frac{\tau}{2} = \tfrac12 C V_s^2
+      \approx \SI{0.066}{\joule}.
+\]
+Remarkably, exactly as much energy is lost in the resistor as is stored in the capacitor,
+\emph{whatever the value of $R$}. A smaller $R$ only makes the loss faster and more violent,
+which is why the spark is worse without a pre-charge resistor.
+\end{solutionbox}
+\end{example}
+
+\begin{example}{Motor response to a throttle change}{w12}
+A motor with $K = \SI{12000}{RPM}$ and $T_m = \SI{50}{\milli\second}$ is running steadily
+at 30\% throttle when the throttle steps to 80\%. How long does it take to reach
+\SI{9000}{RPM}?
+\begin{solutionbox}
+Initial speed $\omega_0 = 0.3K = \SI{3600}{RPM}$; final speed $\omega_\infty = 0.8K =
+\SI{9600}{RPM}$. By \eqref{eq:firstorder},
+$\omega(t) = 9600 - 6000\,\e^{-t/0.05}$. Setting $\omega = 9000$:
+$\e^{-t/0.05} = 0.1$, so $t = 0.05\ln 10 \approx \SI{0.115}{\second}$.
+\end{solutionbox}
+\end{example}
+
+\begin{example}{Spraying drone (variable coefficient)}{wspray}
+Solve the spraying-drone model of Application~\ref{app:spray},
+\[
+  v' + \frac{c}{M}\,v = \frac{T_s}{M} - g,\qquad M(t) = m_0 - \mu_s t,\qquad v(0) = 0 .
+\]
+\begin{solutionbox}
+\step{Factor.} $\int \dfrac{c}{m_0 - \mu_s t}\,\dd t = -\dfrac{c}{\mu_s}\ln M$, so
+$\mu(t) = M^{-p}$ with $p = c/\mu_s$.
+\step{Multiply.} $\big(M^{-p}v\big)' = T_s M^{-p-1} - g M^{-p}$.
+\step{Integrate.} Since $\dd M = -\mu_s\,\dd t$,
+\[
+  \int T_s M^{-p-1}\,\dd t = \frac{T_s}{c}\,M^{-p},\qquad
+  \int g M^{-p}\,\dd t = \frac{g}{c - \mu_s}\,M^{1-p}.
+\]
+Therefore $M^{-p}v = \dfrac{T_s}{c}M^{-p} - \dfrac{g}{c-\mu_s}M^{1-p} + K$, i.e.
+\[
+  v(t) = \frac{T_s}{c} - \frac{g\,M(t)}{c - \mu_s} + K\,M(t)^{p}.
+\]
+\step{IC.} $K = -\Big(\dfrac{T_s}{c} - \dfrac{g\,m_0}{c-\mu_s}\Big)m_0^{-p}$.
+
+With $m_0 = \SI{20}{\kilo\gram}$, $\mu_s = \SI{0.1}{\kilo\gram\per\second}$,
+$c = \SI{4}{\newton\second\per\metre}$ and $T_s = \SI{210}{\newton}$ we get $p = 40$ and
+$v(\SI{40}{\second}) \approx \SI{12.25}{\metre\per\second}$, compared with the constant-mass
+terminal velocity of only \SI{3.45}{\metre\per\second} (Figure~\ref{fig:spray}). Because
+the drone keeps getting lighter, its quasi-terminal velocity $T_s/c - gM/(c-\mu_s)$ rises
+steadily.
+\end{solutionbox}
+\end{example}
+
+\begin{example}{Thrust ramp}{wramp}
+Derive $v(t)$ for $m v' + c v = \beta t$, $v(0) = 0$.
+\begin{solutionbox}
+$\mu = \e^{ct/m}$ and $(\e^{ct/m}v)' = \dfrac{\beta}{m}\,t\,\e^{ct/m}$. By parts,
+$\int t\,\e^{at}\,\dd t = \e^{at}(at - 1)/a^2$ with $a = c/m$:
+\[
+  \e^{ct/m}v = \frac{\beta}{m}\cdot\frac{m^2}{c^2}\,\e^{ct/m}\Big(\frac{ct}{m} - 1\Big) + K .
+\]
+The IC gives $K = \beta m/c^2$, and simplifying,
+\answer{$v(t) = \dfrac{\beta}{c}\Big[t - \dfrac{m}{c}\big(1 - \e^{-ct/m}\big)\Big]$.
+For $m = 1.5$, $c = 0.5$, $\beta = \SI{1}{\newton\per\second}$: $v(5) \approx
+\SI{5.13}{\metre\per\second}$.}
+\end{solutionbox}
+\end{example}
+%% =====================================================================
+\chapter{Laboratory Procedure and Python Implementation}\label{ch:lab}
+%% =====================================================================
+
+\begin{labsheet}{Practical 1 at a glance}
+\begin{tabularx}{\linewidth}{@{}l X@{}}
+\textbf{Aim} & To solve linear first-order ODEs by the integrating factor method and to
+plot the variation of physical quantities of a drone with time.\\[2pt]
+\textbf{Software} & Google Colab (or Jupyter) with Python 3, NumPy, SymPy, Matplotlib.\\[2pt]
+\textbf{Notebook} & \texttt{Practical1\_Integrating\_Factor\_Drone.ipynb}
+(supplied with this manual).\\[2pt]
+\textbf{Duration} & 2 hours.\\[2pt]
+\textbf{Submission} & Completed observation tables, three plots, result and answers to
+the viva questions.
+\end{tabularx}
+\end{labsheet}
+
+\section{Procedure}
+
+\begin{enumerate}[label=\textbf{Step \arabic*.},leftmargin=4.6em]
+  \item Open \url{https://colab.research.google.com}, choose \emph{File $\to$ Upload
+        notebook} and upload the supplied \texttt{.ipynb} file.
+  \item Run the first code cell to import the libraries. All three are pre-installed on
+        Colab.
+  \item Study the function \texttt{solve\_by\_integrating\_factor}. It carries out the
+        algorithm of Figure~\ref{fig:flowchart} symbolically and prints every step.
+  \item Run the warm-up example $y' + 3y = 6$ and compare the printed steps with
+        Example~\ref{ex:first1}.
+  \item \textbf{Experiment A (climb).} Enter the drone parameters of your group (from the
+        table below), solve the climb ODE, and record $v(t)$ in Observation Table~1.
+  \item \textbf{Experiment B (ESC).} Solve the RC charging and discharging equations and
+        record $v_C(t)$ in Observation Table~2.
+  \item \textbf{Experiment C (motor).} Solve the motor step response and record
+        $\omega(t)$ in Observation Table~3.
+  \item Produce the plots for varying drag coefficient, time constant and initial
+        condition. Save them as PNG files (right-click, or \texttt{plt.savefig}).
+  \item Run the verification cells: substitution check, comparison with
+        \texttt{sympy.dsolve}, and Euler's method.
+  \item Write the result and answer the viva questions.
+\end{enumerate}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}c c c c c c@{}}
+\toprule
+Group & $m$ (kg) & $T$ (N) & $c$ (N\,s/m) & $R$ ($\Omega$), $C$ ($\mu$F) & $T_m$ (ms)\\
+\midrule
+1 & 1.5 & 18 & 0.5 & 10, 470 & 50\\
+2 & 1.2 & 15 & 0.6 & 5, 1000 & 40\\
+3 & 2.0 & 24 & 0.8 & 10, 680 & 60\\
+4 & 0.9 & 11 & 0.3 & 22, 330 & 25\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Python Code Walk-Through}
+
+The notebook is written for beginners and every line is commented. The key cells are
+reproduced here.
+
+\subsection{The integrating factor solver}
+
+\begin{lstlisting}[caption={Symbolic integrating factor solver (SymPy), condensed from the notebook.}]
+import sympy as sp
+
+def solve_by_integrating_factor(P, Q, x, x0=None, y0=None, verbose=True):
+    """Solve y' + P(x) y = Q(x) step by step with the integrating factor."""
+    C = sp.Symbol('C')
+    # Step 1: integrating factor mu = exp(integral of P)
+    mu = sp.simplify(sp.exp(sp.integrate(P, x)))
+    # Step 2: right-hand side after multiplying by mu
+    rhs = sp.simplify(mu * Q)
+    # Step 3: integrate both sides: mu*y = integral(mu*Q) + C
+    integral = sp.integrate(rhs, x)
+    # Step 4: divide by mu to get the general solution
+    y_general = sp.simplify((integral + C) / mu)
+    y_final = y_general
+    # Step 5: apply the initial condition, if one is given
+    if x0 is not None:
+        C_value = sp.solve(sp.Eq(y_general.subs(x, x0), y0), C)[0]
+        y_final = sp.simplify(y_general.subs(C, C_value))
+    if verbose:
+        print("Integrating factor mu(x) =", mu)
+        print("d/dx[mu*y] =", rhs)
+        print("General solution  y =", y_general)
+        if x0 is not None:
+            print("Particular solution y =", y_final)
+    return mu, y_general, y_final
+\end{lstlisting}
+
+\subsection{Applying it to the climb model}
+
+\begin{lstlisting}[caption={Climb velocity: symbolic solution, numerical evaluation and plot.}]
+import numpy as np
+import matplotlib.pyplot as plt
+
+t = sp.Symbol('t', nonnegative=True)
+m, g, T, c = sp.symbols('m g T c', positive=True)
+
+P_climb = c / m                    # coefficient of v in standard form
+Q_climb = (T - m * g) / m          # forcing term in standard form
+mu, v_gen, v_sym = solve_by_integrating_factor(P_climb, Q_climb, t, x0=0, y0=0)
+
+t_vals = np.linspace(0, 15, 400)
+for c_val in [0.25, 0.5, 1.0, 2.0]:
+    p = {m: 1.5, g: 9.81, T: 18.0, c: c_val}        # numbers for this curve
+    v_f = sp.lambdify(t, v_sym.subs(p), 'numpy')    # formula -> NumPy function
+    plt.plot(t_vals, v_f(t_vals), label=f'c = {c_val} N s/m')
+plt.xlabel('time t (s)'); plt.ylabel('vertical velocity v (m/s)')
+plt.title('UAV climb velocity under linear drag')
+plt.grid(True); plt.legend(); plt.show()
+\end{lstlisting}
+
+\subsection{Verification}
+
+\begin{lstlisting}[caption={Three independent checks of the analytic answer.}]
+# (1) substitution: residual of the ODE must simplify to zero
+residual = sp.simplify(sp.diff(v_sym, t) + P_climb * v_sym - Q_climb)
+print("Residual:", residual)
+
+# (2) SymPy's own ODE solver
+v = sp.Function('v')
+print(sp.dsolve(sp.Eq(m * v(t).diff(t), T - m * g - c * v(t)), v(t), ics={v(0): 0}))
+
+# (3) Euler's method with a small step (reference drone, c = 0.5)
+v_func = sp.lambdify(t, v_sym.subs({m: 1.5, g: 9.81, T: 18.0, c: 0.5}), 'numpy')
+a, b = (18.0 - 1.5 * 9.81) / 1.5, 0.5 / 1.5     # v' = a - b v
+h, n = 0.01, 1000                               # step size and number of steps
+v_num = np.zeros(n + 1)
+for k in range(n):
+    v_num[k + 1] = v_num[k] + h * (a - b * v_num[k])
+print("max |Euler - exact| =", np.max(np.abs(v_num - v_func(np.arange(n + 1) * h))))
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\textwidth]{plot_euler_check.pdf}
+\caption{Euler's method converges to the integrating-factor solution as the step $h$
+decreases. With $h = \SI{0.01}{\second}$ the maximum error is below
+\SI{0.01}{\metre\per\second}.}
+\label{fig:euler}
+\end{figure}
+
+\section{Observation Tables}
+
+Values for Group~1 are filled in as a model; groups 2--4 complete their own tables.
+
+\begin{table}[H]
+\centering
+\caption*{\textbf{Observation Table 1:} climb from hover, $m=\SI{1.5}{\kilo\gram}$,
+$T=\SI{18}{\newton}$, $c=\SI{0.5}{\newton\second\per\metre}$ ($v_T = \SI{6.57}{\metre\per\second}$,
+$\tau = \SI{3}{\second}$).}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}c S[table-format=1.3] S[table-format=2.3] S[table-format=3.1] c@{}}
+\toprule
+$t$ (s) & {$v(t)$ (m/s)} & {$h(t)$ (m)} & {$v/v_T$ (\%)} & Your group's $v(t)$\\
+\midrule
+0  & 0.000 & 0.000  & 0.0  & \rule{2.5cm}{0.4pt}\\
+1  & 1.862 & 0.983  & 28.3 & \rule{2.5cm}{0.4pt}\\
+2  & 3.197 & 3.549  & 48.7 & \rule{2.5cm}{0.4pt}\\
+3  & 4.153 & 7.251  & 63.2 & \rule{2.5cm}{0.4pt}\\
+4  & 4.838 & 11.765 & 73.6 & \rule{2.5cm}{0.4pt}\\
+5  & 5.329 & 16.863 & 81.1 & \rule{2.5cm}{0.4pt}\\
+6  & 5.681 & 22.377 & 86.5 & \rule{2.5cm}{0.4pt}\\
+7  & 5.933 & 28.191 & 90.3 & \rule{2.5cm}{0.4pt}\\
+8  & 6.113 & 34.220 & 93.1 & \rule{2.5cm}{0.4pt}\\
+9  & 6.243 & 40.401 & 95.0 & \rule{2.5cm}{0.4pt}\\
+10 & 6.336 & 46.693 & 96.4 & \rule{2.5cm}{0.4pt}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption*{\textbf{Observation Table 2:} ESC charging, $R=\SI{10}{\ohm}$,
+$C=\SI{470}{\micro\farad}$, $V_s=\SI{16.8}{\volt}$ ($\tau=\SI{4.7}{\milli\second}$).}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}S[table-format=2.1] S[table-format=2.3] S[table-format=1.3] c@{}}
+\toprule
+{$t$ (ms)} & {$v_C(t)$ (V)} & {$i(t)$ (A)} & Your group's $v_C(t)$\\
+\midrule
+0    & 0.000  & 1.680 & \rule{2.5cm}{0.4pt}\\
+1    & 3.220  & 1.358 & \rule{2.5cm}{0.4pt}\\
+2    & 5.823  & 1.098 & \rule{2.5cm}{0.4pt}\\
+4.7  & 10.620 & 0.618 & \rule{2.5cm}{0.4pt}\\
+7.5  & 13.394 & 0.341 & \rule{2.5cm}{0.4pt}\\
+9.4  & 14.526 & 0.227 & \rule{2.5cm}{0.4pt}\\
+14.1 & 15.964 & 0.084 & \rule{2.5cm}{0.4pt}\\
+20   & 16.562 & 0.024 & \rule{2.5cm}{0.4pt}\\
+23.5 & 16.687 & 0.011 & \rule{2.5cm}{0.4pt}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption*{\textbf{Observation Table 3:} motor step response, $K=\SI{12000}{RPM}$,
+$u_0 = 0.6$, $T_m=\SI{50}{\milli\second}$ ($\omega_\infty=\SI{7200}{RPM}$).}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}S[table-format=3.0] S[table-format=4.0] c@{}}
+\toprule
+{$t$ (ms)} & {$\omega(t)$ (RPM)} & Your group's $\omega(t)$\\
+\midrule
+0   & 0    & \rule{2.5cm}{0.4pt}\\
+10  & 1305 & \rule{2.5cm}{0.4pt}\\
+25  & 2833 & \rule{2.5cm}{0.4pt}\\
+50  & 4551 & \rule{2.5cm}{0.4pt}\\
+75  & 5593 & \rule{2.5cm}{0.4pt}\\
+100 & 6226 & \rule{2.5cm}{0.4pt}\\
+150 & 6842 & \rule{2.5cm}{0.4pt}\\
+200 & 7068 & \rule{2.5cm}{0.4pt}\\
+250 & 7151 & \rule{2.5cm}{0.4pt}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Result}
+
+\begin{tcolorbox}[enhanced,colback=white,colframe=dmNavy,title={\sffamily\bfseries Result (model, Group~1)},
+  colbacktitle=dmNavy,coltitle=white]
+\begin{enumerate}
+  \item The climb velocity of the drone is $v(t) = 6.57\,(1 - \e^{-t/3})$ m/s; it reaches
+        63.2\% of the terminal velocity \SI{6.57}{\metre\per\second} at $t = \tau = \SI{3}{\second}$.
+  \item The ESC capacitor voltage is $v_C(t) = 16.8\,(1 - \e^{-t/0.0047})$ V; it is
+        within 1\% of the battery voltage after \SI{21.6}{\milli\second} ($\tau\ln 100$).
+  \item The motor speed is $\omega(t) = 7200\,(1 - \e^{-t/0.05})$ RPM; the 10--90\% rise
+        time is $T_m\ln 9 \approx \SI{110}{\milli\second}$.
+  \item All three analytic solutions satisfied their ODEs exactly (zero residual), agreed
+        with \texttt{sympy.dsolve}, and agreed with Euler's method to within the expected
+        $O(h)$ error.
+\end{enumerate}
+\end{tcolorbox}
+
+\section{Precautions and Sources of Error}
+\begin{itemize}
+  \item Put the equation in standard form before reading off $P$; keep track of signs.
+  \item Use consistent SI units: convert \si{\micro\farad} to \si{\farad} and
+        \si{\milli\second} to \si{\second} before computing $\tau$.
+  \item In Python, use \texttt{sp.Rational} or exact numbers where possible so that SymPy
+        returns clean expressions; use \texttt{lambdify} for fast numerical evaluation.
+  \item The linear drag model is valid only at low speeds; at high speeds quadratic drag
+        becomes significant (Section~\ref{sec:bernoulli}).
+  \item Thrust is assumed constant. Real thrust varies with battery voltage and climb
+        rate, which is one reason measured curves deviate from the model.
+\end{itemize}
+
+\section{Viva-Voce Questions}
+
+\begin{enumerate}[label=\textbf{Q\arabic*.}]
+  \item What makes a first-order ODE \emph{linear}? Give one linear and one nonlinear
+        example from drone engineering.
+  \item State the standard form of a linear first-order ODE and the formula for the
+        integrating factor.
+  \item Why is the constant of integration in $\int P\,\dd x$ not needed?
+  \item Which rule of differentiation is ``hidden'' inside the integrating factor method?
+  \item What is the physical meaning of the time constant $\tau$? How would you read it
+        from a graph?
+  \item Why does a climbing drone reach a terminal velocity? What determines its value?
+  \item How does increasing the drone's mass change $v_T$ and $\tau$?
+  \item Why does plugging a battery into an ESC cause a spark? How does an anti-spark
+        connector help?
+  \item Prove that the energy lost in the resistor while charging a capacitor equals the
+        energy finally stored.
+  \item What is a Bernoulli equation? How is it reduced to a linear one?
+  \item What is the difference between the transient and the steady-state response?
+  \item Why is $\ln v_C$ plotted against $t$ when measuring a discharge time constant?
+  \item What is the role of \texttt{sp.lambdify} in the notebook?
+  \item How does Euler's method approximate the solution, and how does its error depend
+        on the step size?
+  \item Give two reasons why measured drone climb data might not follow the model exactly.
+\end{enumerate}
+%% =====================================================================
+\chapter{Practice Problem Bank}\label{ch:problems}
+%% =====================================================================
+
+Problems are grouped by difficulty. Hints and answers are in Chapter~\ref{ch:answers};
+try each problem honestly before looking. Every answer has been checked by substitution
+in SymPy. Unless stated otherwise, find the general solution on an interval where the
+coefficients are continuous.
+
+\section{Basic Problems}
+
+\begin{multicols}{2}
+\begin{enumerate}[label=\textbf{B\arabic*.},leftmargin=3em,itemsep=6pt]
+  \item $y' + 3y = 6$
+  \item $y' - 2y = \e^{x}$
+  \item $y' + y = \e^{-x}$
+  \item $y' + 2xy = 0$
+  \item $y' + 2xy = 2x$
+  \item $y' + \dfrac{y}{x} = 3x$, \ $x>0$
+  \item $y' - y = 2$, \ $y(0) = 1$
+  \item $y' + 4y = 8$, \ $y(0) = 0$
+  \item $\dfrac{\dd y}{\dd t} + 0.5\,y = 0$, \ $y(0) = 10$
+  \item $x\,y' + 2y = 4x^2$, \ $x>0$
+  \item $y' + y = x$
+  \item $y' + 5y = 5$, \ $y(0) = 3$
+\end{enumerate}
+\end{multicols}
+
+\section{Intermediate Problems}
+
+\begin{enumerate}[label=\textbf{I\arabic*.},leftmargin=3em,itemsep=6pt]
+  \item $y' + y\tan x = \sec x$, \ $-\pi/2 < x < \pi/2$.
+  \item $y' + y\cot x = 2\cos x$, \ $0 < x < \pi$.
+  \item $x\,y' - y = x^2\ln x$, \ $x>0$.
+  \item $y' + y = \sin x$.
+  \item $y' + 2y = x\,\e^{-2x}$, \ $y(0) = 1$.
+  \item $(1 + x^2)\,y' + 2x\,y = 4x^3$.
+  \item $y' - 3y = \e^{3x}$, \ $y(0) = 2$.
+  \item $t\,y' + y = t\cos t$, \ $t>0$.
+  \item $y' + \dfrac{y}{x+1} = 2$, \ $x > -1$.
+  \item $y' - y = x\,\e^{x}$.
+  \item $x\,y' + y = \e^{x}$, \ $y(1) = 0$, \ $x>0$.
+  \item $(x + 2y^3)\,\dfrac{\dd y}{\dd x} = y$. \emph{(Treat $x$ as a function of $y$.)}
+\end{enumerate}
+
+\section{Advanced Problems}
+
+\begin{enumerate}[label=\textbf{A\arabic*.},leftmargin=3em,itemsep=6pt]
+  \item (Bernoulli) $y' + y = y^2$.
+  \item (Bernoulli) $x\,y' + y = x^2y^2$, \ $x>0$.
+  \item (Bernoulli) $y' + y = \e^{x}y^{-2}$.
+  \item (Piecewise input) $y' + y = f(x)$, $y(0) = 0$, where $f(x) = 1$ for $0\le x<1$ and
+        $f(x) = 0$ for $x\ge 1$. Sketch the solution.
+  \item $y' + 2xy = x$, \ $y(0) = -2$. What is $\lim_{x\to\infty}y(x)$?
+  \item $y' - 2xy = 1$, \ $y(0) = 1$. Express the answer using the error function
+        $\operatorname{erf}x = \frac{2}{\sqrt\pi}\int_0^x\e^{-s^2}\dd s$.
+  \item Find the steady-state solution of $y' + 2y = 3\cos 4t$ and its amplitude.
+  \item (Mixing tank) The \SI{100}{\litre} spray tank of an agricultural drone initially
+        holds pure water. A pesticide solution of concentration \SI{2}{\gram\per\litre} is
+        pumped in at \SI{5}{\litre\per\minute} and the well-mixed liquid is sprayed out at
+        \SI{3}{\litre\per\minute}. Show that the mass $Q(t)$ of pesticide (in grams)
+        satisfies $Q' + \dfrac{3}{100+2t}\,Q = 10$, and solve for $Q(t)$.
+  \item Let $a>0$ be constant and let $f(t)\to L$ as $t\to\infty$. Show that every solution
+        of $y' + a y = f(t)$ satisfies $y(t)\to L/a$.
+  \item (Bernoulli, drone) Verify the coasting solution of Application~\ref{app:bernoulli}
+        and show that it reduces to $v_0\e^{-ct/m}$ as $k\to 0$.
+\end{enumerate}
+
+\section{Drone-Specific Problems}
+
+Use $g = \SI{9.81}{\metre\per\second\squared}$ throughout.
+
+\begin{enumerate}[label=\textbf{D\arabic*.},leftmargin=3em,itemsep=6pt]
+  \item A \SI{1.2}{\kilo\gram} quadcopter climbs from hover with constant thrust
+        \SI{15}{\newton} and linear drag coefficient \SI{0.6}{\newton\second\per\metre}.
+        Find the terminal velocity, the time constant, $v(\SI{3}{\second})$ and the altitude
+        gained in the first \SI{3}{\second}.
+  \item A \SI{2}{\kilo\gram} hexacopter descends with thrust \SI{15}{\newton} and
+        $c = \SI{0.8}{\newton\second\per\metre}$, starting from rest. Find the terminal
+        descent rate and the time to reach 95\% of it.
+  \item A 6S battery (\SI{25.2}{\volt}) charges a \SI{1000}{\micro\farad} ESC capacitor
+        through a \SI{5}{\ohm} anti-spark resistor. Find $\tau$, the peak current and the
+        time to reach 99\% of the battery voltage.
+  \item After a flight, a \SI{680}{\micro\farad} capacitor at \SI{16.8}{\volt} discharges
+        through a \SI{4.7}{\kilo\ohm} bleeder resistor. How long until it falls below
+        \SI{5}{\volt}?
+  \item A motor with $T_m = \SI{40}{\milli\second}$ is commanded from rest to
+        \SI{9000}{RPM}. Find the time to reach 90\% of the command and the speed after
+        \SI{50}{\milli\second}.
+  \item A motor spinning at \SI{8000}{RPM} has its throttle cut. With
+        $T_m = \SI{60}{\milli\second}$ (passive spin-down), how long until it drops below
+        \SI{500}{RPM}?
+  \item A LiPo pack starts at the ambient temperature \SI{30}{\celsius} and obeys
+        $\theta' + 0.01\,\theta = 0.01\times 30 + 0.15$ (time in seconds). Find $\theta(t)$,
+        the steady temperature and the time to reach \SI{40}{\celsius}.
+  \item The thrust of a \SI{1.5}{\kilo\gram} drone with $c = \SI{0.5}{\newton\second\per\metre}$
+        is ramped as $T = mg + \beta t$ with $\beta = \SI{1}{\newton\per\second}$, from hover.
+        Find $v(\SI{5}{\second})$.
+  \item In level flight a \SI{1.5}{\kilo\gram} drone tilts so that a constant horizontal
+        force of \SI{4}{\newton} acts, against linear drag $c = \SI{0.4}{\newton\second\per\metre}$.
+        Starting from rest, find the maximum speed, the speed after \SI{10}{\second}, and the
+        distance covered in \SI{10}{\second}.
+  \item A gyro signal is filtered by $\tau_f\,y' + y = u(t)$ with $\tau_f = \SI{20}{\milli\second}$.
+        For a \SI{5}{\hertz} vibration $u = \sin(2\pi\cdot 5\,t)$, find the steady-state
+        amplitude ratio and phase lag.
+  \item For the spraying drone of Example~\ref{ex:wspray}, write down the integrating factor
+        and explain why it is not an exponential function of $t$.
+  \item A drone at constant altitude releases a \SI{0.5}{\kilo\gram} payload, so its mass drops
+        from \SI{2.0}{\kilo\gram} to \SI{1.5}{\kilo\gram} while the thrust stays at the old
+        hover value. With $c = \SI{0.5}{\newton\second\per\metre}$, find the climb velocity
+        after release and the terminal value.
+\end{enumerate}
+
+%% =====================================================================
+\chapter{Hints and Answer Key}\label{ch:answers}
+%% =====================================================================
+
+$C$ denotes an arbitrary constant.
+
+\section{Basic}
+
+\begin{multicols}{2}
+\begin{enumerate}[label=\textbf{B\arabic*.},leftmargin=3em,itemsep=4pt]
+  \item $\mu=\e^{3x}$; \ $y = 2 + C\e^{-3x}$.
+  \item $\mu=\e^{-2x}$; \ $y = -\e^{x} + C\e^{2x}$.
+  \item $\mu=\e^{x}$; \ $y = (x + C)\e^{-x}$.
+  \item Homogeneous; \ $y = C\e^{-x^2}$.
+  \item $\mu=\e^{x^2}$; \ $y = 1 + C\e^{-x^2}$.
+  \item $\mu = x$; \ $y = x^2 + C/x$.
+  \item $y = 3\e^{x} - 2$.
+  \item $y = 2(1 - \e^{-4x})$.
+  \item $y = 10\,\e^{-t/2}$.
+  \item $\mu = x^2$; \ $y = x^2 + C/x^2$.
+  \item By parts; \ $y = x - 1 + C\e^{-x}$.
+  \item $y = 1 + 2\e^{-5x}$.
+\end{enumerate}
+\end{multicols}
+
+\section{Intermediate}
+
+\begin{enumerate}[label=\textbf{I\arabic*.},leftmargin=3em,itemsep=4pt]
+  \item $\mu = \sec x$; \ $y = \sin x + C\cos x$.
+  \item $\mu = \sin x$; $(y\sin x)' = \sin 2x$; \ $y = \sin x + C\csc x$.
+  \item $P = -1/x$, $\mu = 1/x$; $(y/x)' = \ln x$; \ $y = x^2\ln x - x^2 + Cx$.
+  \item $\mu = \e^{x}$, use the $\int\e^{ax}\sin bx$ formula; \
+        $y = \tfrac12(\sin x - \cos x) + C\e^{-x}$.
+  \item $(\e^{2x}y)' = x$; \ $y = \big(\tfrac12x^2 + 1\big)\e^{-2x}$.
+  \item The left side is already $\big((1+x^2)y\big)'$; \ $y = \dfrac{x^4 + C}{1 + x^2}$.
+  \item $(\e^{-3x}y)' = 1$; \ $y = (x + 2)\e^{3x}$.
+  \item $(ty)' = t\cos t$, by parts; \ $y = \sin t + \dfrac{\cos t + C}{t}$.
+  \item $\mu = x + 1$; \ $y = x + 1 + \dfrac{C}{x+1}$.
+  \item $(\e^{-x}y)' = x$; \ $y = \big(\tfrac12x^2 + C\big)\e^{x}$.
+  \item $(xy)' = \e^{x}$; \ $y = \dfrac{\e^{x} - \e}{x}$.
+  \item $\dfrac{\dd x}{\dd y} - \dfrac{x}{y} = 2y^2$, $\mu = 1/y$; \ $x = y^3 + Cy$.
+\end{enumerate}
+
+\section{Advanced}
+
+\begin{enumerate}[label=\textbf{A\arabic*.},leftmargin=3em,itemsep=4pt]
+  \item $w = 1/y$, $w' - w = -1$; \ $y = \dfrac{1}{1 + C\e^{x}}$ (and $y\equiv 0$).
+  \item Standard form $y' + y/x = x y^2$; $w = 1/y$, $w' - w/x = -x$, $\mu = 1/x$; \
+        $y = \dfrac{1}{Cx - x^2}$ (and $y\equiv 0$).
+  \item $n = -2$, $w = y^3$, $w' + 3w = 3\e^{x}$; \
+        $y = \big(\tfrac34\e^{x} + C\e^{-3x}\big)^{1/3}$.
+  \item $y = 1 - \e^{-x}$ for $0\le x<1$; \ $y = (\e - 1)\e^{-x}$ for $x\ge 1$
+        (see Example~\ref{ex:pulse}). The graph rises, peaks at $x=1$ with value
+        $1 - \e^{-1}\approx 0.632$, then decays.
+  \item $y = \tfrac12 - \tfrac52\e^{-x^2}$; \ the limit is $\tfrac12$.
+  \item $\mu = \e^{-x^2}$; use the definite-integral form \eqref{eq:ivpform}: \
+        $y = \e^{x^2}\Big(1 + \dfrac{\sqrt\pi}{2}\operatorname{erf}x\Big)$.
+  \item Using Example~\ref{ex:w9} with $k=2$, $\omega=4$, $A=3$: \
+        $y_{ss} = \tfrac{3}{20}(2\cos 4t + 4\sin 4t) = 0.3\cos 4t + 0.6\sin 4t$; \
+        amplitude $3/\sqrt{20}\approx 0.671$.
+  \item Volume $V = 100 + 2t$; inflow $5\times 2 = \SI{10}{\gram\per\minute}$; outflow
+        $3Q/V$. Then $\mu = (100+2t)^{3/2}$ and \
+        $Q(t) = 2(100 + 2t) - 2\times 10^{5}\,(100 + 2t)^{-3/2}$ grams.
+  \item Write $y = y_0\e^{-at} + \e^{-at}\int_0^t\e^{as}f(s)\,\dd s$ and apply
+        L'H\^opital's rule to the second term:
+        $\lim \dfrac{\int_0^t\e^{as}f\,\dd s}{\e^{at}} = \lim\dfrac{\e^{at}f(t)}{a\e^{at}} = \dfrac{L}{a}$.
+  \item Substitute into $m v' + c v + k v^2 = 0$ (it simplifies to $0$) and check
+        $v(0) = v_0$. As $k\to 0$, $\big(\tfrac{1}{v_0} + \tfrac{k}{c}\big)\e^{ct/m} - \tfrac{k}{c}
+        \to \e^{ct/m}/v_0$.
+\end{enumerate}
+
+\section{Drone-Specific}
+
+\begin{enumerate}[label=\textbf{D\arabic*.},leftmargin=3em,itemsep=4pt]
+  \item $v_T = (15 - 11.772)/0.6 = \SI{5.38}{\metre\per\second}$, $\tau = \SI{2}{\second}$,
+        $v(3) = 5.38(1 - \e^{-1.5}) \approx \SI{4.18}{\metre\per\second}$,
+        $h(3) = 5.38\,[3 - 2(1 - \e^{-1.5})] \approx \SI{7.78}{\metre}$.
+  \item $v_T = (19.62 - 15)/0.8 \approx \SI{5.78}{\metre\per\second}$ downward,
+        $\tau = \SI{2.5}{\second}$; $t_{95} = \tau\ln 20 \approx \SI{7.49}{\second}$
+        (the ``$3\tau$'' rule gives \SI{7.5}{\second}).
+  \item $\tau = \SI{5}{\milli\second}$, $i_{\max} = \SI{5.04}{\ampere}$,
+        $t_{99} = \tau\ln 100 \approx \SI{23.0}{\milli\second}$.
+  \item $\tau = R_bC = \SI{3.196}{\second}$; $t = \tau\ln(16.8/5) \approx \SI{3.87}{\second}$.
+  \item $t_{90} = T_m\ln 10 \approx \SI{92.1}{\milli\second}$;
+        $\omega(50\,\text{ms}) = 9000(1 - \e^{-1.25}) \approx \SI{6421}{RPM}$.
+  \item $t = T_m\ln(8000/500) = 0.06\ln 16 \approx \SI{0.166}{\second}$.
+  \item $\theta(t) = 45 - 15\,\e^{-0.01t}$; steady \SI{45}{\celsius};
+        $t = 100\ln 3 \approx \SI{110}{\second}$.
+  \item $v(5) = 2\,[5 - 3(1 - \e^{-5/3})] \approx \SI{5.13}{\metre\per\second}$
+        (Example~\ref{ex:wramp}).
+  \item $v_{\max} = F/c = \SI{10}{\metre\per\second}$, $\tau = m/c = \SI{3.75}{\second}$,
+        $v(10) \approx \SI{9.31}{\metre\per\second}$,
+        $x(10) = 10\,[10 - 3.75(1 - \e^{-10/3.75})] \approx \SI{65.1}{\metre}$.
+  \item $\omega\tau_f = 2\pi\cdot 5\cdot 0.02 \approx 0.628$; amplitude ratio
+        $1/\sqrt{1 + 0.628^2}\approx 0.847$; phase lag $\arctan 0.628 \approx 32.1^\circ$.
+  \item $\mu = (m_0 - \mu_s t)^{-c/\mu_s}$. The coefficient $P(t) = c/(m_0 - \mu_s t)$ is not
+        constant, so $\int P\,\dd t$ is a logarithm, and $\e^{\text{logarithm}}$ is a power.
+  \item New equation $1.5\,v' + 0.5\,v = 2.0g - 1.5g = 0.5g$; $v_T = g \approx
+        \SI{9.81}{\metre\per\second}$, $\tau = \SI{3}{\second}$,
+        $v(t) = 9.81\,(1 - \e^{-t/3})$ m/s. (The linear-drag model will overstate
+        such a high speed; compare Section~\ref{sec:bernoulli}.)
+\end{enumerate}
+
+%% =====================================================================
+\appendix
+\chapter{Quick Reference}\label{app:ref}
+%% =====================================================================
+
+\section{Formula sheet}
+
+\begin{keypoint}[Everything on one page]
+\begin{tabularx}{\linewidth}{@{}l X@{}}
+Standard form & $y' + P(x)y = Q(x)$\\[4pt]
+Integrating factor & $\mu(x) = \exp\big(\int P(x)\,\dd x\big)$, \quad $\mu' = P\mu$\\[4pt]
+Key identity & $\mu(y' + Py) = (\mu y)'$\\[4pt]
+General solution & $y = \dfrac{1}{\mu}\Big[\int\mu Q\,\dd x + C\Big]$\\[8pt]
+IVP form & $y = \dfrac{1}{\mu(x)}\Big[y_0 + \int_{x_0}^{x}\mu(s)Q(s)\,\dd s\Big]$,
+\ $\mu(x_0) = 1$\\[8pt]
+Constant coefficients & $y = y_\infty + (y_0 - y_\infty)\e^{-t/\tau}$, \
+$\tau = 1/a$, $y_\infty = b/a$\\[4pt]
+Bernoulli & $w = y^{1-n}$: \ $w' + (1-n)Pw = (1-n)Q$\\[4pt]
+Climb & $v_T = (T-mg)/c$, \ $\tau = m/c$\\[2pt]
+RC & $v_C = V_s(1 - \e^{-t/RC})$, \ $v_C = V_0\e^{-t/RC}$\\[2pt]
+Motor & $\omega = Ku_0(1 - \e^{-t/T_m})$\\[2pt]
+Time to fraction $p$ & $t_p = -\tau\ln(1 - p)$\\
+\end{tabularx}
+\end{keypoint}
+
+\section{Common integrating factors}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}c c @{\qquad} c c@{}}
+\toprule
+$P(x)$ & $\mu(x)$ & $P(x)$ & $\mu(x)$\\
+\midrule
+$a$ & $\e^{ax}$ & $\tan x$ & $\sec x$\\
+$ax$ & $\e^{ax^2/2}$ & $\cot x$ & $\sin x$\\
+$k/x$ & $x^{k}$ & $\tanh x$ & $\cosh x$\\
+$1/(x+b)$ & $x + b$ & $2x/(1+x^2)$ & $1 + x^2$\\
+$-k/x$ & $x^{-k}$ & $c/(m_0 - \mu_s t)$ & $(m_0 - \mu_s t)^{-c/\mu_s}$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Symbols and units}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}c l l@{}}
+\toprule
+Symbol & Meaning & SI unit\\
+\midrule
+$m$ & mass of the drone & \si{\kilo\gram}\\
+$T$ & total rotor thrust & \si{\newton}\\
+$c$ & linear drag coefficient & \si{\newton\second\per\metre}\\
+$k$ & quadratic drag coefficient & \si{\newton\second\squared\per\metre\squared}\\
+$v$, $h$ & vertical velocity, altitude & \si{\metre\per\second}, \si{\metre}\\
+$R$, $C$ & resistance, capacitance & \si{\ohm}, \si{\farad}\\
+$V_s$, $v_C$ & battery voltage, capacitor voltage & \si{\volt}\\
+$\omega$ & motor speed & RPM or \si{\radian\per\second}\\
+$T_m$, $\tau$ & time constants & \si{\second}\\
+$u$ & normalised throttle & dimensionless\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+%% =====================================================================
+\backmatter
+\begin{thebibliography}{99}
+\addcontentsline{toc}{chapter}{Bibliography}
+\markboth{Bibliography}{Bibliography}
+
+\bibitem{boyce2017}
+W.~E. Boyce, R.~C. DiPrima and D.~B. Meade,
+\emph{Elementary Differential Equations and Boundary Value Problems}, 11th ed.
+Hoboken, NJ: Wiley, 2017.
+
+\bibitem{kreyszig2011}
+E.~Kreyszig,
+\emph{Advanced Engineering Mathematics}, 10th ed.
+Hoboken, NJ: Wiley, 2011.
+
+\bibitem{zill2018}
+D.~G. Zill,
+\emph{A First Course in Differential Equations with Modeling Applications}, 11th ed.
+Boston, MA: Cengage Learning, 2018.
+
+\bibitem{quan2017}
+Q.~Quan,
+\emph{Introduction to Multicopter Design and Control}.
+Singapore: Springer, 2017.
+
+\bibitem{beard2012}
+R.~W. Beard and T.~W. McLain,
+\emph{Small Unmanned Aircraft: Theory and Practice}.
+Princeton, NJ: Princeton University Press, 2012.
+
+\bibitem{simmons2016}
+G.~F. Simmons,
+\emph{Differential Equations with Applications and Historical Notes}, 3rd ed.
+Boca Raton, FL: CRC Press, 2016.
+
+\bibitem{edwards2015}
+C.~H. Edwards, D.~E. Penney and D.~T. Calvis,
+\emph{Differential Equations and Boundary Value Problems: Computing and Modeling}, 5th ed.
+Boston, MA: Pearson, 2015.
+
+\bibitem{tenenbaum1985}
+M.~Tenenbaum and H.~Pollard,
+\emph{Ordinary Differential Equations}.
+New York: Dover Publications, 1985.
+
+\bibitem{alexander2017}
+C.~K. Alexander and M.~N.~O. Sadiku,
+\emph{Fundamentals of Electric Circuits}, 6th ed.
+New York: McGraw-Hill Education, 2017.
+
+\bibitem{grewal}
+B.~S. Grewal,
+\emph{Higher Engineering Mathematics}, 44th ed.
+New Delhi: Khanna Publishers, 2017.
+
+\bibitem{linge2020}
+S.~Linge and H.~P. Langtangen,
+\emph{Programming for Computations -- Python}, 2nd ed.
+Cham: Springer, 2020.
+\end{thebibliography}
+
+\paragraph{Suggested reading by chapter.}
+Chapters~\ref{ch:intro}--\ref{ch:special}: \cite[Ch.~2]{boyce2017}, \cite[Ch.~1]{kreyszig2011},
+\cite[Ch.~2]{zill2018}, \cite{simmons2016,tenenbaum1985,grewal}.
+Chapter~\ref{ch:apps}: \cite{quan2017,beard2012} for multicopter dynamics and
+\cite[Ch.~7]{alexander2017} for first-order RC circuits.
+Chapter~\ref{ch:lab}: \cite{linge2020} for numerical methods in Python, \cite{edwards2015}
+for computer-assisted ODE work.
+
+\end{document}

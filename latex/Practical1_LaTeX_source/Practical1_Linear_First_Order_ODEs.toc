@@ -1,0 +1,96 @@
+\contentsline {chapter}{Preface}{ii}{chapter*.1}%
+\contentsline {paragraph}{How to use this manual.}{ii}{paragraph*.2}%
+\contentsline {paragraph}{Conventions.}{ii}{paragraph*.3}%
+\contentsline {paragraph}{About the illustrations.}{ii}{paragraph*.4}%
+\contentsline {chapter}{Learning Objectives}{iii}{chapter*.5}%
+\contentsline {chapter}{\numberline {1}Prerequisites: The Toolkit You Need}{1}{chapter.1}%
+\contentsline {section}{\numberline {1.1}Derivatives}{1}{section.1.1}%
+\contentsline {subsection}{\numberline {1.1.1}Table of standard derivatives}{1}{subsection.1.1.1}%
+\contentsline {subsection}{\numberline {1.1.2}The three rules that matter most}{1}{subsection.1.1.2}%
+\contentsline {section}{\numberline {1.2}Integration Techniques}{2}{section.1.2}%
+\contentsline {subsection}{\numberline {1.2.1}Standard integrals}{2}{subsection.1.2.1}%
+\contentsline {subsection}{\numberline {1.2.2}Substitution ($u$-substitution)}{2}{subsection.1.2.2}%
+\contentsline {subsection}{\numberline {1.2.3}Integration by parts}{3}{subsection.1.2.3}%
+\contentsline {subsection}{\numberline {1.2.4}Tabular integration}{4}{subsection.1.2.4}%
+\contentsline {section}{\numberline {1.3}Exponential and Logarithmic Laws}{4}{section.1.3}%
+\contentsline {subsection}{\numberline {1.3.1}The shape of exponential growth and decay}{4}{subsection.1.3.1}%
+\contentsline {section}{\numberline {1.4}Physics Review I: Newton's Law and Linear Drag}{5}{section.1.4}%
+\contentsline {subsection}{\numberline {1.4.1}Newton's second law along a line}{5}{subsection.1.4.1}%
+\contentsline {subsection}{\numberline {1.4.2}When is drag linear?}{5}{subsection.1.4.2}%
+\contentsline {section}{\numberline {1.5}Physics Review II: RC Circuits in the ESC}{6}{section.1.5}%
+\contentsline {section}{\numberline {1.6}Physics Review III: The First-Order Motor Model}{6}{section.1.6}%
+\contentsline {section}{\numberline {1.7}Self-Check}{7}{section.1.7}%
+\contentsline {chapter}{\numberline {2}Differential Equations: First Ideas}{8}{chapter.2}%
+\contentsline {section}{\numberline {2.1}What Is a Differential Equation?}{8}{section.2.1}%
+\contentsline {section}{\numberline {2.2}Solutions, General and Particular}{8}{section.2.2}%
+\contentsline {section}{\numberline {2.3}Initial Value Problems}{9}{section.2.3}%
+\contentsline {section}{\numberline {2.4}Direction Fields: Seeing Solutions Without Solving}{9}{section.2.4}%
+\contentsline {section}{\numberline {2.5}Classification Summary}{10}{section.2.5}%
+\contentsline {chapter}{\numberline {3}The Integrating Factor Method}{11}{chapter.3}%
+\contentsline {section}{\numberline {3.1}The Standard Form}{11}{section.3.1}%
+\contentsline {section}{\numberline {3.2}Deriving the Integrating Factor}{11}{section.3.2}%
+\contentsline {section}{\numberline {3.3}The Algorithm and Its Flowchart}{13}{section.3.3}%
+\contentsline {section}{\numberline {3.4}First Examples}{14}{section.3.4}%
+\contentsline {section}{\numberline {3.5}The Definite-Integral Form for IVPs}{15}{section.3.5}%
+\contentsline {section}{\numberline {3.6}Structure of the Solution: Homogeneous plus Particular}{16}{section.3.6}%
+\contentsline {chapter}{\numberline {4}Special Cases and Extensions}{17}{chapter.4}%
+\contentsline {section}{\numberline {4.1}Homogeneous versus Non-Homogeneous Equations}{17}{section.4.1}%
+\contentsline {section}{\numberline {4.2}Constant Coefficients: Time Constant and Steady State}{17}{section.4.2}%
+\contentsline {section}{\numberline {4.3}Variable Coefficients}{18}{section.4.3}%
+\contentsline {section}{\numberline {4.4}Discontinuous (Piecewise) Inputs}{18}{section.4.4}%
+\contentsline {section}{\numberline {4.5}Bernoulli Equations (Advanced Extension)}{19}{section.4.5}%
+\contentsline {section}{\numberline {4.6}Equations Linear in $x$ Instead of $y$}{20}{section.4.6}%
+\contentsline {section}{\numberline {4.7}Summary of Cases}{21}{section.4.7}%
+\contentsline {chapter}{\numberline {5}Drone Science Applications}{22}{chapter.5}%
+\contentsline {section}{\numberline {5.1}Vertical Ascent under Linear Aerodynamic Drag}{22}{section.5.1}%
+\contentsline {subsection}{\numberline {5.1.1}Physical picture}{22}{subsection.5.1.1}%
+\contentsline {subsection}{\numberline {5.1.2}Model and solution}{23}{subsection.5.1.2}%
+\contentsline {paragraph}{Altitude.}{23}{paragraph*.17}%
+\contentsline {subsection}{\numberline {5.1.3}Interpretation}{23}{subsection.5.1.3}%
+\contentsline {subsection}{\numberline {5.1.4}Effect of the drag coefficient}{24}{subsection.5.1.4}%
+\contentsline {subsection}{\numberline {5.1.5}Vertical descent and the effect of initial conditions}{25}{subsection.5.1.5}%
+\contentsline {section}{\numberline {5.2}ESC Capacitor Charging and Discharging}{26}{section.5.2}%
+\contentsline {subsection}{\numberline {5.2.1}The circuit}{26}{subsection.5.2.1}%
+\contentsline {subsection}{\numberline {5.2.2}Charging}{27}{subsection.5.2.2}%
+\contentsline {subsection}{\numberline {5.2.3}Discharging}{27}{subsection.5.2.3}%
+\contentsline {section}{\numberline {5.3}Motor RPM Spin-Up to a Step Throttle Input}{28}{section.5.3}%
+\contentsline {subsection}{\numberline {5.3.1}Model}{28}{subsection.5.3.1}%
+\contentsline {subsection}{\numberline {5.3.2}Step response}{28}{subsection.5.3.2}%
+\contentsline {subsection}{\numberline {5.3.3}Spin-down}{29}{subsection.5.3.3}%
+\contentsline {section}{\numberline {5.4}Further Drone Models of the Same Type}{29}{section.5.4}%
+\contentsline {subsection}{\numberline {5.4.1}Battery temperature in flight}{29}{subsection.5.4.1}%
+\contentsline {subsection}{\numberline {5.4.2}Sensor low-pass filters}{29}{subsection.5.4.2}%
+\contentsline {subsection}{\numberline {5.4.3}Thrust ramp}{30}{subsection.5.4.3}%
+\contentsline {subsection}{\numberline {5.4.4}The spraying drone}{30}{subsection.5.4.4}%
+\contentsline {chapter}{\numberline {6}Worked Examples}{31}{chapter.6}%
+\contentsline {section}{\numberline {6.1}Basic Level}{31}{section.6.1}%
+\contentsline {section}{\numberline {6.2}Intermediate Level}{32}{section.6.2}%
+\contentsline {section}{\numberline {6.3}Advanced Level}{33}{section.6.3}%
+\contentsline {section}{\numberline {6.4}Drone-Specific Examples}{34}{section.6.4}%
+\contentsline {chapter}{\numberline {7}Laboratory Procedure and Python Implementation}{36}{chapter.7}%
+\contentsline {section}{\numberline {7.1}Procedure}{36}{section.7.1}%
+\contentsline {section}{\numberline {7.2}Python Code Walk-Through}{37}{section.7.2}%
+\contentsline {subsection}{\numberline {7.2.1}The integrating factor solver}{37}{subsection.7.2.1}%
+\contentsline {subsection}{\numberline {7.2.2}Applying it to the climb model}{37}{subsection.7.2.2}%
+\contentsline {subsection}{\numberline {7.2.3}Verification}{38}{subsection.7.2.3}%
+\contentsline {section}{\numberline {7.3}Observation Tables}{38}{section.7.3}%
+\contentsline {section}{\numberline {7.4}Result}{40}{section.7.4}%
+\contentsline {section}{\numberline {7.5}Precautions and Sources of Error}{40}{section.7.5}%
+\contentsline {section}{\numberline {7.6}Viva-Voce Questions}{40}{section.7.6}%
+\contentsline {chapter}{\numberline {8}Practice Problem Bank}{42}{chapter.8}%
+\contentsline {section}{\numberline {8.1}Basic Problems}{42}{section.8.1}%
+\contentsline {section}{\numberline {8.2}Intermediate Problems}{42}{section.8.2}%
+\contentsline {section}{\numberline {8.3}Advanced Problems}{43}{section.8.3}%
+\contentsline {section}{\numberline {8.4}Drone-Specific Problems}{43}{section.8.4}%
+\contentsline {chapter}{\numberline {9}Hints and Answer Key}{45}{chapter.9}%
+\contentsline {section}{\numberline {9.1}Basic}{45}{section.9.1}%
+\contentsline {section}{\numberline {9.2}Intermediate}{45}{section.9.2}%
+\contentsline {section}{\numberline {9.3}Advanced}{45}{section.9.3}%
+\contentsline {section}{\numberline {9.4}Drone-Specific}{46}{section.9.4}%
+\contentsline {chapter}{\numberline {A}Quick Reference}{48}{appendix.A}%
+\contentsline {section}{\numberline {A.1}Formula sheet}{48}{section.A.1}%
+\contentsline {section}{\numberline {A.2}Common integrating factors}{48}{section.A.2}%
+\contentsline {section}{\numberline {A.3}Symbols and units}{49}{section.A.3}%
+\contentsline {chapter}{Bibliography}{50}{appendix*.32}%
+\contentsline {paragraph}{Suggested reading by chapter.}{50}{paragraph*.33}%
+\contentsfinish 
