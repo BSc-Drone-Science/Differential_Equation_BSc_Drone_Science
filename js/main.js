@@ -18,11 +18,9 @@
    1. Site configuration
    -------------------------------------------------------------------------- */
 const SITE_CONFIG = {
-  // Replace these two values with your own before publishing.
-  // Example: https://github.com/alanjewar/de-practicals  ->
-  //   GITHUB_USER: 'alanjewar', GITHUB_REPO: 'de-practicals'
-  GITHUB_USER: 'YOUR-GITHUB-USERNAME',
-  GITHUB_REPO: 'YOUR-REPOSITORY-NAME',
+  // Public repository used to open notebooks directly in Google Colab.
+  GITHUB_USER: 'BSc-Drone-Science',
+  GITHUB_REPO: 'Differential_Equation_BSc_Drone_Science',
   GITHUB_BRANCH: 'main',
 
   // Folder names inside the repository (change only if you rename them)
